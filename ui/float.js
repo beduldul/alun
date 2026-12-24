@@ -28,7 +28,7 @@ if (name === 'launcher') {
   card.innerHTML = `<div class="art"></div><div class="txt"></div><button data-act="prev" aria-label="Previous">${svg('<path d="M7 6v12M18 6.500v11L9.500 12z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>')}</button><button class="go" data-act="toggle"></button><button data-act="next" aria-label="Next">${svg('<path d="M17 6v12M6 6.500v11l8.500-5.500z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>')}</button><button class="x" data-act="mini" aria-label="Close mini player">${svg('<path d="M5 5l14 14M19 5 5 19" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>')}</button><div class="time"><i></i></div>`;
   const $ = q => card.querySelector(q);
   listen('float-state', ({ payload: n }) => { const was = s; s = n; theme(n); const w = n.way || 1;
-    if (was?.id !== n.id) {
+    if (was?.id !== n.id || was.artist !== n.artist) {
       const img = new Image(); img.src = n.src; img.alt = ''; const old = $('.art img'); $('.art').append(img); const t = document.createElement('div'), gone = $('.txt div'); t.innerHTML = `<span class="nm">${esc(n.title)}</span><span class="sub">${esc(n.artist)}</span>`; $('.txt').append(t);
       if (was) { const o = { duration: 520, easing: EASE, fill: 'both' };
         img.animate([{ transform: `translateX(${w * 100}%)` }, { transform: 'none' }], o); old?.animate([{ transform: 'none' }, { transform: `translateX(${-w * 60}%)` }], o).finished.then(() => old.remove());

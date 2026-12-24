@@ -117,6 +117,11 @@ fn testing() -> bool {
     cfg!(debug_assertions) && std::env::var_os("ALUN_TEST").is_some()
 }
 
+fn fit([x, y, width, height]: [f64; 4]) -> [f64; 4] {
+    let (w, h) = ((width - 32.0).min(1280.0), (height - 32.0).min(820.0));
+    [x + (width - w) / 2.0, y + (height - h) / 2.0, w, h]
+}
+
 pub fn run() {
     let mut builder = tauri::Builder::default();
     if !testing() {
@@ -134,10 +139,17 @@ pub fn run() {
         .manage(client())
         .manage(Waiting::default())
         .setup(|app| {
+            let area = app.primary_monitor()?.map(|m| {
+                let (work, scale) = (m.work_area(), m.scale_factor());
+                let (at, size) = (work.position.to_logical::<f64>(scale), work.size.to_logical::<f64>(scale));
+                [at.x, at.y, size.width, size.height]
+            });
+            let [x, y, width, height] = fit(area.unwrap_or([0.0, 0.0, 1440.0, 900.0]));
             let mut main = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
                 .title("Alun")
-                .inner_size(1280.0, 820.0)
-                .min_inner_size(900.0, 620.0)
+                .inner_size(width, height)
+                .position(x, y)
+                .min_inner_size(width.min(900.0), height.min(620.0))
                 .background_color(Color(27, 36, 48, 255));
             #[cfg(target_os = "macos")]
             {
@@ -202,4 +214,20 @@ pub fn run() {
             RunEvent::Reopen { .. } => shell::show_main(app),
             _ => {}
         });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::fit;
+
+    #[test]
+    fn window_keeps_its_size_on_a_large_screen() {
+        assert_eq!(fit([0.0, 25.0, 1920.0, 1055.0]), [320.0, 142.5, 1280.0, 820.0]);
+    }
+
+    #[test]
+    fn window_stays_above_the_taskbar_on_a_small_screen() {
+        let [x, y, w, h] = fit([0.0, 0.0, 1024.0, 720.0]);
+        assert!(x >= 0.0 && y >= 0.0 && x + w <= 1024.0 && y + h <= 720.0);
+    }
 }

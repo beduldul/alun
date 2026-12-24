@@ -131,12 +131,11 @@ if (TA) {
   const { listen, emitTo } = TA.event, VARS = ['field', 'glow', 'ink', 'soft', 'acc', 'sea2'];
   let lastNow = '', asked = null;
   const theme = () => { const c = getComputedStyle(document.documentElement); return { mode: document.documentElement.dataset.mode, vars: Object.fromEntries(VARS.map(v => [v, document.documentElement.style.getPropertyValue('--' + v) || c.getPropertyValue('--' + v)])) }; };
-  const face = () => { const t = TRACKS[S.now]; return { ...theme(), id: S.now, title: t.title, artist: t.artist, src: new URL(COVERS[t.cover].src, location.href).href, sec: t.sec, pos: S.pos, playing: S.playing, ad: !!S.ad, at: Date.now(), way }; };
+  const face = () => { const t = TRACKS[S.now]; return { ...theme(), id: S.now, title: t.title, artist: t.idle ? S.live ? 'Pick a song to start' : S.loading ? '' : 'Log in to start' : t.artist, src: new URL(COVERS[t.cover].src, location.href).href, sec: t.sec, pos: t.idle ? 0 : S.pos, playing: S.playing, ad: !!S.ad, at: Date.now(), way }; };
   const list = () => asked != null && emitTo('launcher', 'float-list', { q: asked, items: launchItems(asked).map(([act, c, n, sub]) => ({ act, src: new URL(COVERS[c].src, location.href).href, n, sub })) });
   window.told = () => {
-    if (idle()) return;
-    const f = face(), key = [f.id, f.playing, f.mode, f.ad, f.vars.field, Math.round(f.playing ? f.pos - performance.now() / 1000 : f.pos)].join(); if (key === lastNow) return; lastNow = key;
-    invoke('now', { now: { title: f.title, artist: f.artist, cover: f.src.startsWith('https:') ? f.src : null, seconds: f.sec, position: Math.max(0, f.pos), playing: f.playing } });
+    const f = face(), key = [f.id, f.artist, f.playing, f.mode, f.ad, f.vars.field, Math.round(f.playing ? f.pos - performance.now() / 1000 : f.pos)].join(); if (key === lastNow) return; lastNow = key;
+    if (!idle()) invoke('now', { now: { title: f.title, artist: f.artist, cover: f.src.startsWith('https:') ? f.src : null, seconds: f.sec, position: Math.max(0, f.pos), playing: f.playing } });
     if (window.afloat) emitTo('mini', 'float-state', f); if (asked != null) emitTo('launcher', 'float-state', f);
   };
   window.found = list;
