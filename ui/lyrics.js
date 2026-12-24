@@ -78,7 +78,7 @@ function build() {
 
 const now = () => S.pos - S.loff;
 function syncLyrics(jump) {
-  clearTimeout(L.timer); if (L.state !== 'synced') return;
+  clearTimeout(L.timer); if (L.state !== 'synced') return; if (S.off) { if (L.i !== -1) { L.i = -1; light(true, -1); peek(); } return; } // cuplikan dan iklan: waktunya tidak cocok dengan lirik
   const p = now(); let i = L.lines.length - 1; while (i >= 0 && L.lines[i].t > p + .02) i--;
   if (i !== L.i || jump) { const same = i === L.i; L.i = i; light(jump, p, same); peek(); }
   $('.lx').classList.toggle('hold', !S.playing);

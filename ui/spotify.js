@@ -216,7 +216,7 @@ function offline() { toast('You’re offline. Alun will load your library when y
 /* ---------- ikut dan kendalikan pemutaran Spotify yang asli ---------- */
 let hush = 0, polling = 0, heardAt = -1e9, stale = null, qFor = null;
 async function follow() {
-  clearTimeout(polling); if (!S.live || !net.session()) return;
+  clearTimeout(polling); if (!S.live || !net.session() || S.free) return;
   let wait = 4000;
   if (window.speaker?.active && performance.now() - heardAt < 20000) wait = 12000; // Soloist sudah memberi kabar sendiri
   else if (!document.hidden && performance.now() > hush) try {
@@ -227,7 +227,7 @@ async function follow() {
   polling = setTimeout(follow, wait);
 }
 function adopt(p, lag) {
-  const id = p?.known || track(p?.item); if (!id) { S.remote = false; return; }
+  if (S.free) return; const id = p?.known || track(p?.item); if (!id) { S.remote = false; return; }
   // Sesaat setelah tombol ditekan, Spotify masih melaporkan lagu lama. Abaikan supaya tema tidak bolak-balik.
   if (stale && id !== stale.id) stale = null;
   if (stale && id !== S.now && performance.now() < stale.until) { hush = 0; return 'lagi'; }
@@ -240,7 +240,7 @@ function adopt(p, lag) {
   if (qFor !== id) { qFor = id; pullQueue(); }
   if (dirty) render();
 }
-const pullQueue = () => api('/me/player/queue').then(q => { if (track(q?.currently_playing) !== S.now) return; const l = uniq((q.queue || []).map(t => track(t))).filter(x => x !== S.now).slice(0, 20); know(l); if (l.length && l.join() !== S.queue.join()) { S.queue = l; settle(); } }).catch(() => {});
+const pullQueue = () => S.free || api('/me/player/queue').then(q => { if (track(q?.currently_playing) !== S.now) return; const l = uniq((q.queue || []).map(t => track(t))).filter(x => x !== S.now).slice(0, 20); know(l); if (l.length && l.join() !== S.queue.join()) { S.queue = l; settle(); } }).catch(() => {});
 async function command(method, path, body) {
   const r = await net.request(method, path, body); if (r.status >= 200 && r.status < 300) return r.body; const why = r.body?.error?.reason;
   throw Object.assign(Error(why || r.status), { status: r.status, why });
@@ -248,6 +248,7 @@ async function command(method, path, body) {
 const uriOf = id => TRACKS[id]?.uri || `spotify:track:${id}`;
 let told = false;
 async function sendCmd(what, a, ctx) {
+  if (S.free) return window.freeNet.send(what, a);
   const quick = window.speaker?.active && S.remote; // suara keluar dari Alun sendiri: perintahnya langsung, tidak lewat internet
   if (!quick && !net.session()?.scope?.includes('user-modify-playback-state')) { if (!told) { told = true; toast('Disconnect and log in again to control playback'); } return; }
   hush = performance.now() + 1500; clearTimeout(polling);

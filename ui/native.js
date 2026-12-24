@@ -19,7 +19,7 @@ let session = null;
 window.nativeNet = TA && {
   start: async () => session = await invoke('session'), session: () => session,
   login: async id => { try { return session = await invoke('login', { clientId: id }); } catch (e) { throw Error(e); } },
-  leave: async () => { session = null; await invoke('logout'); location.reload(); },
+  leave: async () => { session = null; store.set('web', false); await invoke('logout'); location.reload(); },
   request: async (method, path, body) => { const r = await invoke('spotify', { method, path, body: body ?? null }); if (r.status === 401) session = null; return r; },
 };
 
@@ -63,13 +63,13 @@ const sdk = {
   id: null, active: false, blocked: false, player: null,
   get ready() { return !!this.id; },
   async start() {
-    if (this.player || SND.keyed || !session?.scope?.includes('streaming')) return;
+    if (this.player || SND.keyed || S.free) return; if (ME?.product && ME.product !== 'premium') return free.start(); if (!session?.scope?.includes('streaming')) return;
     if (!window.Spotify) await new Promise((ok, no) => { window.onSpotifyWebPlaybackSDKReady = ok; const s = document.createElement('script'); s.src = 'https://sdk.scdn.co/spotify-player.js'; s.onerror = () => { s.remove(); no(); }; document.head.append(s); });
     const p = this.player = new Spotify.Player({ name: 'Alun', volume: store.get('vol', 60) / 100, getOAuthToken: async ok => { const t = await invoke('token'); if (t) ok(t); } });
     p.addListener('ready', e => { this.id = e.device_id; }); p.addListener('not_ready', () => { this.id = null; this.active = false; });
     p.addListener('player_state_changed', s => this.hear(s));
     p.addListener('initialization_error', () => { this.blocked = true; this.stop(); });
-    p.addListener('account_error', () => { this.blocked = true; this.stop(); toast('Spotify needs Premium to play sound in Alun'); });
+    p.addListener('account_error', () => { this.stop(); free.start(); });
     p.addListener('playback_error', () => toast('Spotify couldn’t play that one'));
     await p.connect();
   },
@@ -89,3 +89,50 @@ const sdk = {
 window.speaker = TA && { get on() { return soloist.active || SND.keyed ? soloist : sdk; }, get active() { return this.on.active; }, get ready() { return this.on.ready; }, get blocked() { return sdk.blocked; }, get id() { return this.on.id; }, send(w, a) { return this.on.send(w, a); } };
 // Internet putus saat memuat pemutar: coba lagi nanti
 const speakUp = () => { if (TA) sdk.start().catch(() => setTimeout(speakUp, 15000)); };
+
+/* ---------- akun gratis: pemutar sematan resmi Spotify. Antrean dan tombol milik Alun, suara dan iklan milik Spotify ---------- */
+const EMBED = 'https://open.spotify.com';
+const free = {
+  box: null, frame: null, uri: null, ready: false, last: 0, dur: 0, told: false, began: 0, over: 0,
+  url: id => `${EMBED}/embed/${uriOf(id).split(':').slice(1).join('/')}?utm_source=iframe-api`,
+  start() {
+    if (S.free) return; clearTimeout(polling); (S.types ||= {}).Alun = 'Computer'; Object.assign(S, { free: true, remote: false, playing: false, device: 'Alun', chosen: 'Alun', novol: true, devs: [{ id: 'alun', name: 'Alun', type: 'Computer' }] });
+    // Pemutarnya sengaja selalu terlihat, itu syarat dari Spotify
+    this.box = document.createElement('div'); this.box.className = 'spot'; this.box.innerHTML = '<iframe title="Spotify player" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"></iframe>';
+    $('.app').append(this.box); this.frame = this.box.firstChild; document.documentElement.classList.add('free'); render(); this.load(false);
+  },
+  stop() { this.box?.remove(); this.box = this.frame = this.uri = null; S.free = S.off = S.ad = false; document.documentElement.classList.remove('free'); },
+  say(command, more) { this.frame?.contentWindow.postMessage({ command, ...more }, EMBED); },
+  load() { this.uri = uriOf(S.now); this.ready = false; this.last = this.dur = 0; S.ad = S.off = false; this.began = performance.now(); this.frame.src = this.url(S.now); },
+  async send(what, a) {
+    if (S.ad && ['next', 'prev', 'play', 'context', 'seek'].includes(what)) toast('Your music is back after this ad');
+    if (what === 'device' || what === 'vol' || what === 'shuffle' || what === 'repeat' || what === 'add') return;
+    if (what === 'seek') { if (S.ad) return; if (S.off) a = Math.min(a, this.dur / 1000 - 1); return this.say('seek', { timestamp: Math.max(0, Math.round(a)) }); }
+    if (uriOf(S.now) !== this.uri) return S.ad ? undefined : this.load(); // saat iklan, lagu pilihan dimuat setelah iklannya selesai
+    if (this.ready) { this.began = performance.now(); this.say(S.playing ? 'resume' : 'pause'); }
+  },
+  ended() { this.last = 0; this.over = performance.now() + 900; // kabar akhir lagu datang dua kali
+    if (S.repeat === 'track') { S.pos = 0; S.playing = true; this.began = performance.now(); return this.say('play_from_start'); } S.pos = TRACKS[S.now].sec; next(); if (S.playing) this.send('play'); },
+  hear({ type, payload: p }) {
+    if (type === 'ready') { this.ready = true; this.say('load_complete_ack'); if (S.playing) { this.began = performance.now(); this.say('play'); } return; }
+    if (type !== 'playback_update' || !p || !this.ready || performance.now() < this.over) return;
+    const ad = !!p.playingURI?.startsWith('spotify:ad'), was = S.ad;
+    if (ad !== was) { S.ad = ad; S.off = ad || S.off; document.documentElement.classList.toggle('ad', ad); if (ad) toast('Your music is back after this ad'); else { S.off = false; if (uriOf(S.now) !== this.uri) return this.load(); } }
+    if (ad || !p.duration || p.isBuffering) return;
+    const pos = p.position / 1000, sec = TRACKS[S.now].sec, cut = p.duration < sec * 600; this.dur = p.duration;
+    if (cut !== !!S.off) { S.off = cut; syncLyrics(true); }
+    if (cut && !this.told) { this.told = true; store.get('web') ? toast('Spotify only gives this account a preview') : toast('This is a 30 second preview', 'Hear full songs', ACT.webin); }
+    if (S.playing && (p.position >= p.duration - 60 || (p.isPaused && this.last > p.duration - 1500))) return this.ended();
+    this.last = p.position; if (clock.held) return;
+    if (Math.abs(S.pos - pos) > .6) { S.pos = pos; tick(true); }
+    // Dijeda atau dilanjutkan dari pemutar Spotify langsung. Kabar lama sesaat setelah tombol ditekan diabaikan.
+    if (p.isPaused === S.playing && performance.now() - this.began > 2500) { S.playing = !p.isPaused; render(); }
+  },
+};
+window.freeNet = free;
+if (TA) {
+  addEventListener('message', e => { if (e.origin === EMBED && free.frame && e.source === free.frame.contentWindow && e.data?.type) free.hear(e.data); });
+  // Login sekali di halaman Spotify sendiri, supaya pemutarnya memberi lagu penuh
+  ACT.webin = () => invoke('web_login').catch(e => toast(String(e)));
+  TA.event.listen('web-login', () => { store.set('web', true); free.told = false; if (S.free) { S.playing = true; free.load(); render(); } });
+}

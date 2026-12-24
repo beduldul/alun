@@ -13,7 +13,7 @@ use player::Player;
 use serde_json::{Value, json};
 use std::{sync::Arc, time::Duration};
 use store::Store;
-use tauri::{AppHandle, Emitter, Manager, RunEvent, State, WebviewUrl, WebviewWindowBuilder, window::Color};
+use tauri::{AppHandle, Emitter, Manager, RunEvent, State, WebviewUrl, WebviewWindowBuilder, webview::PageLoadEvent, window::Color};
 use tauri_plugin_opener::OpenerExt;
 use tokio::sync::Notify;
 
@@ -44,14 +44,40 @@ async fn login(app: AppHandle, client_id: String, spotify: State<'_, Spotify>, w
 }
 
 #[tauri::command]
-async fn logout(spotify: State<'_, Spotify>) -> Result<(), ()> {
+async fn logout(app: AppHandle, spotify: State<'_, Spotify>) -> Result<(), ()> {
     spotify.logout().await;
+    if let Some(w) = app.get_webview_window("main") {
+        for c in w.cookies().unwrap_or_default().into_iter().filter(|c| c.domain().is_some_and(|d| d.trim_start_matches('.').ends_with("spotify.com"))) {
+            let _ = w.delete_cookie(c);
+        }
+    }
     Ok(())
 }
 
 #[tauri::command]
 async fn spotify(method: String, path: String, body: Option<Value>, spotify: State<'_, Spotify>) -> Result<Reply, ()> {
     Ok(spotify.request(&method, &path, body).await)
+}
+
+/// Jendela login milik Spotify, untuk pemutar akun gratis. Halaman ini tidak punya akses ke perintah Alun.
+#[tauri::command]
+async fn web_login(app: AppHandle) -> Result<(), String> {
+    if let Some(w) = app.get_webview_window("signin") {
+        return w.set_focus().map_err(|e| e.to_string());
+    }
+    let url = "https://accounts.spotify.com/login?continue=https%3A%2F%2Fopen.spotify.com%2F";
+    WebviewWindowBuilder::new(&app, "signin", WebviewUrl::External(url.parse().expect("alamat login tetap")))
+        .title("Log in to Spotify")
+        .inner_size(480.0, 760.0)
+        .on_page_load(|w, page| {
+            if page.event() == PageLoadEvent::Finished && page.url().host_str() == Some("open.spotify.com") {
+                let _ = w.app_handle().emit_to("main", "web-login", ());
+                let _ = w.close();
+            }
+        })
+        .build()
+        .map(drop)
+        .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -116,13 +142,21 @@ pub fn run() {
             }
             #[cfg(debug_assertions)]
             if let Ok(file) = std::env::var("ALUN_TEST") {
-                main = main.initialization_script(std::fs::read_to_string(file)?).visible_on_all_workspaces(true).focused(false);
+                main = main.initialization_script_for_all_frames(std::fs::read_to_string(file)?).visible_on_all_workspaces(true).focused(false);
             }
             let main = main.build()?;
             smooth::unlock(&main);
             #[cfg(debug_assertions)]
             if std::env::var_os("ALUN_TEST").is_some() {
                 probe::always_draw(&main);
+            }
+            #[cfg(debug_assertions)]
+            if let Ok(url) = std::env::var("ALUN_BUKA") {
+                let mut w = WebviewWindowBuilder::new(app, "spotify", WebviewUrl::External(url.parse()?)).inner_size(480.0, 720.0).focused(false).visible(false);
+                if let Ok(file) = std::env::var("ALUN_TEST") {
+                    w = w.initialization_script_for_all_frames(std::fs::read_to_string(file)?);
+                }
+                smooth::unlock(&w.build()?);
             }
             let handle = app.handle().clone();
             #[allow(unused_mut)]
@@ -142,6 +176,7 @@ pub fn run() {
             logout,
             spotify,
             token,
+            web_login,
             player_status,
             player_install,
             player_key,

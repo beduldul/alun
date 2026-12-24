@@ -298,7 +298,7 @@ addEventListener('resize', () => { if (S.mini) corner(mp.cx, mp.cy, true); if (w
 
 function tick(only) {
   const t = TRACKS[S.now], s = $('#seek');
-  if (S.pos >= t.sec) { if (S.remote) S.pos = t.sec - .05; else { S.pos = 0; if (S.repeat !== 'track') return next(); } }
+  if (S.pos >= t.sec) { if (S.remote || S.free) S.pos = t.sec - .05; else { S.pos = 0; if (S.repeat !== 'track') return next(); } }
   if (!only && !s.matches(':active')) s.value = S.pos;
   s.parentElement.style.setProperty('--p', S.pos / t.sec * 100 + '%'); $('#pos').textContent = mmss(S.pos);
   level(only); if (only) syncLyrics(true);
