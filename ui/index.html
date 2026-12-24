@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Alun</title>
-<link rel="stylesheet" href="style.css?v=38">
-<link rel="stylesheet" href="alun.css?v=38">
+<link rel="stylesheet" href="style.css?v=56">
+<link rel="stylesheet" href="alun.css?v=56">
 </head>
 <body>
 <div class="app">
@@ -57,6 +57,8 @@
   <label class="tick"><input id="ep" type="checkbox"> Show on my Spotify profile</label>
   <div class="dacts"><button type="button" class="quiet" data-act="shut">Cancel</button><button class="main-play">Create</button></div>
 </form></dialog>
+<dialog id="ask" aria-labelledby="atitle"><form><h2 id="atitle">New folder</h2><label for="an">Name</label><input id="an" maxlength="60" required autocomplete="off"><div class="dacts"><button type="button" class="quiet" data-act="shut">Cancel</button><button class="main-play">Create</button></div></form></dialog>
+<dialog id="about" aria-label="Song details"></dialog>
 <dialog id="sure" aria-labelledby="stitle"><h2 id="stitle"></h2><p id="stext"></p><div class="dacts"><button class="quiet" data-act="shut">Cancel</button><button class="main-play">Delete</button></div></dialog>
 <dialog id="sound" aria-labelledby="sotitle">
   <h2 id="sotitle">Get lossless sound</h2>
@@ -71,22 +73,24 @@
 </dialog>
 <div class="selbar" role="toolbar" aria-label="Selected songs" inert></div>
 <div class="toast" role="status"></div>
-<script src="data.js?v=38"></script>
-<script src="app.js?v=38"></script>
-<script src="alun.js?v=38"></script>
-<script src="library.js?v=38"></script>
-<script src="queue.js?v=38"></script>
-<script src="moments.js?v=38"></script>
-<script src="sounds.js?v=38"></script>
-<script src="mixes.js?v=38"></script>
-<script src="releases.js?v=38"></script>
-<script src="tide.js?v=38"></script>
-<script src="share.js?v=38"></script>
-<script src="settings.js?v=38"></script>
-<script src="lyrics.js?v=38"></script>
-<script src="local.js?v=38"></script>
-<script src="native.js?v=38"></script>
-<script src="update.js?v=38"></script>
-<script src="spotify.js?v=38"></script>
+<script src="data.js?v=56"></script>
+<script src="app.js?v=56"></script>
+<script src="alun.js?v=56"></script>
+<script src="etch.js?v=56"></script>
+<script src="library.js?v=56"></script>
+<script src="queue.js?v=56"></script>
+<script src="moments.js?v=56"></script>
+<script src="sounds.js?v=56"></script>
+<script src="mixes.js?v=56"></script>
+<script src="releases.js?v=56"></script>
+<script src="tide.js?v=56"></script>
+<script src="share.js?v=56"></script>
+<script src="settings.js?v=56"></script>
+<script src="shelves.js?v=56"></script>
+<script src="lyrics.js?v=56"></script>
+<script src="local.js?v=56"></script>
+<script src="native.js?v=56"></script>
+<script src="update.js?v=56"></script>
+<script src="spotify.js?v=56"></script>
 </body>
 </html>

@@ -11,7 +11,8 @@
   async function draw() {
     const t = TRACKS[shot.id], c = COVERS[t.cover], css = getComputedStyle(document.documentElement), v = k => css.getPropertyValue('--' + k), art = await image(c.hd || c.src) || await image(c.src), words = shot.words ? shot.line : [];
     await document.fonts.load('800 60px "Mona Sans"'); const cv = Object.assign(document.createElement('canvas'), { width: W, height: H }), x = cv.getContext('2d');
-    x.fillStyle = v('field'); x.fillRect(0, 0, W, H); const g = x.createRadialGradient(W * .85, 0, 0, W * .85, 0, H * .8); g.addColorStop(0, v('glow')); g.addColorStop(1, v('field')); x.fillStyle = g; x.fillRect(0, 0, W, H);
+    const sky = x.createLinearGradient(0, 0, 0, H * .6); sky.addColorStop(0, v('sky')); sky.addColorStop(1, v('field')); x.fillStyle = sky; x.fillRect(0, 0, W, H);
+    for (const [n, gx, gy, r] of [['mist', 0, H * .85, W], ['glow', W * .95, 0, H * .8]]) { const g = x.createRadialGradient(gx, gy, 0, gx, gy, r); g.addColorStop(0, v(n)); g.addColorStop(1, v(n).replace(')', ' / 0)')); x.fillStyle = g; x.fillRect(0, 0, W, H); }
     x.fillStyle = 'rgba(255,255,255,.28)'; x.beginPath(); x.arc(W * .84, 190, 130, 0, 7); x.fill();
     const wave = (y, w, off, a, col) => { x.fillStyle = col; x.beginPath(); x.moveTo(off, y); for (let i = 0, p = off; p < W + w; i++, p += w) x.quadraticCurveTo(p + w / 2, y + (i % 2 ? a : -a), p + w, y); x.lineTo(W, H); x.lineTo(0, H); x.fill(); };
     wave(H - 330, 300, -80, 90, v('sea1')); wave(H - 250, 390, -190, 110, v('sea2'));

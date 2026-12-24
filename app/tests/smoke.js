@@ -13,6 +13,15 @@ if (self === top) {
     }
     ACT.toggle(); await wait(400); await say(document.querySelector('#connect').open && S.now === 'none' ? 'login asked' : 'FAIL login not asked'); document.querySelector('#connect').close();
     for (const v of ['top', 'new', 'mixes', 'settings', 'home']) { ACT.go(v); await wait(500); }
+    S.stage = S.sing = true; render(); await wait(900);
+    const covered = [...document.querySelectorAll('.tools button')].filter(b => { const r = b.getBoundingClientRect(); return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest('button') !== b; });
+    await say(covered.length ? 'FAIL covered buttons' : 'lyrics buttons ok', covered.map(b => b.dataset.act)); S.stage = false; render(); await wait(300);
+    for (const open of [true, false]) {
+      let c = 0, run = true; const t = performance.now(); (function f() { c++; if (run) requestAnimationFrame(f); })();
+      glide(() => { S.stage = open; paintAll(); }); await wait(1200); run = false;
+      const app = document.querySelector('.app'), up = +getComputedStyle(app.querySelector(open ? '.stage' : '.main')).opacity, clean = !document.querySelector('.flight') && app.classList.contains('staged') === open && !app.classList.contains('ebbing');
+      await say(up === 1 && clean ? 'lyrics view ok' : 'FAIL lyrics view', open ? 'open' : 'close', 'fps', Math.round(c / (performance.now() - t) * 1000));
+    }
     let n = 0, on = true; const t0 = performance.now(); (function f() { n++; if (on) requestAnimationFrame(f); })(); await wait(2000); on = false; await say('fps', Math.round(n / (performance.now() - t0) * 1000));
     await T.core.invoke('mini', { on: true, at: null }); await wait(2500); await T.core.invoke('launcher'); await wait(3500); await say('DONE'); await wait(9000);
   });

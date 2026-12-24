@@ -84,11 +84,12 @@ function light(jump, p) {
   const els = [...$('.lx').children], on = els[Math.max(0, L.i)]; if (!on) return;
   const y = $('.lyrics').clientHeight * .36 - on.offsetTop - on.offsetHeight / 2 + L.free;
   const TONE = [1, .5, .4, .31, .22, .13, .05, 0];
+  const mids = els.map(el => el.offsetTop + el.offsetHeight / 2), roof = innerWidth > 820 && !L.free ? 92 : -1e9;
   els.forEach((el, j) => {
     const d = j - L.i, far = Math.abs(d), hide = far > 9 && !L.free;
     el.classList.toggle('far', hide); el.classList.toggle('on', d === 0); el.classList.toggle('past', d < 0);
     el.style.setProperty('--y', y + 'px'); if (hide) return;
-    el.style.setProperty('--a', (TONE[far] ?? 0) * (d < 0 ? .7 : 1)); el.style.setProperty('--b', Math.min(3, far * .7).toFixed(1)); el.style.setProperty('--w', jump || far > 8 ? '0ms' : Math.max(0, d + 1) * 38 + 'ms');
+    el.style.setProperty('--a', (TONE[far] ?? 0) * (d < 0 ? .7 * Math.min(1, Math.max(0, (mids[j] + y - roof) / 70)) : 1)); el.style.setProperty('--b', Math.min(3, far * .7).toFixed(1)); el.style.setProperty('--w', jump || far > 8 ? '0ms' : Math.max(0, d + 1) * 38 + 'ms');
   });
   if (L.i >= 0) { const l = L.lines[L.i], el = els[L.i]; el.style.setProperty('--o', (l.t - p).toFixed(3) + 's'); if (jump) { el.classList.add('rest'); el.offsetWidth; el.classList.remove('rest'); } }
 }

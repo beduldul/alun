@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.4.0
+
+- The buttons above the lyrics work again
+- Colors now match the cover, with skies and seas blended from its main colors
+- The cover is engraved in waves behind the lyrics
+- Library folders, grid and compact views, Your episodes and song details
+- Add a whole album or playlist to the queue, and save the queue as a playlist
+- Skip 15 seconds in podcasts, and jump to the playing song in any list
+- Opening and closing the lyrics is smooth, with the cover and its record flying into place
+- The player stays solid while the view changes, and a dropped connection is tried again
+- Fixed a pink line above the lyrics and missing songs at the top of long lists
+
 ## 0.3.0
 
 - Windows: animations and lyrics always move, even with Animation effects turned off

@@ -48,23 +48,30 @@ async function api(path) {
     : status === 429 ? 'Spotify is limiting requests. Try again in a minute.' : `Spotify returned an error (${status}).`), { status });
 }
 
-function toLch(r, g, b) {
+function toLab(r, g, b) {
   const f = v => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; r = f(r); g = f(g); b = f(b);
-  const l = Math.cbrt(.4122 * r + .5363 * g + .0815 * b), m = Math.cbrt(.2119 * r + .6807 * g + .1074 * b), s = Math.cbrt(.0883 * r + .2817 * g + .63 * b);
-  const A = 1.978 * l - 2.4286 * m + .4506 * s, B = .0259 * l + .7828 * m - .8087 * s;
-  return [.2105 * l + .7936 * m - .0041 * s, Math.hypot(A, B), (Math.atan2(B, A) * 180 / Math.PI + 360) % 360];
+  const l = Math.cbrt(.4122 * r + .5363 * g + .0514 * b), m = Math.cbrt(.2119 * r + .6807 * g + .1074 * b), s = Math.cbrt(.0883 * r + .2817 * g + .63 * b);
+  return [.2105 * l + .7936 * m - .0041 * s, 1.978 * l - 2.4286 * m + .4506 * s, .0259 * l + .7828 * m - .8087 * s];
 }
+const gap = (a, b) => Math.hypot((a[0] - b[0]) * .7, a[1] - b[1], a[2] - b[2]);
+function swatches(d, n) {
+  const dots = Array.from({ length: n * n }, (_, i) => { const x = i % n, y = i / n | 0; return [...toLab(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]), Math.min(x, y, n - 1 - x, n - 1 - y) < 3 ? 1.5 : 1]; });
+  const mid = l => { const w = l.reduce((t, p) => t + p[3], 0); return [0, 1, 2].map(k => l.reduce((t, p) => t + p[k] * p[3], 0) / w).concat(w); };
+  let seeds = [mid(dots)]; while (seeds.length < 8) seeds.push(dots.reduce((far, p) => { const at = Math.min(...seeds.map(s => gap(s, p))); return at > far[0] ? [at, p] : far; }, [-1])[1]);
+  for (let turn = 0; turn < 7; turn++) { const piles = seeds.map(() => []); for (const p of dots) { let k = 0, best = 9; seeds.forEach((s, i) => { const at = gap(s, p); if (at < best) { best = at; k = i; } }); piles[k].push(p); } seeds = piles.filter(l => l.length).map(mid); }
+  const out = []; for (const s of seeds.sort((a, b) => b[3] - a[3])) { const near = out.find(o => gap(o, s) < .055); if (near) Object.assign(near, mid([near, s])); else out.push(s); }
+  const all = out.reduce((t, s) => t + s[3], 0);
+  return out.map(([l, a, b, w]) => ({ l, c: Math.hypot(a, b), h: (Math.atan2(b, a) * 180 / Math.PI + 360) % 360, w: w / all })).sort((a, b) => b.w - a.w);
+}
+const turnTo = (a, b) => Math.abs(((a - b + 540) % 360) - 180);
 async function colour(c) {
   const img = new Image(); img.crossOrigin = 'anonymous'; img.src = c.tiny;
   try {
-    await img.decode(); const n = 28, x = Object.assign(document.createElement('canvas'), { width: n, height: n }).getContext('2d', { willReadFrequently: true });
-    x.drawImage(img, 0, 0, n, n); const d = x.getImageData(0, 0, n, n).data, bins = Array.from({ length: 18 }, () => [0, 0, 0]); let all = 0, light = 0;
-    for (let i = 0; i < d.length; i += 4) { const [L, C, H] = toLch(d[i], d[i + 1], d[i + 2]), b = bins[Math.floor(H / 20) % 18], w = C * (L > .12 && L < .97 ? 1 : .2); b[0] += w; b[1] += w * H; b[2] += w * C; all += C; light += L; }
-    c.l = light / (n * n);
-    const top = bins.filter(b => b[0] > 0).sort((a, b) => b[0] - a[0]), hue = b => b[1] / b[0], mean = all / (n * n);
-    if (!top.length || mean < .012) return Object.assign(c, { h: 80, c: .012, h2: 80 });
-    const far = top.find(b => Math.abs(((hue(b) - hue(top[0]) + 540) % 360) - 180) > 40 && b[0] > top[0][0] * .12);
-    Object.assign(c, { h: hue(top[0]), c: Math.min(.12, Math.max(.03, top[0][2] / top[0][0])), h2: hue(far || top[0]) });
+    await img.decode(); const n = 36, x = Object.assign(document.createElement('canvas'), { width: n, height: n }).getContext('2d', { willReadFrequently: true });
+    x.drawImage(img, 0, 0, n, n); const l = swatches(x.getImageData(0, 0, n, n).data, n); c.l = l.reduce((t, s) => t + s.l * s.w, 0);
+    const life = s => s.w < .012 ? 0 : s.c * s.w ** .4 * (s.l < .2 ? .35 : s.l > .95 ? .5 : 1), base = l[0], star = l.reduce((a, s) => life(s) > life(a) ? s : a), plain = star.c < .032 || life(star) < .011;
+    const side = plain ? base : l.filter(s => s !== star && s.c > .035 && s.w > .02 && turnTo(s.h, star.h) > 26).sort((a, b) => life(b) - life(a))[0] || star;
+    Object.assign(c, { base, star: plain ? base : star, side, h: star.h, c: plain ? Math.min(.012, star.c) : Math.min(.12, Math.max(.03, star.c)), h2: side.h });
   } catch {  }
 }
 
@@ -138,6 +145,7 @@ async function loadSpotify() {
   HOME.rows = [['', '', uniq([...ctx, ...pl]).slice(0, 6)], ['', '', ar.slice(0, 7)], ['', '', al.slice(0, 12)]];
   Object.assign(S, { live: true, loading: false, panel: wide(), now, playing: false, pos: 0, queue: q.length ? q.slice(0, 20) : LISTS.liked.tracks.filter(x => x !== now).slice(0, 20), recent: rec.filter(x => x !== now), hist: [{ v: 'home' }], hi: 0, ctx: null, res: null });
   await prep(nowCover()); sizes.clear(); lastView = ''; lastV = null; render(); follow(); know([now, ...rec, ...top].filter(x => x !== 'none'));
+  loadEpisodes();
   for (const [r, path, make] of [[lists, '/me/playlists', playlistOf], [albums, '/me/albums', i => albumOf(i.album)], [shows, '/me/shows', i => showOf(i.show)]])
     for (let x = r, off = 50; x?.next && off < 1000; off += 50) { x = await soft(`${path}?limit=50&offset=${off}`); const ids = (x?.items || []).filter(Boolean).map(make).filter(id => !SIDE.includes(id)); SIDE.push(...ids); ids.forEach(id => S.have.add(id)); render(); }
   for (let x = follows?.artists, n = 0; x?.next && x.cursors?.after && n < 10; n++) { x = (await soft('/me/following?type=artist&limit=50&after=' + x.cursors.after))?.artists; const ids = (x?.items || []).map(artistOf).filter(id => !SIDE.includes(id)); SIDE.push(...ids); ids.forEach(id => S.have.add(id)); render(); }
@@ -238,7 +246,7 @@ function adopt(p, lag) {
 }
 const pullQueue = () => S.free || api('/me/player/queue').then(q => { if (track(q?.currently_playing) !== S.now) return; const l = uniq((q.queue || []).map(t => track(t))).filter(x => x !== S.now && playable(x) && !S.drop.has(x)).slice(0, 20); know(l); if (l.length && l.join() !== S.queue.join()) { S.queue = l; settle(); } }).catch(() => {});
 async function command(method, path, body) {
-  const r = await net.request(method, path, body); if (r.status >= 200 && r.status < 300) return r.body; const why = r.body?.error?.reason;
+  let r = await net.request(method, path, body); if (r.status === 0 && method === 'PUT') { await new Promise(ok => setTimeout(ok, 350)); r = await net.request(method, path, body); } if (r.status >= 200 && r.status < 300) return r.body; const why = r.body?.error?.reason;
   throw Object.assign(Error(why || r.status), { status: r.status, why });
 }
 const uriOf = id => TRACKS[id]?.uri || `spotify:track:${id}`;
@@ -273,7 +281,7 @@ async function sendCmd(what, a, ctx) {
     try {
       if (e.status !== 404 || !['play', 'resume', 'context'].includes(what)) throw e;
       const d = (await api('/me/player/devices'))?.devices?.filter(x => !x.is_restricted).sort((x, y) => isAlun(y.name) - isAlun(x.name))[0]; if (!d) throw e; await run({ device_id: d.id });
-    } catch (x) { if (x.status === 404 && window.speaker?.blocked && !window.speaker.ready) toast('Nothing to play on yet', 'Set up the player', ACT.sound); else toast(x.status === 404 ? 'Open Spotify on your phone or computer, then press play' : x.why === 'PREMIUM_REQUIRED' ? 'Spotify needs Premium for this' : 'Spotify didn’t accept that. Try again.'); }
+    } catch (x) { if (x.status === 404 && window.speaker?.blocked && !window.speaker.ready) toast('Nothing to play on yet', 'Set up the player', ACT.sound); else toast(x.status === 404 ? 'Open Spotify on your phone or computer, then press play' : x.why === 'PREMIUM_REQUIRED' ? 'Spotify needs Premium for this' : x.status === 0 ? 'Couldn’t reach Spotify. Check your connection and try again.' : 'Spotify didn’t accept that. Try again.'); }
   }
   polling = setTimeout(follow, 1600);
 }

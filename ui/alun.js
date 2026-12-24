@@ -1,14 +1,14 @@
 const isDay = () => S.mode === 'day' || (S.mode === 'auto' && (COVERS[TRACKS[S.now].cover].l ?? .5) > .6);
 
 function palette(c, day) {
-  const mud = !day && c.h > 55 && c.h < 125, k = c.c * (mud ? .42 : 1);
-  const o = (l, ch, h) => `oklch(${l} ${ch.toFixed(4)} ${h})`;
+  const flat = { l: day ? .85 : .3, c: c.c, h: c.h }, base = c.base || flat, star = c.star || flat, side = c.side || { ...flat, h: c.h2 };
+  const o = (l, s, k, top) => `oklch(${l.toFixed(3)} ${Math.min(top, s.c * k * (!day && s.h > 55 && s.h < 125 ? .55 : 1)).toFixed(4)} ${s.h.toFixed(1)})`, dim = .2 + Math.min(.6, base.l) * .1;
   return day ? {
-    field: o(.925, Math.min(.05, k * .5), c.h), glow: o(.885, Math.min(.075, k * .75), c.h2), sea1: o(.87, Math.min(.075, k * .72), c.h), sea2: o(.83, Math.min(.09, k * .85), c.h),
-    ink: o(.21, Math.min(.035, k * .4), c.h), soft: o(.43, Math.min(.05, k * .5), c.h), acc: o(.46, Math.min(.15, k * 1.3 + .02), c.h), tone: o(.86, .11, c.h2),
+    sky: o(.955, base, .5, .045), field: o(.915, base, .62, .07), glow: o(.86, side, .8, .115), mist: o(.875, star, .62, .095), sea1: o(.85, star, .66, .1), sea2: o(.815, star, .74, .115), deep: o(.8, side, .72, .11),
+    ink: o(.2, star, .35, .04), soft: o(.385, star, .45, .06), acc: o(.4, star, 1.15, .15), tone: o(.86, side, 1, .11),
   } : {
-    field: o(.27, Math.min(.085, k * .8), c.h), glow: o(.345, Math.min(.1, k * .95), c.h2), sea1: o(.315, Math.min(.1, k * .92), c.h), sea2: o(.36, Math.min(.115, k * 1.05), c.h),
-    ink: o(.975, .008, c.h), soft: o(.82, Math.min(.035, k * .4), c.h), acc: o(.87, Math.min(.12, k + .03), c.h2), tone: o(.86, .11, c.h2),
+    sky: o(dim - .05, base, .7, .06), field: o(dim, base, .85, .085), glow: o(.37, side, .9, .13), mist: o(.32, star, .8, .11), sea1: o(.31, star, .85, .11), sea2: o(.35, star, .95, .125), deep: o(.275, side, .85, .105),
+    ink: o(.975, star, .1, .01), soft: o(.83, star, .35, .035), acc: o(.86, star, 1, .13), tone: o(.86, side, 1, .11),
   };
 }
 const hill = (w, y, a, b) => `M0 ${y}q${w / 4} ${-a} ${w / 2} 0t${w / 2} 0V${b}H0z`;
@@ -32,12 +32,46 @@ function shift(fn) {
   document.getAnimations().forEach(a => { if (a.effect?.pseudoElement?.startsWith('::view-transition')) a.updatePlaybackRate(4); });
 }
 function sail() {
-  const jobs = waiting.splice(0); shifting = true;
+  const jobs = waiting.splice(0); shifting = true; document.documentElement.classList.add('gliding');
   vt = document.startViewTransition(() => { jobs.forEach(f => f()); shifting = false; });
-  vt.ready.catch(() => {}); vt.finished.catch(() => {}).finally(() => { shifting = false; vt = null; if (waiting.length) sail(); else render(); });
+  vt.ready.catch(() => {}); vt.finished.catch(() => {}).finally(() => { shifting = false; vt = null; if (waiting.length) return sail(); document.documentElement.classList.remove('gliding'); render(); });
 }
 
-const VARS = ['field', 'glow', 'sea1', 'sea2', 'ink', 'soft', 'acc', 'tone', 'w1', 'w2', 'wseek', 'hover', 'fieldbox', 'pop', 'glass', 'line', 'shade', 'bg', 'onacc', 'field2'];
+let ebb = false, ebbT, flight = null;
+const PANES = ['.top', '.side', '.main', '.panel'], DRIFT = 'cubic-bezier(.32,.72,0,1)';
+const spot = el => { if (!el?.offsetWidth) return null; const b = el.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2, w: el.offsetWidth, r: parseFloat(getComputedStyle(el).borderRadius) || 0 }; };
+const nook = () => { const s = spot($('.up .cov')); if (s) s.y -= new DOMMatrix(getComputedStyle($('.player')).transform).f; return s; };
+const veil = (el, from, to) => { el.veil?.cancel(); el.veil = el.animate([{ opacity: from, visibility: 'visible' }, { opacity: to, visibility: 'visible' }], { duration: to ? 340 : 190, delay: to ? 110 : 0, easing: 'ease-out', fill: 'both' }); return el.veil; };
+const seen = el => { const c = getComputedStyle(el); return c.visibility === 'hidden' || c.display === 'none' ? 0 : +c.opacity; };
+
+function soar(small, big, slide, out) {
+  const rec = $('.now .rec'), src = esc($('.now .cov').src), el = document.createElement('div'), k = small.w / big.w, o = { duration: 560, easing: DRIFT, fill: 'both' };
+  el.className = S.playing ? 'flight out' : 'flight'; el.style.cssText = `left:${big.x - big.w / 2}px;top:${big.y - big.w / 2}px;width:${big.w}px;height:${big.w}px`;
+  el.innerHTML = `<i class="disc"><b></b></i><i class="under" style="border-radius:${big.r}px"></i><img alt="" src="${src}" style="border-radius:${small.r / k}px"><img alt="" src="${src}" style="border-radius:${big.r}px">`;
+  document.body.append(el); const [disc, under, , top] = el.children, run = (n, a, b) => n.animate(out ? [a, b] : [b, a], o);
+  const spin = disc.firstChild.getAnimations()[0], real = rec.querySelector('.disc b').getAnimations()[0]; if (spin && real) spin.currentTime = real.currentTime;
+  const hide = rec.animate([{ opacity: 0 }, { opacity: 0 }], { duration: 9e5 }), f = { end() { hide.cancel(); el.remove(); if (flight === f) flight = null; } }; flight = f;
+  return [run(el, { transform: `translate(${small.x - big.x}px,${small.y - big.y}px) scale(${k})` }, { transform: 'none' }), run(under, { opacity: 0 }, { opacity: 1 }), run(top, { opacity: 0 }, { opacity: 1 }),
+    disc.animate(out ? [{ transform: 'none' }, { transform: slide }] : [{ transform: slide }, { transform: 'none' }], out ? { duration: 520, delay: 200, easing: EASE, fill: 'both' } : { duration: 300, easing: DRIFT, fill: 'both' })];
+}
+
+function glide(fn) {
+  if (still() || vt) return shift(fn);
+  const app = $('.app'), was = !!S.stage, sung = !!S.sing, parts = [...PANES, '.stage', '.lyrics'].map($), had = parts.map(seen), rec = was && $('.now .rec').getBoundingClientRect(), from = was && spot($('.now .cov')), slip = () => getComputedStyle($('.now .disc')).transform, tuck = was && slip();
+  const runs = []; clearTimeout(ebbT); ebb = was; app.classList.remove('idle'); app.classList.toggle('hush', was && sung); fn();
+  const on = !!S.stage; ebb = was && !on; app.classList.toggle('ebbing', ebb); if (on !== was) app.classList.remove('hush');
+  if (on === was) {
+    const now = $('.now .rec').getBoundingClientRect(); runs.push(move($('.now .rec'), [{ transformOrigin: '0 0', transform: `translate(${rec.left - now.left}px,${rec.top - now.top}px) scale(${rec.width / now.width})` }, { transformOrigin: '0 0', transform: 'none' }], { duration: 550, easing: DRIFT, fill: 'both' }),
+      move($('.now .words'), [{ opacity: 0 }, { opacity: 1 }], { duration: 380, delay: 150, fill: 'both' }), veil($('.lyrics'), had[5], S.sing ? 1 : 0));
+  } else {
+    runs.push(...parts.map((el, i) => veil(el, had[i], i < 4 ? +!on : +on)));
+    const small = nook(), big = on ? spot($('.now .cov')) : from; flight?.end(); if (small && big) runs.push(...soar(small, big, on ? slip() : tuck, on));
+  }
+  runs.forEach(a => a.pause()); requestAnimationFrame(() => requestAnimationFrame(() => runs.forEach(a => a.playState === 'paused' && a.play())));
+  ebbT = setTimeout(() => { ebb = false; app.classList.remove('ebbing', 'hush'); app.classList.toggle('staged', !!S.stage); flight?.end(); for (const n of [...parts, $('.now .rec'), $('.now .words')]) n.getAnimations().forEach(a => a.effect.getComputedTiming().fill === 'both' && a.cancel()); }, 840);
+}
+
+const VARS = ['sky', 'field', 'glow', 'mist', 'sea1', 'sea2', 'deep', 'ink', 'soft', 'acc', 'tone', 'w1', 'w2', 'wseek', 'hover', 'fieldbox', 'pop', 'glass', 'line', 'shade', 'bg', 'onacc', 'field2'];
 const BLOCKS = '.top>*,.nav button,.side h2,.libtools>*,.lib li,.lead .fit>span,.lead .feat,.lead .by,.lead .acts>*,.big-rec,.peek,.quick li,.view section>h2,.view>h1,.view>p,.recent li,.names li,.row li,.tracks li,.pick li,.best,.copy,.morebtn,.skel li,.hero .fit>span,.hero p,.hero .acts>*,.hero .rec,.tabs,.scroll h3,.np,.mini li,.player,.now .words>*,.now .rec,.tools,.lx>*,.lold>*,.src,.view>.sec,.view section h2,.side .chips,.libfind,.selbar,.view>*>.sec';
 const waves = []; let gen = 0;
 const drySheet = document.createElement('style'); document.head.append(drySheet);
@@ -91,6 +125,7 @@ async function surge() {
 const SWAP = ['.lead .fit', '.lead .feat', '.lead .by', '.big-rec .cov', '.cur .ti', '.up .cov', '.np .cov', '.np .ti', '.now .cov', '.now .words>h1', '.now .feat', '.now .by', '.minip>.cov', '.minip .ti'];
 const capture = () => SWAP.map(s => { const el = document.querySelector(s + ':not(.going)'); if (!el || !el.offsetWidth) return null; const b = el.getBoundingClientRect(), img = el.nodeName === 'IMG'; return { s, el, img, copy: el.cloneNode(true), at: b, x: el.offsetLeft, y: el.offsetTop, w: img ? el.offsetWidth : Math.ceil(b.width) + 1, h: el.offsetHeight, up: el.parentElement }; }).filter(Boolean);
 function release(list) {
+  bubble.classList.remove('on');
   let n = 0; const all = (list || []).filter(o => o.up.isConnected);
   for (const o of all) {
     const c = o.copy;
@@ -179,7 +214,7 @@ Object.assign(I, {
 });
 Object.assign(ACT, {
   mode: () => { S.mode = { auto: 'day', day: 'night', night: 'auto' }[S.mode]; store.set('mode', S.mode); render(); alunAfter(); toast($('#mode').title); },
-  sing: () => shift(() => { if (S.stage) S.sing = !S.sing; else { S.sing = true; S.stage = true; } paintAll(); syncLyrics(true); }),
+  sing: () => glide(() => { if (S.stage) S.sing = !S.sing; else { S.sing = true; S.stage = true; } paintAll(); syncLyrics(true); }),
   lsize: () => { S.lsize = { 1: 1.25, 1.25: .8, .8: 1 }[S.lsize] || 1; store.set('lsize', S.lsize); $('.lyrics').style.setProperty('--ls', S.lsize); syncLyrics(true); toast(`${{ .8: 'Small', 1: 'Medium', 1.25: 'Large' }[S.lsize]} lyrics`); },
   loff: v => { S.loff = +v ? Math.max(-5, Math.min(5, S.loff + +v)) : 0; const all = store.get('timing', {}); delete all[S.now]; if (S.loff) all[S.now] = S.loff; store.set('timing', Object.fromEntries(Object.entries(all).slice(-300))); render(); syncLyrics(true); toast(S.loff ? `Lyrics ${Math.abs(S.loff).toFixed(2)}s ${S.loff > 0 ? 'later' : 'earlier'}` : 'Lyrics timing is back to normal'); },
 });

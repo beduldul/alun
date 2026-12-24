@@ -52,7 +52,7 @@ const big = (t, tag = 'h1') => { const [a, f] = parts(t); return `<${tag} class=
 function panel() {
   const t = TRACKS[S.now], ids = S.tab === 'queue' ? S.queue : S.recent, from = LISTS[S.ctx];
   return `<div class="tabs"><button data-act="tab:queue" data-k="tab-q" aria-pressed="${S.tab === 'queue'}">Queue</button><button data-act="tab:recent" data-k="tab-r" aria-pressed="${S.tab === 'recent'}">Recent</button><button data-act="tab:moments" data-k="tab-m" aria-pressed="${S.tab === 'moments'}">Moments</button>${btn('panel', 'close', 'Close', { k: 'panel-x' })}</div>
-  <div class="scroll">${S.tab === 'queue' && !t.idle ? `<h3>Playing${from ? ` from <button class="lnk" data-act="open:${from.id}">${esc(from.name)}</button>` : ''}</h3><div class="np">${cov(t.cover)}<div class="ti words"><span class="nm">${esc(t.title)}</span><span class="sub">${who(t)}</span></div></div><div class="hd"><h3>Next up</h3>${ids.length ? '<button class="morebtn" data-act="clearq" data-k="clearq">Clear</button>' : ''}</div>` : ''}
+  <div class="scroll">${S.tab === 'queue' && !t.idle ? `<h3>Playing${from ? ` from <button class="lnk" data-act="open:${from.id}">${esc(from.name)}</button>` : ''}</h3><div class="np">${cov(t.cover)}<div class="ti words"><span class="nm">${esc(t.title)}</span><span class="sub">${who(t)}</span></div></div><div class="hd"><h3>Next up</h3>${ids.length ? '<span><button class="morebtn" data-act="saveq" data-k="saveq">Save</button><button class="morebtn" data-act="clearq" data-k="clearq">Clear</button></span>' : ''}</div>` : ''}
   ${S.tab === 'moments' ? momentList() : ids.length ? `<ul class="mini ${S.tab === 'queue' ? 'q' : ''}">${ids.map((id, i) => { const x = TRACKS[id]; return `<li data-id="${id}"><button data-act="${S.tab === 'queue' ? `jump:${i}` : `play:${id}:recent`}" data-k="p-${i}-${id}">${cov(x.cover)}<span class="ti"><span class="nm">${esc(x.title)}</span><span class="sub">${esc(x.artist)}</span></span></button>${S.tab === 'queue' ? btn(`unqueue:${i}`, 'close', `Remove ${x.title} from the queue`, { k: `uq-${i}-${id}`, cls: 'hov' }) : ''}</li>`; }).join('')}</ul>` : `<p class="empty">${S.tab === 'queue' ? t.idle ? 'Songs you queue show up here.' : 'Nothing queued. Right-click a song to add it.' : 'Songs you play show up here.'}</p>`}</div>`;
 }
 
@@ -61,7 +61,7 @@ const mini = () => { const t = TRACKS[S.now]; return `${cov(t.cover)}<div class=
 function player() {
   const t = TRACKS[S.now], pos = t.idle ? 0 : S.pos, sec = t.idle ? 0 : t.sec;
   return `<div class="cur${t.idle ? ' none' : ''}"><button class="up" data-act="stage" data-k="stage" aria-label="Expand" title="Expand" aria-expanded="${!!S.stage}">${cov(t.cover)}</button><div class="ti"><span class="nm">${albId(t) ? `<button class="lnk" data-act="${t.ep ? 'show' : 'album'}:${albId(t)}" title="Go to ${esc(t.album)}">${esc(t.title)}</button>` : esc(t.title)}</span><span class="sub">${t.idle ? S.live ? 'Pick a song to start' : S.loading ? '' : 'Log in to start' : who(t, 'button')}</span></div>${t.idle ? '' : btn(`like:${S.now}`, 'heart', S.liked.has(S.now) ? 'Remove from Liked songs' : 'Add to Liked songs', { on: S.liked.has(S.now), k: 'like-now' }) + btn(`song:${S.now}`, 'more', 'More', { k: 'more-now' })}</div>
-  <div class="ctl"><div class="bs">${btn('shuffle', 'shuffle', 'Shuffle', { on: S.shuffle })}${btn('prev', 'prev', 'Previous')}${btn('toggle', S.playing ? 'pause' : 'play', S.playing ? 'Pause' : 'Play', { cls: 'pp' })}${btn('next', 'next', 'Next')}${btn('repeat', S.repeat === 'track' ? 'once' : 'repeat', { off: 'Repeat', context: 'Repeating this list', track: 'Repeating this song' }[S.repeat], { on: S.repeat !== 'off' })}</div>
+  <div class="ctl"><div class="bs">${t.ep ? btn('hop:-15', 'back15', 'Back 15 seconds') : btn('shuffle', 'shuffle', 'Shuffle', { on: S.shuffle })}${btn('prev', 'prev', 'Previous')}${btn('toggle', S.playing ? 'pause' : 'play', S.playing ? 'Pause' : 'Play', { cls: 'pp' })}${btn('next', 'next', 'Next')}${t.ep ? btn('hop:15', 'fwd15', 'Forward 15 seconds') : btn('repeat', S.repeat === 'track' ? 'once' : 'repeat', { off: 'Repeat', context: 'Repeating this list', track: 'Repeating this song' }[S.repeat], { on: S.repeat !== 'off' })}</div>
   <div class="seek"><span id="pos">${mmss(pos)}</span><div class="track" style="--p:${pos / t.sec * 100}%"><span class="wv"><i class="wave"></i></span><input id="seek" type="range" min="0" max="${t.sec}" value="${pos}" ${t.idle ? 'disabled' : ''} aria-label="Seek" data-k="seek">${marks()}</div><span>${mmss(sec)}</span></div></div>
   <div class="ext2">${S.sleep ? `<button class="dev" data-act="sleep" data-k="sleep" title="Sleep timer">${ic('timer')}<span>${sleepLeft()}</span></button>` : ''}<button class="dev" data-act="devices" data-k="devices" aria-haspopup="true">${ic(dev(S.device))}<span class="${S.hifi && isAlun(S.device) ? 'hifi' : ''}" title="${esc(S.hifi || S.device)}">${S.hifi && isAlun(S.device) ? 'Lossless' : esc(S.device)}</span></button>${btn('mini', 'mini', 'Mini player', { on: !!S.mini, k: 'mini-btn' })}${btn('panel', 'queue', 'Queue', { on: S.panel, k: 'panel-btn' })}<span class="vol ${S.novol ? 'off' : ''}">${btn('mute', S.vol ? 'vol' : 'mute', S.vol ? 'Mute' : 'Unmute')}<input id="vol" type="range" min="0" max="100" value="${S.vol}" ${S.novol ? 'disabled title="This device sets its own volume"' : ''} aria-label="Volume" data-k="vol" style="--p:${S.vol}%"></span></div>`;
 }
@@ -129,8 +129,8 @@ function paintAll() {
   for (const id of [S.now, S.queue[0], S.queue[1], S.recent[0]]) if (TRACKS[id]) prep(COVERS[TRACKS[id].cover]);
   const key = document.activeElement?.dataset?.k, v = view(), sig = JSON.stringify([v.v, v.id, v.tile]), app = $('.app'), before = places();
   const changed = S.now !== lastNow, old = changed && !still() ? capture() : null, kept = old && [...[...document.querySelectorAll('.view>*')].slice(1), ...document.querySelectorAll('.lead .acts')].map(el => [el, el.getBoundingClientRect().top]);
-  tint(nowCover());
-  app.classList.toggle('has-panel', S.panel); app.classList.toggle('staged', !!S.stage); app.classList.toggle('playing', S.playing);
+  if (!preparing) tint(nowCover());
+  app.classList.toggle('has-panel', S.panel); app.classList.toggle('staged', !!S.stage || ebb); app.classList.toggle('playing', S.playing);
   app.dataset.view = v.v;
   paint('.side', side());
   if (sig !== lastView) { if (lastV) { lastV.top = $('.main').scrollTop; lastV.win = win; } win = v.win || [0, 44]; lastV = v; }
@@ -154,7 +154,7 @@ function paintAll() {
   $('#cform').hidden = !!S.live; $('#cout').hidden = !S.live; $('#ctitle').textContent = S.live ? S.me : 'Log in to Spotify';
   $('#back').disabled = S.hi === 0; $('#fwd').disabled = S.hi === S.hist.length - 1;
   if (document.activeElement !== $('#q')) $('#q').value = v.v === 'search' ? v.q : '';
-  selbar(); alunAfter(); window.told?.();
+  selbar(); alunAfter(); print(); window.told?.();
   if (key && document.activeElement === document.body) document.querySelector(`[data-k="${CSS.escape(key)}"]`)?.focus({ preventScroll: true });
 }
 function go(v) { S.hist = [...S.hist.slice(0, S.hi + 1), v]; S.hi++; S.sel.clear(); if (!wide()) S.panel = false; render(); }
@@ -194,7 +194,7 @@ const ACT = {
   next: () => { next(); out('next'); }, prev: () => { const again = S.pos > 3; prev(); again ? out('seek', 0) : out('prev'); },
   jump: i => { const [id] = S.queue.splice(+i, 1); if (+i < S.qn) S.qn--; play(id); out('play', id); },
   shuffle: () => { S.shuffle = !S.shuffle; reshuffle(); render(); out('shuffle', S.shuffle); },
-  stage: () => shift(() => { S.stage = !S.stage; paintAll(); $(S.stage ? '[data-k="stage-x"]' : '[data-k="stage"]')?.focus({ preventScroll: true }); }),
+  stage: () => glide(() => { S.stage = !S.stage; paintAll(); $(S.stage ? '[data-k="stage-x"]' : '[data-k="stage"]')?.focus({ preventScroll: true }); }),
   mini: () => { S.mini = !S.mini; render(); if (S.mini) { corner(1, 1, true); move($('.minip'), [{ opacity: 0, scale: .92 }, { opacity: 1, scale: 1 }]); } },
   tab: t => { S.tab = t; render(); }, panel: () => { slidePanel(() => { S.panel = !S.panel; render(); }); if (!S.panel) $('[data-k="panel-btn"]').focus({ preventScroll: true }); },
   back: () => { S.hi--; render(); recall(); }, fwd: () => { S.hi++; render(); recall(); },
