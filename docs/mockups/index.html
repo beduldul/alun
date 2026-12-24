@@ -33,12 +33,12 @@
 <dialog id="connect" aria-labelledby="ctitle">
   <h2 id="ctitle">Connect Spotify</h2>
   <form id="cform">
-    <ol>
+    <div id="setup"><ol>
       <li>Create an app in the <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener">Spotify dashboard</a>.</li>
       <li>Set its redirect URI to <code>http://127.0.0.1:4173/callback</code> and save.</li>
       <li>Paste its Client ID here. Not the secret.</li>
     </ol>
-    <label for="cid">Client ID</label><input id="cid" autocomplete="off" spellcheck="false" required>
+    <label for="cid">Client ID</label><input id="cid" autocomplete="off" spellcheck="false" required></div>
     <button class="main-play">Log in with Spotify</button>
     <p class="fine">You log in on Spotify’s own page. This mockup can read your library but can’t change it.</p>
   </form>
@@ -48,6 +48,7 @@
 <div class="toast" role="status"></div>
 <script src="data.js"></script>
 <script src="app.js"></script>
+<script src="local.js"></script>
 <script src="spotify.js"></script>
 </body>
 </html>

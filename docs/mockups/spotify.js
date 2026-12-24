@@ -119,7 +119,8 @@ function remote(q) {
 }
 
 /* ---------- jendela "Connect Spotify" ---------- */
-$('#cid').value = localStorage.getItem('clientId') || '';
+$('#cid').value = window.CLIENT_ID || localStorage.getItem('clientId') || ''; // local.js tidak ikut ke git
+$('#setup').hidden = !!window.CLIENT_ID;
 $('#cform').addEventListener('submit', e => {
   e.preventDefault(); const id = $('#cid').value.trim();
   if (!/^[0-9a-f]{32}$/i.test(id)) return say('A Client ID is 32 letters and numbers. Copy it from your app in the dashboard.');
