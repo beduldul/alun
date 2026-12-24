@@ -243,6 +243,8 @@ async function sendCmd(what, a, ctx) {
   if (what === 'add') hush = 0; if (['play', 'next', 'prev'].includes(what) && S.recent[0] !== S.now) stale = { id: what === 'prev' ? S.queue[0] : S.recent[0], until: performance.now() + 6000 };
   if (quick && await window.speaker.send(what, what === 'seek' ? Math.round(a * 1000) : a)) { hush = 0; polling = setTimeout(follow, 4000); return; }
   const q = o => '?' + new URLSearchParams(o);
+  if (['play', 'resume', 'context'].includes(what) && window.speaker && !window.speaker.ready && !S.wasOn && (!S.chosen || isAlun(S.chosen))) await window.speaker.wait(7000);
+  if (S.free) return window.freeNet.send(what, a);
   const here = window.speaker?.ready && !window.speaker.active && (!S.remote || !S.wasOn) && (!S.chosen || isAlun(S.chosen)) ? window.speaker.id : null;
   const run = async (dev = {}) => {
     const l = LISTS[ctx];
