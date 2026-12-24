@@ -18,4 +18,4 @@ html{transition:--field .8s,--glow .8s,--ink .8s,--acc .8s,--sea2 .8s}
 .mini button{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;transition:background .2s,transform .2s var(--ease),opacity .2s}.mini button:hover{background:var(--hover)}.mini button:active{transform:scale(.88)}
 .mini .go{width:42px;height:42px;background:var(--ink)!important;color:var(--field)!important}.mini .x{position:absolute;right:5px;top:5px;width:22px;height:22px;opacity:0;background:var(--pop)}.mini .x svg{width:13px!important;height:13px!important}.mini #card:hover .x{opacity:1}
 .mini .time{position:absolute;left:0;right:0;bottom:0;height:3px;background:color-mix(in oklab,var(--ink) 12%,transparent)}.mini .time i{display:block;height:100%;background:var(--acc);transform-origin:0 0;transform:scaleX(0)}
-@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+:is(.calm,.calm *){animation:none!important;transition:none!important}

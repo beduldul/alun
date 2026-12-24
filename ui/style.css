@@ -5,6 +5,11 @@
 @property --tone{syntax:"<color>";inherits:true;initial-value:#f0cf9a}
 @property --strong{syntax:"<color>";inherits:true;initial-value:#3d6285}
 @property --wash{syntax:"<color>";inherits:true;initial-value:#eef2f6}
+@property --ink{syntax:"<color>";inherits:true;initial-value:#101010}
+@property --soft{syntax:"<color>";inherits:true;initial-value:#404040}
+@property --acc{syntax:"<color>";inherits:true;initial-value:#8a1c1c}
+@property --glass{syntax:"<color>";inherits:true;initial-value:#ffffff9e}
+@property --line{syntax:"<color>";inherits:true;initial-value:#ffffffd9}
 
 *{box-sizing:border-box;margin:0;padding:0}
 ul,ol{list-style:none}
@@ -199,4 +204,4 @@ input[type=range]:is(:hover,:focus-visible)::-webkit-slider-thumb{opacity:1}
   .recent{grid-template-columns:repeat(3,minmax(0,1fr))}
   .lead{grid-template-columns:110px minmax(0,1fr);gap:44px;padding-right:0}
 }
-@media (prefers-reduced-motion:reduce){*,:root{transition:none!important;animation:none!important}}
+

@@ -65,7 +65,7 @@ async fn web_login(app: AppHandle) -> Result<(), String> {
         return w.set_focus().map_err(|e| e.to_string());
     }
     let url = "https://accounts.spotify.com/login?continue=https%3A%2F%2Fopen.spotify.com%2F";
-    WebviewWindowBuilder::new(&app, "signin", WebviewUrl::External(url.parse().expect("valid login address")))
+    let signin = WebviewWindowBuilder::new(&app, "signin", WebviewUrl::External(url.parse().expect("valid login address")))
         .title("Log in to Spotify")
         .inner_size(480.0, 760.0)
         .on_page_load(|w, page| {
@@ -73,10 +73,8 @@ async fn web_login(app: AppHandle) -> Result<(), String> {
                 let _ = w.app_handle().emit_to("main", "web-login", ());
                 let _ = w.close();
             }
-        })
-        .build()
-        .map(drop)
-        .map_err(|e| e.to_string())
+        });
+    smooth::tune(signin).build().map(drop).map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -165,16 +163,34 @@ fn free_name(dir: &std::path::Path, stem: &str) -> std::path::PathBuf {
 pub use player::stand_guard;
 
 static SHOWN: AtomicBool = AtomicBool::new(false);
+static WIDE: AtomicBool = AtomicBool::new(false);
 
 fn appear(app: &AppHandle, color: Option<[u8; 3]>) {
     let Some(w) = app.get_webview_window("main").filter(|_| !SHOWN.swap(true, Ordering::Relaxed)) else { return };
     if let Some([r, g, b]) = color {
         let _ = w.set_background_color(Some(Color(r, g, b, 255)));
     }
+    if WIDE.load(Ordering::Relaxed) {
+        let _ = w.maximize();
+    }
     let _ = w.show();
     if !testing() {
         let _ = w.set_focus();
     }
+}
+
+fn roomy(w: &tauri::Window) {
+    let on = |state: tauri::Result<bool>| state.unwrap_or(true);
+    if !WIDE.load(Ordering::Relaxed) || !SHOWN.load(Ordering::Relaxed) || on(w.is_maximized()) || on(w.is_minimized()) || on(w.is_fullscreen()) || !on(w.is_visible()) {
+        return;
+    }
+    WIDE.store(false, Ordering::Relaxed);
+    let Ok(Some(m)) = w.current_monitor() else { return };
+    let (work, scale) = (m.work_area(), m.scale_factor());
+    let (at, size) = (work.position.to_logical::<f64>(scale), work.size.to_logical::<f64>(scale));
+    let [x, y, width, height] = fit([at.x, at.y, size.width, size.height]);
+    let _ = w.set_size(tauri::LogicalSize::new(width, height));
+    let _ = w.set_position(tauri::LogicalPosition::new(x, y));
 }
 
 #[tauri::command]
@@ -207,6 +223,9 @@ pub fn run() {
         .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, None))
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .on_window_event(|w, e| {
+            if let ("main", WindowEvent::Resized(_)) = (w.label(), e) {
+                roomy(w);
+            }
             if let ("main", WindowEvent::CloseRequested { api, .. }) = (w.label(), e) {
                 api.prevent_close();
                 let _ = if w.is_fullscreen().unwrap_or(false) { w.set_fullscreen(false) } else { w.hide() };
@@ -225,8 +244,10 @@ pub fn run() {
             let area = area.unwrap_or([0.0, 0.0, 1440.0, 900.0]);
             let [width, height] = [area[2], area[3]].map(|side| side - 32.0);
             let least = [width.min(900.0), height.min(620.0)];
-            let [x, y, width, height] = update::arrive(app.handle()).unwrap_or(fit(area));
-            let mut main = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
+            let frame = update::arrive(app.handle());
+            WIDE.store(cfg!(windows) && frame.is_none(), Ordering::Relaxed);
+            let [x, y, width, height] = frame.unwrap_or(if cfg!(windows) { area } else { fit(area) });
+            let mut main = WebviewWindowBuilder::new(app.handle(), "main", WebviewUrl::App("index.html".into()))
                 .title("Alun")
                 .inner_size(width, height)
                 .position(x, y)
@@ -249,7 +270,7 @@ pub fn run() {
             if let Ok(file) = std::env::var("ALUN_TEST") {
                 main = main.initialization_script_for_all_frames(std::fs::read_to_string(file)?).visible_on_all_workspaces(true).focused(false);
             }
-            let main = main.build()?;
+            let main = smooth::tune(main).build()?;
             smooth::unlock(&main);
             #[cfg(debug_assertions)]
             if std::env::var_os("ALUN_TEST").is_some() {

@@ -202,7 +202,7 @@ $('#cform').addEventListener('submit', async e => {
 (async () => {
   if (location.hostname === 'localhost' && !window.nativeNet) return location.replace(location.href.replace('localhost', '127.0.0.1'));
   const guest = () => { S.loading = false; render(); };
-  try { const on = await net.start(); if (!on) guest(); window.appear?.(); if (on) await enterSpotify(); }
+  try { const on = await net.start(); if (on) window.freeNet?.warm(); else guest(); window.appear?.(); if (on) await enterSpotify(); }
   catch (e) { if (e.status === 0) return offline(); guest(); ACT.connect(); refused(e); }
 })();
 ACT.login = () => { ACT.connect(); say(''); ownForm(!!WHO.own); if (WHO.own || !WHO.open) $('#cform').requestSubmit(); };

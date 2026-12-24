@@ -6,7 +6,7 @@ const kindOf = p => p.kind === 'Album' ? { single: 'Single', compilation: 'Compi
 const many = (n, a, b = a + 's') => `${n.toLocaleString('en-US')} ${n === 1 ? a : b}`;
 const chunk = (a, n) => Array.from({ length: Math.ceil(a.length / n) }, (_, i) => a.slice(i * n, i * n + n));
 const store = { get: (k, d) => { try { return JSON.parse(localStorage.getItem('alun-' + k)) ?? d; } catch { return d; } }, set: (k, v) => localStorage.setItem('alun-' + k, JSON.stringify(v)) };
-const SET = { explicit: true, more: true, still: false, ...store.get('set', {}) };
+const SET = { explicit: true, more: true, still: null, ...store.get('set', {}) };
 Object.assign(S, { qn: 0, drop: new Set(), pins: store.get('pins', []), sel: new Set(), have: new Set(SIDE), asked: new Set(), lf: '', lq: '', ls: store.get('sort', 'recent'), stab: 'all', range: 'short_term', played: [], mode: store.get('mode', 'auto'), lsize: store.get('lsize', 1) });
 $('.lyrics').style.setProperty('--ls', S.lsize);
 

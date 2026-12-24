@@ -1,6 +1,8 @@
 const { event: { listen, emitTo }, window: W } = window.__TAURI__, win = W.getCurrentWindow(), name = win.label, card = document.getElementById('card'), root = document.documentElement;
 const act = a => emitTo('main', 'float-do', { act: a }), esc = s => String(s).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`), svg = d => `<svg viewBox="0 0 24 24">${d}</svg>`;
-root.classList.add(name); document.addEventListener('contextmenu', e => e.preventDefault());
+root.classList.add(name);
+const stillness = () => { let o = null; try { o = JSON.parse(localStorage.getItem('alun-set')).still; } catch {} root.classList.toggle('calm', o ?? (/Mac/.test(navigator.userAgent) && matchMedia('(prefers-reduced-motion:reduce)').matches)); };
+stillness(); addEventListener('storage', stillness); document.addEventListener('contextmenu', e => e.preventDefault());
 const enter = () => { card.classList.remove('open'); void card.offsetWidth; card.classList.add('open'); };
 const theme = s => { root.dataset.mode = s.mode; for (const v in s.vars) root.style.setProperty('--' + v, s.vars[v]); };
 const EASE = 'cubic-bezier(.2,.8,.2,1)';

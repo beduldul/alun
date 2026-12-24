@@ -10,7 +10,7 @@ const S = {
 };
 const clock = { b: S.pos, at: performance.now(), on: S.playing };
 Object.defineProperties(S, {
-  pos: { get: () => clock.on ? clock.b + (performance.now() - clock.at) / 1000 : clock.b, set: v => { clock.b = v; clock.at = performance.now(); } },
+  pos: { get: () => clock.on && !clock.wait ? clock.b + (performance.now() - clock.at) / 1000 : clock.b, set: v => { clock.b = v; clock.at = performance.now(); } },
   playing: { get: () => clock.on, set: v => { clock.b = S.pos; clock.at = performance.now(); clock.on = !!v; } },
 });
 const out = (...a) => S.live && typeof sendCmd === 'function' ? sendCmd(...a) : null;
@@ -92,7 +92,7 @@ function kids(a, b) {
 const paint = (sel, html) => { const t = document.createElement('template'); t.innerHTML = html; kids($(sel), t.content); };
 
 const quiet = matchMedia('(prefers-reduced-motion:reduce)');
-const calm = { get matches() { return quiet.matches || !!SET.still; } };
+const calm = { get matches() { return SET.still ?? (HERE === 'This Mac' && quiet.matches); } };
 const PAGES = { home: () => alunHome(), search: v => search(v.q), top: () => topPage(), list: v => list(v.id) };
 const EASE = 'cubic-bezier(.23,1,.32,1)';
 const move = (el, frames, o) => calm.matches || !el ? null : el.animate(frames, { duration: 260, easing: EASE, ...o });
@@ -128,7 +128,7 @@ function paintAll() {
   later = false;
   for (const id of [S.now, S.queue[0], S.queue[1], S.recent[0]]) if (TRACKS[id]) prep(COVERS[TRACKS[id].cover]);
   const key = document.activeElement?.dataset?.k, v = view(), sig = JSON.stringify([v.v, v.id, v.tile]), app = $('.app'), before = places();
-  const changed = S.now !== lastNow, old = changed && !still() ? capture() : null, kept = old && [...document.querySelectorAll('.view>*')].slice(1).map(el => [el, el.getBoundingClientRect().top]);
+  const changed = S.now !== lastNow, old = changed && !still() ? capture() : null, kept = old && [...[...document.querySelectorAll('.view>*')].slice(1), ...document.querySelectorAll('.lead .acts')].map(el => [el, el.getBoundingClientRect().top]);
   tint(nowCover());
   app.classList.toggle('has-panel', S.panel); app.classList.toggle('staged', !!S.stage); app.classList.toggle('playing', S.playing);
   app.dataset.view = v.v;
@@ -148,7 +148,7 @@ function paintAll() {
   for (const [id, [li, top]] of places()) if (before.has(id)) { const d = before.get(id)[1] - top; if (Math.abs(d) > 1) move(li, [{ transform: `translateY(${d}px)` }, { transform: 'none' }], { duration: 520 }); }
   document.querySelectorAll('.mini.q li').forEach(li => { if (li.fresh) { li.fresh = false; if (before.size) move(li, [{ opacity: 0, transform: 'translateY(18px)' }, { opacity: 1, transform: 'none' }], { duration: 420 }); } });
   if (changed) { lastNow = S.now; release(old); }
-  if (kept) for (const [el, y] of kept) { const d = y - el.getBoundingClientRect().top; if (el.isConnected && Math.abs(d) > 1) move(el, [{ transform: `translateY(${d}px)` }, { transform: 'none' }], { duration: 620 }); }
+  if (kept) for (const [was, y] of kept) { const el = was.isConnected || !was.matches('.acts') ? was : $('.lead .acts'); if (!el) continue; const d = y - el.getBoundingClientRect().top; if (el.isConnected && Math.abs(d) > 1) move(el, [{ transform: `translateY(${d}px)` }, { transform: 'none' }], { duration: 620, ...(el.matches('.acts') && { easing: 'cubic-bezier(.6,0,.2,1)' }) }); }
   const me = $('.me'); me.className = S.live ? 'me' : 'me join'; me.hidden = !S.live && S.loading; me.textContent = S.live ? S.me[0].toUpperCase() : 'Log in'; me.title = S.live ? S.me : 'Log in with Spotify';
   $('.src').textContent = S.live ? 'Music data from Spotify.' : '';
   $('#cform').hidden = !!S.live; $('#cout').hidden = !S.live; $('#ctitle').textContent = S.live ? S.me : 'Log in to Spotify';
@@ -172,6 +172,20 @@ function next() { way = 1; if (!S.queue.length && S.repeat === 'context' && LIST
 function prev() { way = -1; if (S.pos > 3 || !S.recent.length) { S.pos = 0; return render(); }
   const id = S.recent.shift(); if (!idle()) { S.queue.unshift(S.now); if (S.qn) S.qn++; } Object.assign(S, { now: id, pos: 0, playing: true }); render(); }
 
+function slidePanel(change) {
+  const p = $('.panel'); if (still() || !wide() || S.stage) return change();
+  const spots = () => new Map([...document.querySelectorAll('.view>*,.lead>*,.quick li,.recent li,.row li,.pick li,.tiles li')].map(el => [el, el.getBoundingClientRect()]));
+  const was = spots(), open = !S.panel, before = p.getBoundingClientRect(), at = p.querySelector('.scroll')?.scrollTop, ghost = open ? null : p.cloneNode(true); document.querySelector('.leaving')?.remove(); change();
+  const o = { duration: 460, easing: 'cubic-bezier(.32,.72,0,1)' };
+  if (open) move(p, [{ transform: 'translate3d(100%,0,0)' }, { transform: 'none' }], o);
+  else {
+    ghost.classList.add('leaving'); ghost.inert = true; ghost.removeAttribute('data-dry'); ghost.querySelectorAll('[data-k]').forEach(x => x.removeAttribute('data-k')); ghost.style.cssText = `left:${before.left}px;top:${before.top}px;width:${before.width}px;height:${before.height}px`; $('.app').append(ghost); const s = ghost.querySelector('.scroll'); if (s) s.scrollTop = at;
+    move(ghost, [{ transform: 'none' }, { transform: 'translate3d(100%,0,0)' }], { ...o, fill: 'forwards' }).finished.catch(() => {}).finally(() => ghost.remove());
+  }
+  const now = spots(), lead = new Map();
+  for (const [el, b] of now) { const a = was.get(el); if (!a || b.bottom < -80 || b.top > innerHeight + 80) continue; const up = lead.get(el.parentElement.closest('.view>*')) || [0, 0], dx = a.left - b.left, dy = a.top - b.top; if (el.matches('.view>*')) lead.set(el, [dx, dy]); const x = dx - (el.matches('.view>*') ? 0 : up[0]), y = dy - (el.matches('.view>*') ? 0 : up[1]); if (Math.abs(x) + Math.abs(y) > 1) move(el, [{ transform: `translate3d(${x}px,${y}px,0)` }, { transform: 'none' }], o); }
+}
+
 let toastT; const toast = (m, label, fn) => { const t = $('.toast'); t.replaceChildren(m); if (label) { const b = document.createElement('button'); b.textContent = label; b.onclick = () => { t.classList.remove('show'); fn(); }; t.append(b); } t.classList.toggle('ask', !!label); t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), label ? 5200 : 2200); };
 
 const ACT = {
@@ -182,7 +196,7 @@ const ACT = {
   shuffle: () => { S.shuffle = !S.shuffle; reshuffle(); render(); out('shuffle', S.shuffle); },
   stage: () => shift(() => { S.stage = !S.stage; paintAll(); $(S.stage ? '[data-k="stage-x"]' : '[data-k="stage"]')?.focus({ preventScroll: true }); }),
   mini: () => { S.mini = !S.mini; render(); if (S.mini) { corner(1, 1, true); move($('.minip'), [{ opacity: 0, scale: .92 }, { opacity: 1, scale: 1 }]); } },
-  tab: t => { S.tab = t; render(); }, panel: () => { S.panel = !S.panel; render(); if (!S.panel) $('[data-k="panel-btn"]').focus(); },
+  tab: t => { S.tab = t; render(); }, panel: () => { slidePanel(() => { S.panel = !S.panel; render(); }); if (!S.panel) $('[data-k="panel-btn"]').focus({ preventScroll: true }); },
   back: () => { S.hi--; render(); recall(); }, fwd: () => { S.hi++; render(); recall(); },
   'focus-search': () => { if (view().v !== 'search') go({ v: 'search', q: '' }); $('#q').focus(); },
   devices: () => { const d = $('#devices'); if (d.matches(':popover-open')) return d.hidePopover();
@@ -266,7 +280,7 @@ document.addEventListener('input', e => {
   if (t.id === 'vol') { clearTimeout(t.w); t.w = setTimeout(() => out('vol', S.vol), 250); S.vol = +t.value; if (S.vol) S.loud = S.vol; t.style.setProperty('--p', S.vol + '%'); }
 });
 document.addEventListener('keydown', e => {
-  if (((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') || (e.altKey && e.code === 'Space')) { e.preventDefault(); return $('#launch').open ? $('#launch').close() : openLaunch(); }
+  if (((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') || (HERE === 'This Mac' && e.altKey && e.code === 'Space')) { e.preventDefault(); return $('#launch').open ? $('#launch').close() : openLaunch(); }
   if (document.querySelector('dialog[open]:not(#launch)')) return;
   if ($('#launch').open) {
     const n = $('#ll').querySelectorAll('button').length;
@@ -274,6 +288,9 @@ document.addEventListener('keydown', e => {
     if (e.key === 'Enter') { e.preventDefault(); $('#ll .sel')?.click(); }
     return;
   }
+  if (e.key === 'F11' && ACT.fullscreen) { e.preventDefault(); return ACT.fullscreen(); }
+  if (e.key === 'Escape' && S.full) { e.preventDefault(); return ACT.fullscreen(); }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') { e.preventDefault(); return ACT['focus-search'](); }
   if (alunKey(e)) return;
   if (e.key === 'Escape' && S.sel.size) return ACT.selx();
   if (e.key === 'Escape' && S.stage) return ACT.stage();

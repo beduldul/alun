@@ -44,6 +44,7 @@ With a free account, ask someone who has done this to add your email under **Use
 | Quick search from any app | `⌥ Space` | `Alt Shift Space` |
 | Quick search in Alun | `⌘ K` | `Ctrl K` |
 | Play or pause | `Space` | `Space` |
+| Full screen | `F11` | `F11` |
 
 Closing the window keeps the music playing. To quit, use the menu bar or tray icon.
 

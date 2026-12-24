@@ -22,7 +22,7 @@ async function fetchLyrics(t) {
 }
 
 async function loadLyrics() {
-  const t = TRACKS[S.now], id = S.now; if (L.id === id) return;
+  const t = TRACKS[S.now], id = S.now; if (L.id === id) return; const kept = store.get('timing', {})[id] || 0; if (kept !== S.loff) { S.loff = kept; setTimeout(render); }
   clearTimeout(L.timer); Object.assign(L, { id, state: 'loading', lines: [], i: -1, free: 0 }); build();
   let got = L.cache.get(id);
   if (!got) {
@@ -70,6 +70,7 @@ function build() {
 
 const now = () => S.pos - S.loff;
 function syncLyrics(jump) {
+  const seen = S.stage && S.sing; if (seen && !L.seen) jump = true; L.seen = seen;
   clearTimeout(L.timer); if (L.state !== 'synced') return; if (S.off) { if (L.i !== -1) { L.i = -1; light(true, -1); peek(); } return; }
   const p = now(); let i = L.lines.length - 1; while (i >= 0 && L.lines[i].t > p + .02) i--;
   if (L.i > 0 && i === L.i - 1 && L.lines[L.i].t - p < .8) i = L.i;

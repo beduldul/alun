@@ -1,7 +1,7 @@
 Object.assign(I, { gear: '<circle class="l" cx="12" cy="12" r="3"/><path class="l" d="M12 3.500v2.700M12 17.800v2.700M3.500 12h2.700M17.800 12h2.700M6 6l1.900 1.900M16.100 16.100 18 18M18 6l-1.900 1.900M7.900 16.100 6 18"/>' });
 const saveSet = () => store.set('set', SET);
-const stillness = () => document.documentElement.classList.toggle('calm', !!SET.still);
-stillness();
+const stillness = () => document.documentElement.classList.toggle('calm', calm.matches);
+stillness(); quiet.addEventListener('change', stillness);
 let startsUp = null;
 const seg = (act, now, o) => `<div class="seg" role="group">${o.map(([v, l]) => `<button data-act="${act}:${v}" data-k="${act}-${v}" aria-pressed="${now === v}">${l}</button>`).join('')}</div>`;
 const flick = (act, on, label) => `<button class="switch" role="switch" data-act="${act}" data-k="${act}" aria-checked="${!!on}" aria-label="${label}"><i></i></button>`;
@@ -12,7 +12,7 @@ PAGES.settings = () => {
   <section class="prefs"><h2>Look</h2><ul>
     ${line3('Colors', 'Day and night can follow the cover of the song.', seg('look', S.mode, [['auto', 'Follow the cover'], ['day', 'Day'], ['night', 'Night']]))}
     ${line3('Lyrics size', '', seg('lyricsize', String(S.lsize), [['0.8', 'Small'], ['1', 'Medium'], ['1.25', 'Large']]))}
-    ${line3('Animations', 'Turn this off to keep everything still.', flick('still', !SET.still, 'Animations'))}</ul></section>
+    ${line3('Animations', 'Turn this off to keep everything still.', flick('still', !calm.matches, 'Animations'))}</ul></section>
   <section class="prefs"><h2>Playing</h2><ul>
     ${line3('Explicit songs', 'When this is off, Alun skips songs marked E.', flick('explicit', SET.explicit, 'Explicit songs'))}
     ${S.free ? line3('Keep playing', 'When a list ends, Alun carries on with similar songs.', flick('keepon', SET.more, 'Keep playing')) : ''}
@@ -28,7 +28,7 @@ Object.assign(ACT, {
   settings: () => { if ($('#connect').open) $('#connect').close(); if (S.stage) S.stage = false; if (view().v !== 'settings') go({ v: 'settings' }); },
   look: v => { if (v === S.mode) return; S.mode = v; store.set('mode', v); render(); alunAfter(); },
   lyricsize: v => { S.lsize = +v; store.set('lsize', S.lsize); $('.lyrics').style.setProperty('--ls', S.lsize); render(); },
-  still: () => { SET.still = !SET.still; saveSet(); stillness(); render(); },
+  still: () => { SET.still = !calm.matches; saveSet(); stillness(); render(); },
   explicit: () => { SET.explicit = !SET.explicit; saveSet(); if (!SET.explicit) S.queue = S.queue.filter(playable); render(); if (S.playing && barred(S.now)) ACT.next(); },
   keepon: () => { SET.more = !SET.more; saveSet(); render(); if (SET.more) topUp(); },
   startup: async () => { try { startsUp = await invoke('startup', { on: !startsUp }); } catch { toast('Couldn’t change that setting'); } render(); },

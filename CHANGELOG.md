@@ -2,13 +2,12 @@
 
 ## 0.3.0
 
+- Windows: animations and lyrics always move, even with Animation effects turned off
+- Windows: Alun opens filling the screen, and F11 goes full screen
+- Changing songs no longer flashes, and the queue slides in and out
+- The first song starts much sooner after you open Alun
 - Log in with your own Client ID, so nobody has to wait to be added
-- Mixes from your library, and songs picked by the color of their cover
-- New releases from the artists you follow, and genres and decades to browse
-- Save a moment in a song, loop a part of it, or share it as a picture
-- Your tide shows how much you listen, and sea sounds play under your music
-- Pins, similar songs, duplicate removal, never play this and a Settings page
-- Free accounts keep playing past the first 50 songs of a playlist
+- Mixes, new releases, moments, sea sounds, your listening tide and a Settings page
 
 ## 0.2.0
 

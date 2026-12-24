@@ -6,9 +6,13 @@ if (TA) {
   document.addEventListener('click', e => { const a = e.target.closest('a[href^=http]'); if (a) { e.preventDefault(); visitUrl(a.href); } });
   if (!mac) {
     const box = document.createElement('div'); box.className = 'winctl';
-    box.innerHTML = [['minimize', 'Minimize', 'M3 8h10'], ['toggleMaximize', 'Maximize', 'M3.500 3.500h9v9h-9z'], ['close', 'Close', 'm3.500 3.500 9 9M12.500 3.500l-9 9']].map(([a, l, d]) => `<button data-win="${a}" aria-label="${l}" title="${l}"><svg viewBox="0 0 16 16"><path class="l" d="${d}"/></svg></button>`).join('');
+    box.innerHTML = [['minimize', 'Minimize', 'M3 8h10'], ['toggleMaximize', 'Maximize', 'M3.500 3.500h9v9h-9z'], ['close', 'Close', 'm3.500 3.500 9 9M12.500 3.500l-9 9']].map(([a, l, d]) => `<button data-win="${a}" tabindex="-1" aria-label="${l}" title="${l}"><svg viewBox="0 0 16 16"><path class="l" d="${d}"/></svg></button>`).join('');
     box.addEventListener('click', e => { const b = e.target.closest('[data-win]'); if (b) win[b.dataset.win](); }); document.body.append(box);
+    const big = box.children[1]; window.sized = async () => { const on = await win.isMaximized(), l = on ? 'Restore' : 'Maximize'; big.title = l; big.setAttribute('aria-label', l); big.querySelector('path').setAttribute('d', on ? 'M3.500 5.500h7v7h-7zM5.500 5.500v-2h7v7h-2' : 'M3.500 3.500h9v9h-9z'); };
   }
+  let sizeT; const sized = async () => { window.sized?.(); const on = await win.isFullscreen(); if (on === !!S.full) return; S.full = on; root.classList.toggle('full', on); render(); if (on) toast('Press Esc to leave full screen'); };
+  win.onResized(() => { clearTimeout(sizeT); sizeT = setTimeout(sized, 120); }); setTimeout(sized, 600);
+  ACT.fullscreen = async () => { try { await win.setFullscreen(!await win.isFullscreen()); } catch { toast('Couldn’t change the window'); } };
   let used = false; for (const t of ['pointerdown', 'keydown']) addEventListener(t, () => { used = true; }, { capture: true, once: true });
   document.addEventListener('focusin', e => { if (!used && e.target.id === 'q') e.target.blur(); });
   document.addEventListener('contextmenu', e => { if (!e.target.closest('input,textarea')) e.preventDefault(); });
@@ -60,7 +64,7 @@ const sdk = {
   id: null, active: false, blocked: false, coming: false, player: null,
   get ready() { return !!this.id; },
   async start() {
-    if (this.player || soloist.ready || S.free) return; if (ME?.product && ME.product !== 'premium') return free.start(); if (!session?.scope?.includes('streaming')) return;
+    if (this.player || soloist.ready || S.free) return; if (ME?.product && ME.product !== 'premium') return free.start(); if (ME?.product) { store.set('free', false); if (free.box) free.stop(); } if (!session?.scope?.includes('streaming')) return;
     this.coming = true;
     if (!window.Spotify) await new Promise((ok, no) => { window.onSpotifyWebPlaybackSDKReady = ok; const s = document.createElement('script'); s.src = 'https://sdk.scdn.co/spotify-player.js'; s.onerror = () => { s.remove(); no(); }; document.head.append(s); });
     const p = this.player = new Spotify.Player({ name: 'Alun', volume: store.get('vol', 60) / 100, getOAuthToken: async ok => { const t = await invoke('token'); if (t) ok(t); } });
@@ -87,24 +91,45 @@ window.speaker = TA && { get on() { return soloist.ready ? soloist : sdk; }, get
 const speakUp = () => { if (TA) sdk.start().catch(() => setTimeout(speakUp, 15000)); };
 
 const EMBED = 'https://open.spotify.com';
-const nameFrames = () => { const t = TRACKS[S.now], song = S.ad ? { title: 'Advertisement', artist: 'Spotify' } : { title: t.title, artist: t.artist, cover: COVERS[t.cover].hd || null }; document.querySelectorAll('iframe').forEach(f => f.contentWindow?.postMessage({ alun: song }, '*')); };
+const nameFrames = () => { const t = TRACKS[S.now], song = S.ad ? { title: 'Advertisement', artist: 'Spotify' } : { title: t.title, artist: t.artist, cover: COVERS[t.cover].hd || null }; document.querySelectorAll('iframe').forEach(f => f !== free.spare?.frame && f.contentWindow?.postMessage({ alun: song }, '*')); };
 let shared = false;
 const free = {
-  box: null, frame: null, uri: null, ready: false, last: 0, dur: 0, told: false, began: 0, over: 0,
-  url: id => `${EMBED}/embed/${uriOf(id).split(':').slice(1).join('/')}?utm_source=iframe-api`,
+  box: null, frame: null, spare: null, uri: null, ready: false, last: 0, dur: 0, told: false, began: 0, over: 0,
+  url: uri => `${EMBED}/embed/${uri.split(':').slice(1).join('/')}?utm_source=iframe-api`,
+  make() {
+    this.box = document.createElement('div'); this.box.className = 'spot';
+    [this.frame, this.spare] = [0, 1].map(() => { const f = document.createElement('iframe'); f.title = 'Spotify player'; f.allow = 'autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture'; this.box.append(f); return f; });
+    this.spare = { frame: this.spare, uri: null, ready: false }; this.frame.className = 'on'; $('.app').append(this.box);
+  },
+  warm() { const uri = store.get('last-song'); if (!TA || this.box || !store.get('free') || !uri) return; this.make(); this.uri = uri; this.frame.src = this.url(uri); },
+  prepare(id) {
+    const s = this.spare, uri = S.free && !S.ad && TRACKS[id]?.uri; if (!s || !uri || uri === this.uri || uri === s.uri) return;
+    s.uri = uri; s.ready = false; s.frame.src = this.url(uri);
+  },
+  hold(on) {
+    clearTimeout(this.tired); if (on) this.tired = setTimeout(() => this.hold(false), 12000);
+    if (!!clock.wait === on) return; const at = S.pos; clock.wait = on; S.pos = at; $('.app').classList.toggle('loading', on); if (!on) tick(true);
+  },
   start() {
     if (S.free) return; clearTimeout(polling); (S.types ||= {}).Alun = 'Computer'; Object.assign(S, { free: true, remote: false, playing: false, device: 'Alun', chosen: 'Alun', novol: true, devs: [{ id: 'alun', name: 'Alun', type: 'Computer' }] });
-    this.box = document.createElement('div'); this.box.className = 'spot'; this.box.innerHTML = '<iframe title="Spotify player" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"></iframe>';
-    $('.app').append(this.box); this.frame = this.box.firstChild; document.documentElement.classList.add('free'); render(); this.load(false);
+    if (!this.box) this.make(); store.set('free', true); document.documentElement.classList.add('free'); render(); if (this.uri !== uriOf(S.now)) this.load();
   },
-  stop() { this.box?.remove(); this.box = this.frame = this.uri = null; S.free = S.off = S.ad = false; document.documentElement.classList.remove('free'); },
+  stop() { this.hold(false); this.box?.remove(); this.box = this.frame = this.spare = this.uri = null; S.free = S.off = S.ad = false; document.documentElement.classList.remove('free'); },
   say(command, more) { this.frame?.contentWindow.postMessage({ command, ...more }, EMBED); },
-  load() { this.uri = uriOf(S.now); this.ready = this.named = false; this.last = this.dur = 0; S.ad = S.off = false; this.began = performance.now(); this.frame.src = this.url(S.now); },
+  load() {
+    const uri = uriOf(S.now), s = this.spare; this.named = false; this.last = this.dur = 0; S.ad = S.off = false; this.began = performance.now(); this.hold(S.playing);
+    if (uri === s.uri && uri !== this.uri) {
+      const old = this.frame; this.frame = s.frame; this.ready = s.ready; Object.assign(s, { frame: old, uri: null, ready: false }); old.className = ''; this.frame.className = 'on'; old.src = 'about:blank';
+      if (this.ready && S.playing) this.say('play');
+    } else { this.ready = false; this.frame.src = this.url(uri); }
+    this.uri = uri;
+  },
   async send(what, a) {
     if (S.ad && ['next', 'prev', 'play', 'context', 'seek'].includes(what)) toast('Your music is back after this ad');
     if (what === 'device' || what === 'vol' || what === 'shuffle' || what === 'repeat' || what === 'add') return;
     if (what === 'seek') { if (S.ad) return; if (S.off) a = Math.min(a, this.dur / 1000 - 1); return this.say('seek', { timestamp: Math.max(0, Math.round(a)) }); }
     if (uriOf(S.now) !== this.uri) return S.ad ? undefined : this.load();
+    if (!S.playing || !this.last) this.hold(S.playing);
     if (this.ready) { this.began = performance.now(); this.say(S.playing ? 'resume' : 'pause'); }
   },
   ended() { this.last = 0; this.over = performance.now() + 900;
@@ -120,15 +145,22 @@ const free = {
     if (cut !== !!S.off) { S.off = cut; syncLyrics(true); }
     if (cut && !this.told) { this.told = true; store.get('web') ? toast('Spotify only gives this account a preview') : toast('This is a 30 second preview', 'Hear full songs', ACT.webin); }
     if (S.playing && (p.position >= p.duration - 60 || (p.isPaused && this.last > p.duration - 1500))) return this.ended();
-    this.last = p.position; if (clock.held) return;
+    if (clock.wait && !p.isPaused && p.position > 0) { this.hold(false); S.pos = pos; tick(true); }
+    this.last = p.position; if (S.playing && S.repeat !== 'track' && p.duration - p.position < 25000) this.prepare(S.queue[0]); if (clock.held) return;
     if (Math.abs(S.pos - pos) > .6) { S.pos = pos; tick(true); }
-    if (p.isPaused === S.playing && performance.now() - this.began > 2500) { S.playing = !p.isPaused; render(); }
+    if (p.isPaused === S.playing && performance.now() - this.began > (clock.wait ? 9000 : 2500)) { S.playing = !p.isPaused; render(); }
   },
 };
 window.freeNet = free;
 if (TA) {
   addEventListener('message', e => { if (['next', 'prev'].includes(e.data?.alunAct) && [...document.querySelectorAll('iframe')].some(f => f.contentWindow === e.source)) ACT[e.data.alunAct](); });
-  addEventListener('message', e => { if (e.origin === EMBED && free.frame && e.source === free.frame.contentWindow && e.data?.type) free.hear(e.data); });
+  addEventListener('message', e => {
+    if (e.origin !== EMBED || !free.frame || !e.data?.type) return; const s = free.spare;
+    if (e.source === free.frame.contentWindow) free.hear(e.data); else if (e.source === s.frame.contentWindow && e.data.type === 'ready') { s.ready = true; s.frame.contentWindow.postMessage({ command: 'load_complete_ack' }, EMBED); }
+  });
+  const meant = e => { const [a, i] = (e.target.closest?.('[data-act^="play:"],[data-act^="jump:"],.player [data-act=next]')?.dataset.act || '').split(':'); return a === 'play' ? i : a === 'jump' ? S.queue[+i] : a ? S.queue[0] : null; };
+  document.addEventListener('pointerdown', e => { const id = !e.button && meant(e); if (id) free.prepare(id); }, true);
+  let aimT; document.addEventListener('pointerover', e => { clearTimeout(aimT); if (!S.free || S.playing) return; const id = meant(e); if (id) aimT = setTimeout(() => free.prepare(id), 250); }, { passive: true });
   ACT.webin = () => invoke('web_login').catch(e => toast(String(e)));
   TA.event.listen('web-login', () => { store.set('web', true); free.told = false; if (S.free) { S.playing = true; free.load(); render(); } });
 }
@@ -143,7 +175,7 @@ if (TA) {
   window.told = () => {
     const f = face(), key = [f.id, f.artist, S.free, sdk.active, SND.active, S.remote, f.playing, f.mode, f.ad, f.vars.field, Math.round(f.playing ? f.pos - performance.now() / 1000 : f.pos)].join(); if (key === lastNow) return; lastNow = key;
     const inside = S.free || sdk.active && !SND.active; shared = !inside && !!(shared || SND.active || (S.remote && S.playing)); if (inside) nameFrames();
-    if (!idle()) invoke('now', { now: { shared, title: f.title, artist: f.artist, cover: f.src.startsWith('https:') ? f.src : null, seconds: f.sec, position: Math.max(0, f.pos), playing: f.playing } });
+    if (!idle() && S.free) store.set('last-song', uriOf(S.now)); if (!idle()) invoke('now', { now: { shared, title: f.title, artist: f.artist, cover: f.src.startsWith('https:') ? f.src : null, seconds: f.sec, position: Math.max(0, f.pos), playing: f.playing } });
     if (window.afloat) emitTo('mini', 'float-state', f); if (asked != null) emitTo('launcher', 'float-state', f);
   };
   window.found = list;

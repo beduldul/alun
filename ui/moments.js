@@ -1,4 +1,5 @@
 Object.assign(I, {
+  expand: '<path class="l" d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/>',
   mark: '<path class="l" d="M7 4.500h10V20l-5-4-5 4z"/>', loop: '<path class="l" d="M7 6.500h10a4 4 0 0 1 4 4v1a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4v-1a4 4 0 0 1 4-4zM12 4v5M12 13v5"/>',
 });
 const byMe = k => `${k}-${ME?.id || 'guest'}`;

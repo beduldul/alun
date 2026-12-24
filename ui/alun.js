@@ -89,15 +89,20 @@ async function surge() {
 }
 
 const SWAP = ['.lead .fit', '.lead .feat', '.lead .by', '.big-rec .cov', '.cur .ti', '.up .cov', '.np .cov', '.np .ti', '.now .cov', '.now .words>h1', '.now .feat', '.now .by', '.minip>.cov', '.minip .ti'];
-const capture = () => SWAP.map(s => { const el = document.querySelector(s + ':not(.going)'); return el && el.offsetWidth ? { s, el, copy: el.cloneNode(true), x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight, up: el.parentElement } : null; }).filter(Boolean);
+const capture = () => SWAP.map(s => { const el = document.querySelector(s + ':not(.going)'); if (!el || !el.offsetWidth) return null; const b = el.getBoundingClientRect(), img = el.nodeName === 'IMG'; return { s, el, img, copy: el.cloneNode(true), at: b, x: el.offsetLeft, y: el.offsetTop, w: img ? el.offsetWidth : Math.ceil(b.width) + 1, h: el.offsetHeight, up: el.parentElement }; }).filter(Boolean);
 function release(list) {
-  let n = 0;
-  for (const o of list || []) {
-    if (!o.up.isConnected) continue; const img = o.copy.nodeName === 'IMG', c = o.copy, el = document.querySelector(o.s + ':not(.going)');
+  let n = 0; const all = (list || []).filter(o => o.up.isConnected);
+  for (const o of all) {
+    const c = o.copy;
     c.classList.add('going'); c.setAttribute('aria-hidden', 'true'); c.style.cssText += `;left:${o.x}px;top:${o.y}px;width:${o.w}px;height:${o.h}px`; c.querySelectorAll('[data-k]').forEach(k => k.removeAttribute('data-k')); o.up.append(c);
+  }
+  for (const o of all) if (!o.img) { const b = o.copy.getBoundingClientRect(); o.dx = o.at.left - b.left; o.dy = o.at.top - b.top; }
+  for (const o of all) {
+    const { img, copy: c } = o, el = document.querySelector(o.s + ':not(.going)'); if (!img) { c.style.left = o.x + o.dx + 'px'; c.style.top = o.y + o.dy + 'px'; }
     c.animate(img ? [{ opacity: 1 }, { opacity: 0 }] : [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: `translate3d(0,${way * -20}px,0)` }], { duration: img ? 620 : 230, easing: img ? 'ease-in-out' : 'cubic-bezier(.4,0,.8,.6)', fill: 'both' }).finished.catch(() => {}).finally(() => c.remove());
     if (el && !img) move(el, [{ opacity: 0, transform: `translate3d(0,${way * 24}px,0)` }, { opacity: 1, transform: 'none' }], { duration: 560, delay: 150 + 30 * n++, fill: 'backwards' });
   }
+  const had = new Set((list || []).map(o => o.s)); if (list) for (const s of ['.lead .feat', '.now .feat']) { const el = had.has(s) ? null : document.querySelector(s + ':not(.going)'); if (el) move(el, [{ opacity: 0 }, { opacity: 1 }], { duration: 420, delay: 240, fill: 'backwards' }); }
   document.querySelectorAll('.big-rec .disc,.now .disc').forEach(d => { const t = getComputedStyle(d).transform; if (S.playing) move(d, [{ transform: t, easing: 'cubic-bezier(.5,0,.7,.4)' }, { transform: 'none', offset: .34, easing: 'cubic-bezier(.2,.9,.3,1)' }, { transform: t }], { duration: 1150 }); });
 }
 
@@ -134,7 +139,7 @@ function alunHome() {
 
 function alunStage() {
   const t = TRACKS[S.now], [a, f] = parts(t.title);
-  return `<div class="tools">${S.sing ? `${btn('lsize', 'size', 'Text size')}<span class="nudge" title="Lyrics timing">${btn('loff:-0.25', 'minus', 'Lyrics earlier', { k: 'lo-' })}<span>${S.loff ? `${S.loff > 0 ? '+' : ''}${S.loff.toFixed(2)}s` : 'Timing'}</span>${btn('loff:0.25', 'plus', 'Lyrics later', { k: 'lo+' })}</span>` : ''}${btn('loop', 'loop', loopSays(), { on: !!S.loop, k: 'stage-loop' })}${btn('moment', 'mark', 'Save this moment', { k: 'stage-moment' })}${btn('picture', 'photo', 'Share as a picture', { k: 'stage-photo' })}${btn('sing', 'lyrics', 'Lyrics', { on: S.sing, k: 'stage-sing' })}${btn('stage', 'close', 'Close', { k: 'stage-x' })}</div>
+  return `<div class="tools">${S.sing ? `${btn('lsize', 'size', 'Text size')}<span class="nudge" title="Lyrics timing">${btn('loff:-0.25', 'minus', 'Lyrics earlier', { k: 'lo-' })}<button data-act="loff:0" data-k="lo0" title="${S.loff ? 'Reset the timing' : 'Lyrics timing'}">${S.loff ? `${S.loff > 0 ? '+' : ''}${S.loff.toFixed(2)}s` : 'Timing'}</button>${btn('loff:0.25', 'plus', 'Lyrics later', { k: 'lo+' })}</span>` : ''}${btn('loop', 'loop', loopSays(), { on: !!S.loop, k: 'stage-loop' })}${btn('moment', 'mark', 'Save this moment', { k: 'stage-moment' })}${btn('picture', 'photo', 'Share as a picture', { k: 'stage-photo' })}${btn('sing', 'lyrics', 'Lyrics', { on: S.sing, k: 'stage-sing' })}${window.nativeNet ? btn('fullscreen', 'expand', S.full ? 'Leave full screen' : 'Full screen', { on: !!S.full, k: 'stage-full' }) : ''}${btn('stage', 'close', 'Close', { k: 'stage-x' })}</div>
   <div class="now">${rec(t.cover, S.playing)}<div class="words">${S.sing ? `<h1 class="plain">${esc(a)}</h1>${f ? `<p class="feat">${esc(f)}</p>` : ''}` : big(t.title)}<p class="by">${who(t, 'button')}</p></div></div>`;
 }
 
@@ -175,8 +180,8 @@ Object.assign(I, {
 Object.assign(ACT, {
   mode: () => { S.mode = { auto: 'day', day: 'night', night: 'auto' }[S.mode]; store.set('mode', S.mode); render(); alunAfter(); toast($('#mode').title); },
   sing: () => shift(() => { if (S.stage) S.sing = !S.sing; else { S.sing = true; S.stage = true; } paintAll(); syncLyrics(true); }),
-  lsize: () => { S.lsize = { 1: 1.25, 1.25: .8, .8: 1 }[S.lsize]; store.set('lsize', S.lsize); $('.lyrics').style.setProperty('--ls', S.lsize); syncLyrics(true); },
-  loff: v => { S.loff = Math.max(-5, Math.min(5, S.loff + +v)); render(); syncLyrics(true); },
+  lsize: () => { S.lsize = { 1: 1.25, 1.25: .8, .8: 1 }[S.lsize] || 1; store.set('lsize', S.lsize); $('.lyrics').style.setProperty('--ls', S.lsize); syncLyrics(true); toast(`${{ .8: 'Small', 1: 'Medium', 1.25: 'Large' }[S.lsize]} lyrics`); },
+  loff: v => { S.loff = +v ? Math.max(-5, Math.min(5, S.loff + +v)) : 0; const all = store.get('timing', {}); delete all[S.now]; if (S.loff) all[S.now] = S.loff; store.set('timing', Object.fromEntries(Object.entries(all).slice(-300))); render(); syncLyrics(true); toast(S.loff ? `Lyrics ${Math.abs(S.loff).toFixed(2)}s ${S.loff > 0 ? 'later' : 'earlier'}` : 'Lyrics timing is back to normal'); },
 });
 const nudge = d => { S.pos = Math.max(0, Math.min(TRACKS[S.now].sec - 1, S.pos + d)); tick(); syncLyrics(true); clearTimeout(nudge.t); nudge.t = setTimeout(() => out('seek', S.pos), 350); };
 function alunKey(e) {

@@ -31,3 +31,17 @@ pub fn unlock(window: &tauri::WebviewWindow) {
 
 #[cfg(not(target_os = "macos"))]
 pub fn unlock(_: &tauri::WebviewWindow) {}
+
+type Builder<'a> = tauri::WebviewWindowBuilder<'a, tauri::Wry, tauri::AppHandle>;
+
+#[cfg(windows)]
+pub fn tune(builder: Builder<'_>) -> Builder<'_> {
+    builder
+        .browser_accelerator_keys(cfg!(debug_assertions))
+        .additional_browser_args("--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required --enable-smooth-scrolling")
+}
+
+#[cfg(not(windows))]
+pub fn tune(builder: Builder<'_>) -> Builder<'_> {
+    builder
+}

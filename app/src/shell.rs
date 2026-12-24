@@ -64,7 +64,7 @@ fn floating(app: &AppHandle, name: &str, width: f64, height: f64) -> tauri::Resu
     if let Ok(file) = std::env::var("ALUN_TEST") {
         b = b.initialization_script(std::fs::read_to_string(file)?).focused(false);
     }
-    let w = b.build()?;
+    let w = smooth::tune(b).build()?;
     smooth::unlock(&w);
     #[cfg(debug_assertions)]
     if std::env::var_os("ALUN_TEST").is_some() {
