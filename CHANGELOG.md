@@ -1,12 +1,15 @@
 # Changelog
 
-## 0.4.1
+## 0.4.2
 
+- Alun no longer uses more and more memory the longer you listen
+- Windows: closing the window quits Alun and stops the music
 - The first time you open Alun, it walks you through logging in, with a picture for every step
 - A full guide with pictures at beduldul.github.io/alun
 - Songs you start in Alun play in its best quality right away. Alun Lossless takes over once you raise its quality
 - The lossless window explains which plans have it, how to raise the quality, and how it plays right now
-- Windows: closing the window quits Alun and stops the music
+- Opening a playlist right after a song change keeps its animation, and a playlist that's gone takes you home
+- Alun connects again by itself if Spotify's player fails to start
 
 ## 0.4.0
 

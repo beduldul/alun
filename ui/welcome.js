@@ -18,20 +18,22 @@ const HSTEPS = [
 const HPICS = [null, ['dashboard', 'Spotify’s dashboard with the Create app button circled'], ['form', 'The Create app form, filled in, with the five steps numbered'], ['clientid', 'The app’s page with the Client ID circled'], ['agree', 'Spotify’s permission page with the Agree button circled']];
 
 function hello(at = HELLO.at) {
-  const app = $('.app'), box = $('.hello'), dir = at < HELLO.at ? -1 : 1, first = !HELLO.on; HELLO.on = true; HELLO.at = at; box.hidden = false; app.classList.add('greeting'); app.style.setProperty('--at', at);
+  const app = $('.app'), box = $('.hello'), was = HELLO.at / 4, dir = at < HELLO.at ? -1 : 1, first = !HELLO.on; HELLO.on = true; HELLO.at = at; box.hidden = false; app.classList.add('greeting'); app.style.setProperty('--at', at);
   const pic = HPICS[at];
   $('.hbody').innerHTML = `<div class="hwords">${HSTEPS[at]()}<p class="hmsg" role="status">${esc(HELLO.note)}</p></div><div class="hpic">${pic ? `<img src="guide/${pic[0]}.webp" alt="${pic[1]}" draggable="false">` : rec('dawn', true)}</div>`;
   $('.hfoot').innerHTML = `${at ? `<button class="quiet" data-act="hello:${at - 1}">Back</button>` : '<span></span>'}<div class="hway" role="img" aria-label="${at ? `Step ${at} of 4` : 'Four steps'}"><i style="--p:${at / 4}"></i></div><span>${at ? `Step ${at} of 4` : 'Four short steps'}</span>`;
+  const wet = p => ({ clipPath: `inset(0 ${100 - p * 100}% 0 0)` }); if (!first) move($('.hway i'), [wet(was), wet(at / 4)], { duration: 900 });
   move($('.hwords'), [{ opacity: 0, transform: `translateX(${first ? 0 : dir * 34}px)` }, { opacity: 1, transform: 'none' }], { duration: 480 }); move($('.hpic'), [{ opacity: 0, transform: `translateX(${first ? 0 : dir * 70}px)` }, { opacity: 1, transform: 'none' }], { duration: 620 });
   ($('#hid') || $('.hwords .main-play')).focus({ preventScroll: true, focusVisible: at === 4 });
 }
 function helloOff() {
-  if (!HELLO.on) return; HELLO.on = false; HELLO.note = ''; const box = $('.hello'), app = $('.app'), end = () => { if (!HELLO.on) { box.hidden = true; box.querySelector('.hbody').replaceChildren(); } };
-  app.classList.remove('greeting'); const a = move(box, [{ opacity: 1 }, { opacity: 0 }], { duration: 320, fill: 'forwards' }); for (const x of ['.top', '.side', '.main', '.player']) move($(x), [{ opacity: 0 }, { opacity: 1 }], { duration: 520 });
+  if (!HELLO.on) return; HELLO.on = false; HELLO.note = ''; const box = $('.hello'), app = $('.app');
+  const end = () => { if (HELLO.on) return; box.hidden = true; box.querySelector('.hbody').replaceChildren(); app.classList.remove('greeting'); for (const x of ['.top', '.side', '.main', '.player']) move($(x), [{ opacity: 0 }, { opacity: 1 }], { duration: 420 }); };
+  const a = move(box, [{ opacity: 1 }, { opacity: 0 }], { duration: 220, fill: 'forwards' });
   if (a) a.finished.then(() => { end(); a.cancel(); }, end); else end();
 }
 const newcomer = () => !S.live && !store.get('been', false);
-if (newcomer()) for (const p of HPICS) if (p) new Image().src = `guide/${p[0]}.webp`;
+if (newcomer()) { $('.app').classList.add('greeting'); for (const p of HPICS) if (p) load(`guide/${p[0]}.webp`); }
 Object.assign(ACT, {
   hello: n => { HELLO.note = ''; hello(+n); }, bye: helloOff,
   hcopy: k => { const b = document.querySelector(`[data-act="hcopy:${k}"] span`), done = t => { b.textContent = t; setTimeout(() => { b.textContent = 'Copy'; }, 1600); }; navigator.clipboard.writeText(FILL[k]).then(() => done('Copied'), () => done('Select it')); },

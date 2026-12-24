@@ -106,7 +106,7 @@ pub async fn update_install(app: AppHandle, fresh: State<'_, Fresh>, spotify: St
     let failed = "Couldn’t install the update. Get it from GitHub instead.";
     let update = fresh.found.lock().unwrap().clone().ok_or(failed)?;
     let bytes = fresh.bytes.lock().unwrap().clone().ok_or(failed)?;
-    player.halt().await;
+    let _rest = player.rest().await;
     let held = spotify.hold().await;
     let path = carried(&app).ok_or(failed)?;
     let login = held.saved.clone().filter(|_| cfg!(target_os = "macos"));

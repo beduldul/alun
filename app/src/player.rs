@@ -149,7 +149,13 @@ impl Player {
         !messages.is_empty() && link.as_ref().is_some_and(|l| messages.into_iter().all(|m| l.send(m).is_ok()))
     }
 
-    pub async fn halt(&self) {
+    pub async fn rest(&self) -> Option<tokio::sync::MutexGuard<'_, ()>> {
+        let gate = tokio::time::timeout(Duration::from_secs(2), self.gate.lock()).await.ok();
+        self.halt().await;
+        gate
+    }
+
+    async fn halt(&self) {
         for _ in 0..50 {
             if !self.status().running {
                 return;
@@ -407,6 +413,21 @@ mod tests {
             assert!(p.status().running);
             p.key("b").await.unwrap();
             tokio::time::sleep(Duration::from_millis(600)).await;
+            assert!(p.status().running && starts(&dir) == 2);
+            w.abort();
+        }
+        #[tokio::test]
+        async fn stays_stopped_while_quitting() {
+            let (dir, p) = fake("exec sleep 30");
+            p.key("k").await.unwrap();
+            let w = tokio::spawn(p.clone().watch());
+            tokio::time::sleep(Duration::from_millis(500)).await;
+            assert!(p.status().running);
+            let rest = p.rest().await;
+            tokio::time::sleep(Duration::from_millis(900)).await;
+            assert!(rest.is_some() && !p.status().running && starts(&dir) == 1);
+            drop(rest);
+            tokio::time::sleep(Duration::from_millis(500)).await;
             assert!(p.status().running && starts(&dir) == 2);
             w.abort();
         }

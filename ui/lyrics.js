@@ -28,7 +28,7 @@ async function loadLyrics() {
   if (!got) {
     if (t.idle || t.ep) got = { state: 'none', lines: [] };
     else try { got = await fetchLyrics(t); got.credit = 'Lyrics from LRCLIB'; } catch { got = { state: 'error', lines: [] }; }
-    if (got.state !== 'error') L.cache.set(id, got);
+    if (got.state !== 'error') { L.cache.set(id, got); if (L.cache.size > 80) L.cache.delete(L.cache.keys().next().value); }
   }
   if (L.id !== id) return;
   Object.assign(L, got, { i: -1 }); if (got.state === 'synced') shape(t.sec);
@@ -105,7 +105,7 @@ function peek() {
 }
 
 Object.assign(ACT, {
-  line: i => { S.pos = L.lines[i].t + S.loff + .01; L.free = 0; $('.lyrics').classList.remove('browse'); if (!S.playing) S.playing = true; tick(true); render(); out('seek', S.pos); },
+  line: i => { if (!L.lines[i]) return; S.pos = L.lines[i].t + S.loff + .01; L.free = 0; $('.lyrics').classList.remove('browse'); if (!S.playing) S.playing = true; tick(true); render(); out('seek', S.pos); },
   relyric: () => { L.id = null; loadLyrics(); },
 });
 

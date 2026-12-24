@@ -1,4 +1,5 @@
 const ETCH = 176;
+const carved = [];
 async function carve(c) {
   const img = new Image(); img.crossOrigin = 'anonymous'; img.src = c.src;
   try {
@@ -6,8 +7,8 @@ async function carve(c) {
     const d = x.getImageData(0, 0, ETCH, ETCH).data, base = c.base || { l: .5, c: 0, h: 0 }, turn = base.h * Math.PI / 180, ground = [base.l, base.c * Math.cos(turn), base.c * Math.sin(turn)], deep = new Float32Array(ETCH * ETCH);
     for (let i = 0; i < deep.length; i++) deep[i] = gap(ground, toLab(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]));
     const peak = Float32Array.from(deep).sort()[Math.floor(deep.length * .985)] || 1; for (let i = 0; i < deep.length; i++) deep[i] = peak < .05 ? 0 : Math.min(1, Math.max(0, deep[i] / peak - .07) * 1.12);
-    c.deep = deep; c.ink = x.canvas; return true;
-  } catch { return false; }
+    c.deep = deep; c.ink = x.canvas; carved.push(c); if (carved.length > 6) { const old = carved.shift(); old.deep = old.ink = old.carving = null; } return true;
+  } catch { c.carving = null; return false; }
 }
 const relief = (deep, u, v) => {
   const x = u * (ETCH - 1), y = v * (ETCH - 1), a = Math.floor(x), b = Math.floor(y), p = x - a, q = y - b, at = (i, j) => deep[Math.min(ETCH - 1, j) * ETCH + Math.min(ETCH - 1, i)];
@@ -23,11 +24,12 @@ function engrave(cv, c, day) {
   x.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--acc'); x.fill(); x.globalCompositeOperation = 'source-atop'; x.globalAlpha = .5; x.imageSmoothingQuality = 'high'; x.drawImage(c.ink, 0, 0, size, size);
   x.globalAlpha = 1; x.globalCompositeOperation = 'destination-in'; const fade = x.createRadialGradient(size * .5, size * .46, size * .16, size * .5, size * .46, size * .52); fade.addColorStop(0, '#000'); fade.addColorStop(.55, '#000b'); fade.addColorStop(1, '#0000'); x.fillStyle = fade; x.fillRect(0, 0, size, size);
 }
+const drop = cv => { cv.remove(); cv.width = cv.height = 0; };
 async function print() {
   const on = !!S.stage && !idle(), c = nowCover(), want = on ? [S.now, isDay(), innerWidth, innerHeight].join() : ''; if (!on || !sea) return;
   const box = sea; if (box.print === want) return; box.print = want; const cut = c.deep || await (c.carving ||= carve(c)); if (!cut || box.print !== want) return;
   await new Promise(r => requestAnimationFrame(r)); if (box.print !== want || !box.isConnected) return; const cv = document.createElement('canvas'), old = box.querySelector('.etch'); cv.className = 'etch'; engrave(cv, c, isDay()); box.querySelector('.sky').after(cv);
-  move(cv, [{ opacity: 0 }, { opacity: getComputedStyle(cv).opacity }], { duration: 900 }); if (old) move(old, [{ opacity: getComputedStyle(old).opacity }, { opacity: 0 }], { duration: 500, fill: 'forwards' })?.finished.catch(() => {}).finally(() => old.remove()) ?? old.remove();
+  move(cv, [{ opacity: 0 }, { opacity: getComputedStyle(cv).opacity }], { duration: 900 }); if (old) move(old, [{ opacity: getComputedStyle(old).opacity }, { opacity: 0 }], { duration: 500, fill: 'forwards' })?.finished.catch(() => {}).finally(() => drop(old)) ?? drop(old);
   const next = TRACKS[S.queue[0]] && COVERS[TRACKS[S.queue[0]].cover]; if (next && !next.deep) setTimeout(() => { next.carving ||= carve(next); }, 1800);
 }
 let printT = 0; addEventListener('resize', () => { clearTimeout(printT); printT = setTimeout(print, 260); });

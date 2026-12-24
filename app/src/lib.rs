@@ -327,7 +327,7 @@ pub fn run() {
         .build(context)
         .expect("Alun could not start")
         .run(|app, event| match event {
-            RunEvent::Exit => tauri::async_runtime::block_on(app.state::<Arc<Player>>().halt()),
+            RunEvent::Exit => std::mem::forget(tauri::async_runtime::block_on(app.state::<Arc<Player>>().inner().rest())),
             #[cfg(target_os = "macos")]
             RunEvent::Reopen { .. } => shell::show_main(app),
             _ => {}

@@ -11,6 +11,7 @@ if (self === top) {
       const ok = await navigator.requestMediaKeySystemAccess(k, [{ initDataTypes: ['cenc', 'sinf', 'skd'], audioCapabilities: [{ contentType: 'audio/mp4; codecs="mp4a.40.2"' }] }]).then(() => 'yes', e => 'no: ' + e.name);
       await say('audio protection', k, ok);
     }
+    store.set('been', false);
     for (const at of [0, 1, 2, 3, 4]) { hello(at); await wait(500); const pic = document.querySelector('.hpic img'), go = document.querySelector('.hwords .main-play').getBoundingClientRect(); await say(pic?.complete && pic.naturalWidth && document.elementFromPoint(go.left + go.width / 2, go.top + go.height / 2)?.closest('.main-play') ? 'welcome ok' : 'FAIL welcome', at); }
     helloOff(); await wait(600); ACT.toggle(); await wait(400); await say(HELLO.on && S.now === 'none' ? 'login asked' : 'FAIL login not asked'); helloOff(); await wait(600);
     for (const v of ['top', 'new', 'mixes', 'settings', 'home']) { ACT.go(v); await wait(500); }

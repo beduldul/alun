@@ -127,6 +127,7 @@ let later = false; const settle = () => { if (waves.length) later = true; else r
 function paintAll() {
   later = false;
   for (const id of [S.now, S.queue[0], S.queue[1], S.recent[0]]) if (TRACKS[id]) prep(COVERS[TRACKS[id].cover]);
+  if (view().v === 'list' && !LISTS[view().id]) S.hist[S.hi] = { v: 'home' };
   const key = document.activeElement?.dataset?.k, v = view(), sig = JSON.stringify([v.v, v.id, v.tile]), app = $('.app'), before = places();
   const changed = S.now !== lastNow, old = changed && !still() ? capture() : null, kept = old && [...[...document.querySelectorAll('.view>*')].slice(1), ...document.querySelectorAll('.lead .acts')].map(el => [el, el.getBoundingClientRect().top]);
   if (!preparing) tint(nowCover());
@@ -189,7 +190,7 @@ function slidePanel(change) {
 let toastT; const toast = (m, label, fn) => { const t = $('.toast'); t.replaceChildren(m); if (label) { const b = document.createElement('button'); b.textContent = label; b.onclick = () => { t.classList.remove('show'); fn(); }; t.append(b); } t.classList.toggle('ask', !!label); t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), label ? 5200 : 2200); };
 
 const ACT = {
-  go: v => { if (v === 'top') loadTop(S.range); if (S.stage) S.stage = false; go({ v }); }, open: (id, el) => { $('#launch').close(); fill(id); if (view().id === id && !S.stage) return; dive(el, () => { S.stage = false; go({ v: 'list', id }); }); },
+  go: v => { if (v === 'top') loadTop(S.range); if (S.stage) S.stage = false; go({ v }); }, open: (id, el) => { $('#launch').close(); if (LISTS[id]?.kind === 'Top') return ACT.go('top'); if (!LISTS[id]) return; fill(id); if (view().id === id && !S.stage) return; dive(el, () => { S.stage = false; go({ v: 'list', id }); }); },
   play: (id, ctx) => { $('#launch').close(); if (TRACKS[id].gone) return toast('Spotify can’t play this one'); if (barred(id)) return refuse(id); if (id === S.now && ctx === S.ctx) return ACT.toggle(); play(id, ctx); return out('play', id, ctx); }, toggle: () => { S.playing = !S.playing; render(); out(S.playing ? 'resume' : 'pause'); },
   next: () => { next(); out('next'); }, prev: () => { const again = S.pos > 3; prev(); again ? out('seek', 0) : out('prev'); },
   jump: i => { const [id] = S.queue.splice(+i, 1); if (+i < S.qn) S.qn--; play(id); out('play', id); },

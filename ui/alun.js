@@ -95,6 +95,8 @@ function crest(p) {
   return el;
 }
 
+const drain = el => { el.getAnimations({ subtree: true }).forEach(a => a.cancel()); el.querySelectorAll('canvas').forEach(c => { c.width = c.height = 0; }); el.remove(); };
+
 async function surge() {
   if (still()) { shade = theme(); return paintAll(); }
   if (!nowCover().ok) { preparing = true; await prep(nowCover()); preparing = false; }
@@ -117,7 +119,7 @@ async function surge() {
   let going = true; (function pass() { const y = w.front(); w.dry = w.dry.filter(([at, el]) => at < y || (mark(el, id, false), false)); if (going) requestAnimationFrame(pass); })();
   await Promise.race([run.finished, new Promise(r => setTimeout(r, 1600))]).catch(() => {});
   going = false; waves.splice(waves.indexOf(w), 1);
-  document.querySelectorAll(`[data-dry~="${id}"]`).forEach(el => mark(el, id, false)); top.remove(); past.closest('.flow')?.remove(); past.remove();
+  document.querySelectorAll(`[data-dry~="${id}"]`).forEach(el => mark(el, id, false)); drain(top); drain(past.closest('.flow') || past);
   runs.forEach(a => a.cancel()); flow.classList.add('done'); dryRules();
   if (later && !waves.length) render();
 }
@@ -141,10 +143,11 @@ function release(list) {
   document.querySelectorAll('.big-rec .disc,.now .disc').forEach(d => { const t = getComputedStyle(d).transform; if (S.playing) move(d, [{ transform: t, easing: 'cubic-bezier(.5,0,.7,.4)' }, { transform: 'none', offset: .34, easing: 'cubic-bezier(.2,.9,.3,1)' }, { transform: t }], { duration: 1150 }); });
 }
 
+let star = null; const crown = el => { if (star) star.style.viewTransitionName = ''; star = el; if (el) el.style.viewTransitionName = 'hero'; };
 function dive(el, fn) {
   const from = el?.querySelector?.('.cov'); if (!from) return fn();
-  from.style.viewTransitionName = 'hero';
-  shift(() => { from.style.viewTransitionName = ''; fn(); const to = $('.hero .cov'); if (to) { to.style.viewTransitionName = 'hero'; setTimeout(() => { to.style.viewTransitionName = ''; }, 900); } });
+  crown(from);
+  shift(() => { crown(null); fn(); const to = $('.hero .cov'); if (to) { crown(to); setTimeout(() => { if (star === to) crown(null); }, 900); } });
 }
 
 const shortcuts = () => { const mac = /Mac/.test(navigator.userAgent), k = window.nativeNet ? [[mac ? '⌥ Space' : 'Alt Shift Space', 'Find a song from any app']] : []; return [...k, [mac ? '⌘ K' : 'Ctrl K', 'Quick search'], ['Space', 'Play or pause'], ['L', 'Lyrics'], ['F', 'Full view'], ['N', 'Day or night']]; };

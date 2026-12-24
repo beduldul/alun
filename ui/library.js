@@ -197,7 +197,7 @@ $('#edit form').addEventListener('submit', async e => {
   e.preventDefault(); const name = $('#en').value.trim(), note = $('#ed').value.trim().replace(/\s*\n\s*/g, ' '), pub = $('#ep').checked, { id, ids } = editing; if (!name) return; $('#edit').close();
   if (id) { const p = LISTS[id], was = [p.name, p.note, p.pub]; Object.assign(p, { name, note, pub }); render(); if (await commit(() => { [p.name, p.note, p.pub] = was; }, ['PUT', '/playlists/' + id, { name, public: pub, ...(note || was[1] ? { description: note } : {}) }])) toast('Changes saved'); return; }
   let nid = 'my-' + Date.now(); if (S.live) try { nid = (await command('POST', '/me/playlists', { name, description: note, public: pub })).id; } catch { return toast('Spotify didn’t create the playlist. Try again.'); }
-  LISTS[nid] = { id: nid, kind: 'Playlist', name, note, pub, by: S.me || 'bedul', own: true, cover: 'none', tracks: [], total: 0, done: true, at: {} }; S.have.add(nid);
+  LISTS[nid] = { id: nid, kind: 'Playlist', name, note, pub, by: S.me || 'You', own: true, cover: 'none', tracks: [], total: 0, done: true, at: {} }; S.have.add(nid);
   flip('.lib li', () => { SIDE.splice(1, 0, nid); S.lf = ''; S.lq = ''; render(); }); ids?.length ? addTo(nid, ids) : ACT.open(nid);
 });
 const sure = (title, text, yes, fn) => { const d = $('#sure'); $('#stitle').textContent = title; $('#stext').textContent = text; const b = $('#sure .main-play'); b.textContent = yes; b.onclick = () => { d.close(); fn(); }; d.showModal(); };

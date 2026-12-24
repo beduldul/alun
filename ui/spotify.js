@@ -211,9 +211,10 @@ async function enterWith(id, own) {
 }
 (async () => {
   if (location.hostname === 'localhost' && !window.nativeNet) return location.replace(location.href.replace('localhost', '127.0.0.1'));
-  const guest = () => { S.loading = false; render(); if (newcomer()) hello(); };
-  try { const on = await net.start(); if (on) window.freeNet?.warm(); else guest(); window.appear?.(); if (on) await enterSpotify(); }
-  catch (e) { if (e.status === 0) return offline(); guest(); ACT.connect(); refused(e); }
+  const guest = () => { S.loading = false; if (newcomer()) hello(); render(); };
+  const known = () => $('.app').classList.remove('greeting');
+  try { const on = await net.start(); if (on) { known(); window.freeNet?.warm(); } else guest(); window.appear?.(); if (on) await enterSpotify(); }
+  catch (e) { if (e.status === 0) { known(); return offline(); } guest(); ACT.connect(); refused(e); }
 })();
 ACT.login = () => { ACT.connect(); if (HELLO.on) return; say(''); ownForm(!!WHO.own); if (WHO.own || !WHO.open) $('#cform').requestSubmit(); };
 for (const a of ['toggle', 'next', 'prev', 'stage', 'sing', 'mini', 'moment', 'loop', 'picture']) { const go = ACT[a]; ACT[a] = (...x) => !S.live ? S.loading || ACT.connect() : idle() ? toast('Pick a song first') : go(...x); }

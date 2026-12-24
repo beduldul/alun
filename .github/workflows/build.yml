@@ -47,8 +47,9 @@ jobs:
             screencapture -x screen.png || true
           fi
           if [ "$RUNNER_OS" = Windows ]; then
-            for i in $(seq 20); do kill -0 %1 2>/dev/null || break; sleep 1; done
-            kill -0 %1 2>/dev/null && echo "FAIL still running after closing" >> smoke.txt || echo "closed" >> smoke.txt
+            open() { tasklist //FI "IMAGENAME eq alun.exe" | grep -qi "alun.exe"; }
+            for i in $(seq 20); do open || break; sleep 1; done
+            if open; then echo "FAIL still running after closing" >> smoke.txt; else echo "closed" >> smoke.txt; fi
           fi
           kill %1 || true
           cat smoke.txt
