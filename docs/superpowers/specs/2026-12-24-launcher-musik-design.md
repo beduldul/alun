@@ -1,14 +1,14 @@
-# Alun: launcher musik untuk macOS
+# Alun: aplikasi musik untuk macOS
 
-Status: menunggu persetujuan
+Status: disetujui 24 Desember 2026 dengan perubahan cakupan: aplikasi penuh seperti Spotify, bukan hanya launcher atau mini player. Arah tampilan menunggu pilihan pemilik
 Tanggal: 24 Desember 2026
 Nama "Alun" masih nama kerja dan bisa diganti kapan saja.
 
 ## Tujuan
 
-Launcher musik dengan login Spotify, tampilan buatan sendiri yang bagus dan elegan, fitur lengkap, dibuat dengan Rust.
+Aplikasi musik lengkap dengan login Spotify, tampilan buatan sendiri yang bagus dan elegan, fitur lengkap, dibuat dengan Rust.
 
-Dugaan kami, belum dikonfirmasi: aplikasi ini untuk dipakai sendiri, dan yang dicari adalah cara memutar musik yang lebih cepat dan lebih indah daripada membuka aplikasi Spotify.
+Alasannya: aplikasi Spotify terasa berat. Alun harus sangat ringan, tetapi tetap sangat bagus, kaya animasi, dan kaya interaksi. Dugaan kami, belum dikonfirmasi: hanya untuk dipakai sendiri.
 
 ## Yang sudah diputuskan pemilik
 
@@ -16,7 +16,13 @@ Dugaan kami, belum dikonfirmasi: aplikasi ini untuk dipakai sendiri, dan yang di
 - Login memakai akun Spotify.
 - Tampilan harus sangat bagus dan elegan, dibantu skill desain dari GitHub.
 - macOS dulu.
-- Repo di GitHub, private.
+- Susunan dan kelengkapannya seperti aplikasi Spotify: koleksi, beranda, pencarian, antrean, dan pemutar dalam satu jendela. Launcher dan mini player hanya pelengkap.
+- Ringan adalah alasan utama memakai Rust.
+- Lagu diputar di Alun sendiri, tanpa aplikasi Spotify.
+- Semua teks aplikasi berbahasa Inggris, singkat, dan wajar.
+- Desain dan kata-kata tidak boleh terasa generik atau seperti buatan AI.
+- Cover, album, dan lagu diambil dari akun Spotify asli.
+- Repo di GitHub, private. Commit dan pull request tanpa baris co-author Claude.
 
 ## Batasan
 
@@ -24,16 +30,17 @@ Dugaan kami, belum dikonfirmasi: aplikasi ini untuk dipakai sendiri, dan yang di
 
 - Pemilik aplikasi harus punya Premium aktif. Maksimal 5 pengguna. Dokumen ini mengasumsikan akunnya Premium.
 - Hanya untuk pemakaian pribadi dan non-komersial.
-- Tidak boleh meniru atau menggantikan pengalaman inti Spotify, dan tampilannya harus jelas berbeda.
+- Tidak boleh meniru atau menggantikan pengalaman inti Spotify, dan tampilannya harus jelas berbeda. Aplikasi penuh lebih dekat ke batas ini daripada launcher, jadi aplikasi ini tetap untuk pemakaian pribadi, tidak disebarkan, dan punya identitas visual sendiri.
 - Nama tidak boleh diawali "Spot" atau mirip Spotify, jadi "Rustify" tidak dipakai.
 - Cover ditampilkan utuh: tidak dipotong, diblur, dianimasikan, atau ditimpa teks dan tombol. Sudutnya 4 px (kecil) atau 8 px (besar). Mengambil warna cover untuk latar diperbolehkan.
 - Konten selalu disertai logo Spotify dan tautan ke halaman aslinya.
 - Tidak ada lirik dari layanan lain, visualizer yang disinkronkan ke lagu, crossfade buatan sendiri, kontrol suara, atau analisis kebiasaan mendengar.
 - Pencarian maksimal 10 hasil per permintaan. Isi playlist milik orang lain tidak tersedia, jadi yang tampil hanya nama, cover, tombol putar, dan tautan.
+- Tidak tersedia untuk aplikasi baru: Top Mixes, Made For You, Jam, dan rilisan baru. Beranda diisi terakhir diputar, playlist, album tersimpan, serta artis dan lagu teratas.
 
 **Dari macOS**
 
-- Aplikasi Spotify harus terpasang karena suara keluar dari sana.
+- Apple Silicon dengan macOS 13 atau lebih baru, sesuai syarat Soloist.
 
 ## Pilihan pendekatan
 
@@ -41,11 +48,48 @@ Dugaan kami, belum dikonfirmasi: aplikasi ini untuk dipakai sendiri, dan yang di
 |---|---|---|
 | **A. Tauri: inti Rust, tampilan web** (usulan) | Animasi dan tipografi paling leluasa, skill desain GitHub terpakai penuh | Tampilannya bukan Rust |
 | B. Rust murni (GPUI atau iced) | Semuanya Rust, sangat ringan | Tampilan halus jauh lebih lama dibuat, skill desain web hampir tidak terpakai |
-| C. Tauri dengan librespot | Suara diputar sendiri tanpa aplikasi Spotify | Tidak resmi dan berisiko untuk akun |
 
-Usulan kami A. Pendekatan ini diajukan di percakapan dan disetujui bersama dokumen ini.
+Yang dipakai A.
+
+## Pemutaran suara
+
+| Cara | Kelebihan | Kekurangan |
+|---|---|---|
+| **Spotify Soloist** (usulan) | Resmi dari Spotify, tanpa jendela, bisa dikendalikan lewat WebSocket lokal | Harus diperbarui tiap 90 hari dan tidak boleh dibagikan ulang bersama aplikasi |
+| librespot | Menyatu di dalam aplikasi Rust | Tidak resmi, bisa berhenti berfungsi, berisiko untuk akun |
+
+Pemilik sudah menerima risiko librespot. Setelah itu ditemukan Soloist, yang memenuhi keinginan yang sama tanpa risiko tersebut, jadi Soloist diusulkan sebagai jalur utama dan librespot sebagai cadangan. Pemutaran di perangkat lain seperti iPhone tetap bisa dikendalikan.
+
+- Alun menjalankan dan menghentikan Soloist sendiri. WebSocket hanya dibuka di `127.0.0.1` dengan port acak.
+- Pemilik mengunduh Soloist dari Spotify, membuat API key-nya, dan memasangkannya sekali lewat aplikasi Spotify di HP pada jaringan yang sama.
+- API key Soloist bersifat rahasia: tidak ditulis di repo, log, atau percakapan.
+- Alun mengingatkan sebelum masa 90 hari habis.
+- Beban Soloist di Mac ini belum diukur. Ini hal pertama yang diuji di tahap pemutaran.
+
+## Target ringan
+
+Diukur di Mac pemilik pada 24 Desember 2026. Mockup dijalankan di WebKit, mesin yang juga dipakai Tauri, dengan data contoh dan tanpa suara. Angka aplikasi jadinya bisa berbeda.
+
+| | Mockup Alun | Aplikasi Spotify |
+|---|---|---|
+| Memori | 177 sampai 211 MB | 833 MB |
+| CPU saat dijeda | 0,2% (jendela tertutup) | 2,0% (keadaan pemutaran tidak dicatat) |
+| CPU saat animasi berjalan | 4,3 sampai 4,8% | tidak diukur |
+
+Target aplikasi jadi, termasuk Soloist:
+
+- Memori di bawah 300 MB.
+- CPU di bawah 5% saat memutar dengan jendela terlihat, dan di bawah 1% saat jendela tersembunyi.
+- Setiap animasi berulang harus ditangani GPU. Diukur ulang di setiap tahap.
+
 
 ## Fitur versi pertama
+
+### Jendela utama
+- Kiri: koleksi. Tengah: beranda, pencarian, playlist, album, atau artis. Kanan: antrean dan terakhir diputar, bisa ditutup. Bawah: pemutar.
+- Tombol mundur dan maju seperti di browser.
+- Beranda, pencarian, lagu yang disukai, album, artis yang diikuti, playlist, antrean, dan lagu atau artis teratas.
+- Membuat playlist, mengubah detailnya, serta menambah, menghapus, dan mengurutkan lagu di playlist sendiri.
 
 ### Launcher
 - Dibuka dan ditutup dengan `⌥ Space` dari aplikasi mana pun, dan pintasannya bisa diganti.
@@ -53,10 +97,6 @@ Usulan kami A. Pendekatan ini diajukan di percakapan dan disetujui bersama dokum
 - Saat kosong menampilkan lagu yang sedang diputar, terakhir diputar, playlist, dan antrean.
 - Saat mengetik menampilkan lagu, artis, album, dan playlist.
 - Keyboard: `↑ ↓` memilih, `↵` memutar, `⌘↵` menambah ke antrean, `⌘L` menyukai, `⌘O` membuka di Spotify.
-
-### Jendela penuh
-- Beranda, pencarian, lagu yang disukai, album, artis yang diikuti, playlist, antrean, dan lagu atau artis teratas.
-- Membuat playlist, mengubah detailnya, serta menambah, menghapus, dan mengurutkan lagu di playlist sendiri.
 
 ### Mini player dan menu bar
 - Mini player kecil yang selalu di atas dan bisa digeser.
@@ -70,13 +110,17 @@ Usulan kami A. Pendekatan ini diajukan di percakapan dan disetujui bersama dokum
 
 ## Arah tampilan
 
+Mockup ada di `docs/mockups`: Tide, Daylight, dan Stacks. Pemilik belum memilih.
+
 - Tidak memakai gaya hijau-hitam, tata letak, atau huruf Spotify.
 - Latar mengambil warna dari cover dan berubah lembut saat lagu berganti. Kontras teks selalu dijaga.
 - Satu huruf berkarakter untuk judul dan satu huruf yang mudah dibaca untuk daftar.
 - Gerakan singkat, bisa disela, dan mengikuti setelan Reduce Motion.
-- Sebelum menulis kode tampilan, dibuat 2 sampai 3 mockup untuk dipilih pemilik.
+- Judul lagu mengisi ruang yang ada, dan keterangan seperti "feat." dipisah menjadi baris kecil.
+- Piringan hitam keluar dari balik cover saat lagu diputar. Covernya sendiri tidak dianimasikan.
+- Animasi hanya untuk memberi tahu apa yang berubah, memakai transform dan opacity, dan berhenti saat jendela tidak terlihat.
 
-Skill yang dipakai: `taste-skill` untuk arah visual, `emilkowalski/skills` untuk gerakan, dan `impeccable` untuk kritik akhir. Isi setiap skill dibaca dulu sebelum dipasang, dan pemasangannya hanya di proyek ini.
+Skill yang dipakai sebagai acuan: `taste-skill` untuk arah visual, `emilkowalski/skills` untuk gerakan, dan `impeccable` untuk kritik akhir. `taste-skill` tidak dipasang karena membawa hook yang menjalankan skrip otomatis.
 
 ## Susunan teknis
 
@@ -91,7 +135,7 @@ Skill yang dipakai: `taste-skill` untuk arah visual, `emilkowalski/skills` untuk
 
 | Kondisi | Yang dilihat pengguna |
 |---|---|
-| Aplikasi Spotify tertutup atau tidak ada perangkat aktif | Tombol "Buka Spotify", lalu lagu diputar setelah siap |
+| Pemutar Soloist mati atau kedaluwarsa | Dijalankan ulang otomatis, atau tautan unduhan versi baru |
 | Akun bukan Premium | Penjelasan singkat bahwa kontrol pemutaran butuh Premium |
 | Login kedaluwarsa atau dicabut | Permintaan masuk lagi, tanpa menghapus pengaturan |
 | Terlalu banyak permintaan | Menunggu sesuai waktu dari Spotify, data terakhir tetap tampil |
@@ -112,13 +156,13 @@ Skill yang dipakai: `taste-skill` untuk arah visual, `emilkowalski/skills` untuk
 
 ## Tidak termasuk versi pertama
 
-Windows, Linux, iPhone, App Store, lirik, equalizer, unduhan offline, dan pemutaran suara langsung.
+Windows, Linux, iPhone, App Store, lirik, equalizer, dan unduhan offline.
 
 ## Urutan pengerjaan
 
 1. Mockup dan pemilihan arah tampilan.
 2. Login dan kontrol pemutaran.
-3. Launcher dan pencarian.
-4. Jendela penuh dan playlist.
-5. Mini player, menu bar, dan pengaturan.
+3. Jendela utama: koleksi, beranda, pencarian, dan antrean.
+4. Halaman album dan artis, serta kelola playlist.
+5. Launcher, mini player, menu bar, dan pengaturan.
 6. Pemolesan dan uji akhir.
