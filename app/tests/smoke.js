@@ -12,7 +12,7 @@ if (self === top) {
       await say('audio protection', k, ok);
     }
     ACT.toggle(); await wait(400); await say(document.querySelector('#connect').open && S.now === 'none' ? 'login asked' : 'FAIL login not asked'); document.querySelector('#connect').close();
-    for (const v of ['top', 'home']) { ACT.go(v); await wait(500); }
+    for (const v of ['top', 'new', 'mixes', 'settings', 'home']) { ACT.go(v); await wait(500); }
     let n = 0, on = true; const t0 = performance.now(); (function f() { n++; if (on) requestAnimationFrame(f); })(); await wait(2000); on = false; await say('fps', Math.round(n / (performance.now() - t0) * 1000));
     await T.core.invoke('mini', { on: true, at: null }); await wait(2500); await T.core.invoke('launcher'); await wait(3500); await say('DONE'); await wait(9000);
   });

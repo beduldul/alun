@@ -37,6 +37,7 @@ const I = {
 const isAlun = d => d === 'Alun' || d === 'Alun Lossless';
 const dev = d => d === HERE || S.types?.[d] === 'Computer' ? 'mac' : S.types?.[d] === 'Speaker' ? 'vol' : 'device';
 const ic = n => `<svg viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
+const shuffled = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const btn = (act, icon, label, o = {}) => `<button class="ib ${o.cls || ''}" data-act="${act}" data-k="${o.k || act}" aria-label="${esc(label)}" title="${esc(label)}"${o.on == null ? '' : ` aria-pressed="${o.on}"`}${o.off ? ' disabled' : ''}>${ic(icon)}</button>`;
 const load = u => { const i = new Image(); i.src = u; return i.decode().catch(() => {}); };
 const hd = c => COVERS[c].ready ? COVERS[c].hd || COVERS[c].src : COVERS[c].src;
@@ -50,9 +51,9 @@ const parts = t => { const m = t.match(/^(.+?)\s*[([]((?:feat|ft|with)\b.*?)[)\]
 const big = (t, tag = 'h1') => { const [a, f] = parts(t); return `<${tag} class="fit" data-fit="${esc(a)}" aria-label="${esc(t)}">${esc(a)}</${tag}>${f ? `<p class="feat">${esc(f)}</p>` : ''}`; };
 function panel() {
   const t = TRACKS[S.now], ids = S.tab === 'queue' ? S.queue : S.recent, from = LISTS[S.ctx];
-  return `<div class="tabs"><button data-act="tab:queue" data-k="tab-q" aria-pressed="${S.tab === 'queue'}">Queue</button><button data-act="tab:recent" data-k="tab-r" aria-pressed="${S.tab === 'recent'}">Recent</button>${btn('panel', 'close', 'Close', { k: 'panel-x' })}</div>
-  <div class="scroll">${S.tab === 'queue' && !t.idle ? `<h3>Playing${from ? ` from <button class="lnk" data-act="open:${from.id}">${esc(from.name)}</button>` : ''}</h3><div class="np">${cov(t.cover)}<div class="ti words"><span class="nm">${esc(t.title)}</span><span class="sub">${who(t)}</span></div></div><h3>Next up</h3>` : ''}
-  ${ids.length ? `<ul class="mini ${S.tab === 'queue' ? 'q' : ''}">${ids.map((id, i) => { const x = TRACKS[id]; return `<li data-id="${id}"><button data-act="${S.tab === 'queue' ? `jump:${i}` : `play:${id}:recent`}" data-k="p-${i}-${id}">${cov(x.cover)}<span class="ti"><span class="nm">${esc(x.title)}</span><span class="sub">${esc(x.artist)}</span></span></button></li>`; }).join('')}</ul>` : `<p class="empty">${S.tab === 'queue' ? t.idle ? 'Songs you queue show up here.' : 'Nothing queued. Right-click a song to add it.' : 'Songs you play show up here.'}</p>`}</div>`;
+  return `<div class="tabs"><button data-act="tab:queue" data-k="tab-q" aria-pressed="${S.tab === 'queue'}">Queue</button><button data-act="tab:recent" data-k="tab-r" aria-pressed="${S.tab === 'recent'}">Recent</button><button data-act="tab:moments" data-k="tab-m" aria-pressed="${S.tab === 'moments'}">Moments</button>${btn('panel', 'close', 'Close', { k: 'panel-x' })}</div>
+  <div class="scroll">${S.tab === 'queue' && !t.idle ? `<h3>Playing${from ? ` from <button class="lnk" data-act="open:${from.id}">${esc(from.name)}</button>` : ''}</h3><div class="np">${cov(t.cover)}<div class="ti words"><span class="nm">${esc(t.title)}</span><span class="sub">${who(t)}</span></div></div><div class="hd"><h3>Next up</h3>${ids.length ? '<button class="morebtn" data-act="clearq" data-k="clearq">Clear</button>' : ''}</div>` : ''}
+  ${S.tab === 'moments' ? momentList() : ids.length ? `<ul class="mini ${S.tab === 'queue' ? 'q' : ''}">${ids.map((id, i) => { const x = TRACKS[id]; return `<li data-id="${id}"><button data-act="${S.tab === 'queue' ? `jump:${i}` : `play:${id}:recent`}" data-k="p-${i}-${id}">${cov(x.cover)}<span class="ti"><span class="nm">${esc(x.title)}</span><span class="sub">${esc(x.artist)}</span></span></button>${S.tab === 'queue' ? btn(`unqueue:${i}`, 'close', `Remove ${x.title} from the queue`, { k: `uq-${i}-${id}`, cls: 'hov' }) : ''}</li>`; }).join('')}</ul>` : `<p class="empty">${S.tab === 'queue' ? t.idle ? 'Songs you queue show up here.' : 'Nothing queued. Right-click a song to add it.' : 'Songs you play show up here.'}</p>`}</div>`;
 }
 
 const mini = () => { const t = TRACKS[S.now]; return `${cov(t.cover)}<div class="ti"><span class="nm">${esc(t.title)}</span><span class="sub">${esc(t.artist)}</span></div>${btn('toggle', S.playing ? 'pause' : 'play', S.playing ? 'Pause' : 'Play', { k: 'm-toggle' })}${btn('next', 'next', 'Next', { k: 'm-next' })}${btn('mini', 'close', 'Close mini player', { k: 'm-x' })}`; };
@@ -61,7 +62,7 @@ function player() {
   const t = TRACKS[S.now], pos = t.idle ? 0 : S.pos, sec = t.idle ? 0 : t.sec;
   return `<div class="cur${t.idle ? ' none' : ''}"><button class="up" data-act="stage" data-k="stage" aria-label="Expand" title="Expand" aria-expanded="${!!S.stage}">${cov(t.cover)}</button><div class="ti"><span class="nm">${albId(t) ? `<button class="lnk" data-act="${t.ep ? 'show' : 'album'}:${albId(t)}" title="Go to ${esc(t.album)}">${esc(t.title)}</button>` : esc(t.title)}</span><span class="sub">${t.idle ? S.live ? 'Pick a song to start' : S.loading ? '' : 'Log in to start' : who(t, 'button')}</span></div>${t.idle ? '' : btn(`like:${S.now}`, 'heart', S.liked.has(S.now) ? 'Remove from Liked songs' : 'Add to Liked songs', { on: S.liked.has(S.now), k: 'like-now' }) + btn(`song:${S.now}`, 'more', 'More', { k: 'more-now' })}</div>
   <div class="ctl"><div class="bs">${btn('shuffle', 'shuffle', 'Shuffle', { on: S.shuffle })}${btn('prev', 'prev', 'Previous')}${btn('toggle', S.playing ? 'pause' : 'play', S.playing ? 'Pause' : 'Play', { cls: 'pp' })}${btn('next', 'next', 'Next')}${btn('repeat', S.repeat === 'track' ? 'once' : 'repeat', { off: 'Repeat', context: 'Repeating this list', track: 'Repeating this song' }[S.repeat], { on: S.repeat !== 'off' })}</div>
-  <div class="seek"><span id="pos">${mmss(pos)}</span><div class="track" style="--p:${pos / t.sec * 100}%"><span class="wv"><i class="wave"></i></span><input id="seek" type="range" min="0" max="${t.sec}" value="${pos}" ${t.idle ? 'disabled' : ''} aria-label="Seek" data-k="seek"></div><span>${mmss(sec)}</span></div></div>
+  <div class="seek"><span id="pos">${mmss(pos)}</span><div class="track" style="--p:${pos / t.sec * 100}%"><span class="wv"><i class="wave"></i></span><input id="seek" type="range" min="0" max="${t.sec}" value="${pos}" ${t.idle ? 'disabled' : ''} aria-label="Seek" data-k="seek">${marks()}</div><span>${mmss(sec)}</span></div></div>
   <div class="ext2">${S.sleep ? `<button class="dev" data-act="sleep" data-k="sleep" title="Sleep timer">${ic('timer')}<span>${sleepLeft()}</span></button>` : ''}<button class="dev" data-act="devices" data-k="devices" aria-haspopup="true">${ic(dev(S.device))}<span class="${S.hifi && isAlun(S.device) ? 'hifi' : ''}" title="${esc(S.hifi || S.device)}">${S.hifi && isAlun(S.device) ? 'Lossless' : esc(S.device)}</span></button>${btn('mini', 'mini', 'Mini player', { on: !!S.mini, k: 'mini-btn' })}${btn('panel', 'queue', 'Queue', { on: S.panel, k: 'panel-btn' })}<span class="vol ${S.novol ? 'off' : ''}">${btn('mute', S.vol ? 'vol' : 'mute', S.vol ? 'Mute' : 'Unmute')}<input id="vol" type="range" min="0" max="100" value="${S.vol}" ${S.novol ? 'disabled title="This device sets its own volume"' : ''} aria-label="Volume" data-k="vol" style="--p:${S.vol}%"></span></div>`;
 }
 
@@ -90,7 +91,9 @@ function kids(a, b) {
 }
 const paint = (sel, html) => { const t = document.createElement('template'); t.innerHTML = html; kids($(sel), t.content); };
 
-const calm = matchMedia('(prefers-reduced-motion:reduce)');
+const quiet = matchMedia('(prefers-reduced-motion:reduce)');
+const calm = { get matches() { return quiet.matches || !!SET.still; } };
+const PAGES = { home: () => alunHome(), search: v => search(v.q), top: () => topPage(), list: v => list(v.id) };
 const EASE = 'cubic-bezier(.23,1,.32,1)';
 const move = (el, frames, o) => calm.matches || !el ? null : el.animate(frames, { duration: 260, easing: EASE, ...o });
 
@@ -124,14 +127,14 @@ let later = false; const settle = () => { if (waves.length) later = true; else r
 function paintAll() {
   later = false;
   for (const id of [S.now, S.queue[0], S.queue[1], S.recent[0]]) if (TRACKS[id]) prep(COVERS[TRACKS[id].cover]);
-  const key = document.activeElement?.dataset?.k, v = view(), sig = JSON.stringify([v.v, v.id]), app = $('.app'), before = places();
+  const key = document.activeElement?.dataset?.k, v = view(), sig = JSON.stringify([v.v, v.id, v.tile]), app = $('.app'), before = places();
   const changed = S.now !== lastNow, old = changed && !still() ? capture() : null, kept = old && [...document.querySelectorAll('.view>*')].slice(1).map(el => [el, el.getBoundingClientRect().top]);
   tint(nowCover());
   app.classList.toggle('has-panel', S.panel); app.classList.toggle('staged', !!S.stage); app.classList.toggle('playing', S.playing);
   app.dataset.view = v.v;
   paint('.side', side());
   if (sig !== lastView) { if (lastV) { lastV.top = $('.main').scrollTop; lastV.win = win; } win = v.win || [0, 44]; lastV = v; }
-  const html = v.v === 'home' ? alunHome() : v.v === 'search' ? search(v.q) : v.v === 'top' ? topPage() : list(v.id);
+  const html = PAGES[v.v](v);
   if (sig !== lastView) {
     $('.view').innerHTML = html; $('.main').scrollTop = v.top || 0; if (!v.top) enter();
     if (lastView && !shifting) move($('.view'), [{ opacity: 0, transform: `translateX(${S.hi < lastHi ? -22 : 22}px)` }, { opacity: 1, transform: 'none' }]);
@@ -158,28 +161,29 @@ function go(v) { S.hist = [...S.hist.slice(0, S.hi + 1), v]; S.hi++; S.sel.clear
 
 function play(id, ctx) {
   if (id !== S.now) S.recent = [S.now, ...S.recent.filter(x => x !== S.now && x !== id)].filter(x => x !== 'none').slice(0, 50);
-  if (ctx && LISTS[ctx]) { const l = shownOf(LISTS[ctx]).filter(x => !TRACKS[x].gone), i = l.indexOf(id); S.queue = [...l.slice(i + 1), ...l.slice(0, i)]; }
+  if (ctx && LISTS[ctx]) { const l = shownOf(LISTS[ctx]).filter(playable), own = S.queue.slice(0, S.qn), rest = S.shuffle && !S.remote ? shuffled(l) : l.slice(l.indexOf(id) + 1); S.queue = [...own, ...rest.filter(x => !own.includes(x))]; }
+  if (ctx || S.qn) { const at = S.queue.indexOf(id); if (at >= 0 && at < S.qn) S.qn--; }
   S.queue = S.queue.filter(x => x !== id);
-  if (ctx) { S.ctx = ctx; way = 1; }
-  S.qn = Math.max(0, (S.qn || 0) - 1); Object.assign(S, { now: id, pos: 0, playing: true }); render();
+  if (ctx) { S.ctx = ctx; S.fed = LISTS[ctx]?.tracks.length; way = 1; }
+  Object.assign(S, { now: id, pos: 0, playing: true }); render(); topUp();
 }
-function next() { way = 1; if (!S.queue.length && S.repeat === 'context' && LISTS[S.ctx]) S.queue = shownOf(LISTS[S.ctx]).slice(); if (!S.queue.length) { S.playing = false; S.pos = 0; return render(); }
-  const i = S.shuffle && !S.remote ? Math.floor(Math.random() * S.queue.length) : 0, [id] = S.queue.splice(i, 1); play(id); }
+function next() { way = 1; if (!S.queue.length && S.repeat === 'context' && LISTS[S.ctx]) { S.fed = LISTS[S.ctx].tracks.length; S.queue = (S.shuffle ? shuffled : x => [...x])(shownOf(LISTS[S.ctx]).filter(playable)); } if (!S.queue.length) { S.playing = false; S.pos = 0; return render(); }
+  const id = S.queue.shift(); if (S.qn) S.qn--; play(id); }
 function prev() { way = -1; if (S.pos > 3 || !S.recent.length) { S.pos = 0; return render(); }
-  const id = S.recent.shift(); if (!idle()) S.queue.unshift(S.now); Object.assign(S, { now: id, pos: 0, playing: true }); render(); }
+  const id = S.recent.shift(); if (!idle()) { S.queue.unshift(S.now); if (S.qn) S.qn++; } Object.assign(S, { now: id, pos: 0, playing: true }); render(); }
 
 let toastT; const toast = (m, label, fn) => { const t = $('.toast'); t.replaceChildren(m); if (label) { const b = document.createElement('button'); b.textContent = label; b.onclick = () => { t.classList.remove('show'); fn(); }; t.append(b); } t.classList.toggle('ask', !!label); t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), label ? 5200 : 2200); };
 
 const ACT = {
   go: v => { if (v === 'top') loadTop(S.range); if (S.stage) S.stage = false; go({ v }); }, open: (id, el) => { $('#launch').close(); fill(id); if (view().id === id && !S.stage) return; dive(el, () => { S.stage = false; go({ v: 'list', id }); }); },
-  play: (id, ctx) => { $('#launch').close(); if (TRACKS[id].gone) return toast('Spotify can’t play this one'); if (id === S.now && ctx === S.ctx) return ACT.toggle(); play(id, ctx); return out('play', id, ctx); }, toggle: () => { S.playing = !S.playing; render(); out(S.playing ? 'resume' : 'pause'); },
+  play: (id, ctx) => { $('#launch').close(); if (TRACKS[id].gone) return toast('Spotify can’t play this one'); if (barred(id)) return refuse(id); if (id === S.now && ctx === S.ctx) return ACT.toggle(); play(id, ctx); return out('play', id, ctx); }, toggle: () => { S.playing = !S.playing; render(); out(S.playing ? 'resume' : 'pause'); },
   next: () => { next(); out('next'); }, prev: () => { const again = S.pos > 3; prev(); again ? out('seek', 0) : out('prev'); },
-  jump: i => { const [id] = S.queue.splice(+i, 1); play(id); out('play', id); },
-  shuffle: () => { S.shuffle = !S.shuffle; render(); out('shuffle', S.shuffle); },
+  jump: i => { const [id] = S.queue.splice(+i, 1); if (+i < S.qn) S.qn--; play(id); out('play', id); },
+  shuffle: () => { S.shuffle = !S.shuffle; reshuffle(); render(); out('shuffle', S.shuffle); },
   stage: () => shift(() => { S.stage = !S.stage; paintAll(); $(S.stage ? '[data-k="stage-x"]' : '[data-k="stage"]')?.focus({ preventScroll: true }); }),
   mini: () => { S.mini = !S.mini; render(); if (S.mini) { corner(1, 1, true); move($('.minip'), [{ opacity: 0, scale: .92 }, { opacity: 1, scale: 1 }]); } },
   tab: t => { S.tab = t; render(); }, panel: () => { S.panel = !S.panel; render(); if (!S.panel) $('[data-k="panel-btn"]').focus(); },
-  back: () => { S.hi--; render(); }, fwd: () => { S.hi++; render(); },
+  back: () => { S.hi--; render(); recall(); }, fwd: () => { S.hi++; render(); recall(); },
   'focus-search': () => { if (view().v !== 'search') go({ v: 'search', q: '' }); $('#q').focus(); },
   devices: () => { const d = $('#devices'); if (d.matches(':popover-open')) return d.hidePopover();
     d.innerHTML = `<h3>Play on</h3>${(S.devs?.map(d => d.name) || [HERE]).map(x => `<button data-act="device:${encodeURIComponent(x)}" aria-pressed="${x === S.device}">${ic(dev(x))}${esc(x)}</button>`).join('')}${window.speaker && S.live && !S.free && !window.speaker.lossless ? `<button data-act="sound">${ic('vol')}Get lossless sound</button>` : ''}`;
@@ -197,7 +201,7 @@ function launchItems(q) {
   if (!S.live) return [['connect', 'dawn', 'Log in with Spotify', 'to search and play']];
   const key = q.trim().toLowerCase(), near = id => +!TRACKS[id].title.toLowerCase().startsWith(key);
   const r = q.trim() ? find(q) : { tracks: S.recent.slice(0, 3), lists: HOME.quick.slice(0, 3) };
-  return [...(key ? [...r.tracks].sort((a, b) => near(a) - near(b)) : r.tracks).slice(0, 5).map(id => [`play:${id}:search`, TRACKS[id].cover, TRACKS[id].title, TRACKS[id].artist]), ...r.lists.slice(0, 4).map(id => [`open:${id}`, LISTS[id].cover, LISTS[id].name, LISTS[id].kind])];
+  return [...orders(key), ...(key ? [...r.tracks].sort((a, b) => near(a) - near(b)) : r.tracks).slice(0, 5).map(id => [`play:${id}:search`, TRACKS[id].cover, TRACKS[id].title, TRACKS[id].artist]), ...r.lists.slice(0, 4).map(id => [`open:${id}`, LISTS[id].cover, LISTS[id].name, LISTS[id].kind])];
 }
 function launchList() {
   const it = launchItems($('#lq').value);
@@ -216,7 +220,7 @@ function beat(el) {
 
 const reorder = (i, to) => { if (i !== to && S.live && !reorder.told) { reorder.told = true; toast('Spotify keeps its own queue order. This only changes the list here.'); } S.queue.splice(to, 0, ...S.queue.splice(i, 1)); render(); };
 let dq = null;
-document.addEventListener('pointerdown', e => { const li = e.target.closest('.mini.q li'); if (li && !e.button) dq = { li, y: e.clientY, all: [...li.parentElement.children], i: [...li.parentElement.children].indexOf(li), h: li.offsetHeight }; });
+document.addEventListener('pointerdown', e => { const li = !e.target.closest('.hov') && e.target.closest('.mini.q li'); if (li && !e.button) dq = { li, y: e.clientY, all: [...li.parentElement.children], i: [...li.parentElement.children].indexOf(li), h: li.offsetHeight }; });
 document.addEventListener('pointermove', e => {
   if (!dq) return; const dy = e.clientY - dq.y;
   if (!dq.on) { if (Math.abs(dy) < 6) return; dq.on = true; dq.li.classList.add('drag'); dq.li.parentElement.classList.add('sorting'); dq.li.setPointerCapture(e.pointerId); }
@@ -256,7 +260,7 @@ document.addEventListener('click', e => {
 document.addEventListener('input', e => {
   const t = e.target;
   if (t.id === 'q' || t.id === 'lq') remote(t.value);
-  if (t.id === 'q') { view().v === 'search' ? (view().q = t.value, render()) : go({ v: 'search', q: t.value }); }
+  if (t.id === 'q') { view().v === 'search' ? (view().q = t.value, view().tile = null, render()) : go({ v: 'search', q: t.value }); }
   if (t.id === 'lq') { sel = 0; launchList(); }
   if (t.id === 'seek') { S.pos = +t.value; tick(true); clearTimeout(t.w); t.w = setTimeout(() => out('seek', S.pos), 250); }
   if (t.id === 'vol') { clearTimeout(t.w); t.w = setTimeout(() => out('vol', S.vol), 250); S.vol = +t.value; if (S.vol) S.loud = S.vol; t.style.setProperty('--p', S.vol + '%'); }
@@ -273,6 +277,7 @@ document.addEventListener('keydown', e => {
   if (alunKey(e)) return;
   if (e.key === 'Escape' && S.sel.size) return ACT.selx();
   if (e.key === 'Escape' && S.stage) return ACT.stage();
+  if ((e.metaKey || e.ctrlKey) && e.key === ',') { e.preventDefault(); return ACT.settings(); }
   const typing = e.target.closest('input,textarea');
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'a' && !typing && rowsNow && $('.view .tracks')) { e.preventDefault(); S.sel = new Set(rowsNow.ids); return render(); }
   if (/^(Delete|Backspace)$/.test(e.key) && !typing && S.sel.size && view().v === 'list' && (mine(LISTS[view().id]) || view().id === 'liked')) { e.preventDefault(); return ACT.seldrop(); }
@@ -298,4 +303,5 @@ $('#back').innerHTML = ic('back'); $('#fwd').innerHTML = ic('fwd'); $('.find').i
 
 $('.quicklaunch kbd').textContent = HERE === 'This Mac' ? '⌘K' : 'Ctrl K';
 if (HERE !== 'This Mac') document.querySelectorAll('#keys dt').forEach(el => { el.textContent = el.textContent.replace(/⌘ ?/g, 'Ctrl ').replace(/⇧ ?/g, 'Shift '); });
+$('#ll').addEventListener('click', e => { if (e.target.closest('button')) $('#launch').close(); }, true);
 $('#ll').addEventListener('pointermove', e => { const all = [...$('#ll').querySelectorAll('button')], i = all.indexOf(e.target.closest('button')); if (i < 0 || i === sel) return; all[sel]?.classList.remove('sel'); all[i].classList.add('sel'); sel = i; });

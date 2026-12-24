@@ -21,9 +21,15 @@ Alun checks this page for a new version when it opens and every three hours. Whe
 
 ## Log in
 
-Choose **Log in with Spotify** and sign in on Spotify's own page. That's all the setup there is.
+Choose **Log in with Spotify** and sign in on Spotify's own page.
 
-Spotify limits this app to five people, and each one has to be added first. If your login is refused, ask the owner to add the email of your Spotify account.
+Spotify only lets the owner of an app and five people they add use its login. That's a rule for every personal app, not just Alun. If your account is refused, use your own Client ID. It's free, takes about two minutes and needs Spotify Premium:
+
+1. Open the [Spotify dashboard](https://developer.spotify.com/dashboard) and create an app. Any name works.
+2. Add `http://127.0.0.1:4173/callback` as the redirect URI, tick **Web API** and **Web Playback SDK**, then save.
+3. In Alun, choose **Can't get in? Use your own Client ID** in the login window and paste the Client ID. Never paste the secret.
+
+With a free account, ask someone who has done this to add your email under **User Management** in their dashboard, then use their Client ID.
 
 | Account | What you get |
 |---|---|

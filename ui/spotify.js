@@ -44,7 +44,7 @@ async function api(path) {
   const { status, body } = await net.request('GET', path);
   if (status >= 200 && status < 300) return status === 204 ? null : body;
   throw Object.assign(Error(status === 0 ? 'You’re offline. Alun will catch up when you’re back.' : status === 401 ? 'Your Spotify session ended. Log in again.' : status === 404 ? 'Spotify doesn’t share this one.'
-    : status === 403 ? path.startsWith('/playlists/') ? 'Spotify doesn’t share this playlist’s songs. You can still play it.' : 'Spotify blocked this account. Ask the person who shared Alun with you to add your account’s email in the Spotify dashboard.'
+    : status === 403 ? path.startsWith('/playlists/') ? 'Spotify doesn’t share this playlist’s songs. You can still play it.' : WHO.own ? 'Spotify refused this account. Add its email under User Management in your Spotify dashboard, and check that the app’s owner has Premium.' : 'Spotify only lets a few people use Alun’s own login, and this account isn’t one of them yet. Use your own Client ID instead.'
     : status === 429 ? 'Spotify is limiting requests. Try again in a minute.' : `Spotify returned an error (${status}).`), { status });
 }
 
@@ -79,7 +79,7 @@ const blank = title => { const id = 'gone-' + blanks++; TRACKS[id] = { id, title
 function track(t, album = t?.album) {
   if (t?.type === 'episode') return t.id ? episode(t, t.show) : null;
   if (!t?.id) return null;
-  TRACKS[t.id] ||= { id: t.id, title: t.name, artist: t.artists.map(a => a.name).join(', '), a0: t.artists[0]?.name, ars: t.artists.map(a => ({ id: a.id, name: a.name })), al: album.id, uri: t.uri, album: album.name, sec: Math.round(t.duration_ms / 1000), ex: t.explicit, no: t.track_number, cover: cover(album.id, album.images) };
+  TRACKS[t.id] ||= { id: t.id, title: t.name, artist: t.artists.map(a => a.name).join(', '), a0: t.artists[0]?.name, ars: t.artists.map(a => ({ id: a.id, name: a.name })), al: album.id, uri: t.uri, album: album.name, yr: +album.release_date?.slice(0, 4) || 0, sec: Math.round(t.duration_ms / 1000), ex: t.explicit, no: t.track_number, cover: cover(album.id, album.images) };
   return t.id;
 }
 function episode(e, show) {
@@ -166,11 +166,11 @@ async function fill(id, all, more) {
 }
 let searchT, seq = 0;
 const TYPES = { tracks: 'track', artists: 'artist', albums: 'album', playlists: 'playlist', shows: 'show' }, MAKE = { tracks: t => track(t), artists: a => artistOf(a), albums: a => albumOf(a), playlists: p => playlistOf(p), shows: s => showOf(s) };
-function remote(q) {
+function remote(q, ask = q) {
   clearTimeout(searchT); q = q.trim(); const n = ++seq; if (!S.live || !q) return;
   searchT = setTimeout(async () => {
-    try { const r = await api('/search?' + new URLSearchParams({ q, type: Object.values(TYPES).join(','), limit: 10, best_match: true })); if (n !== seq) return;
-      const res = { q: q.toLowerCase(), more: {} }; for (const k in TYPES) { res[k] = uniq((r[k]?.items || []).filter(Boolean).map(MAKE[k])); res.more[k] = r[k]?.next ? 10 : 0; }
+    try { const r = await api('/search?' + new URLSearchParams({ q: ask, type: Object.values(TYPES).join(','), limit: 10, best_match: true })); if (n !== seq) return; if (ask !== q && !r.tracks?.items?.length) return remote(q);
+      const res = { q: q.toLowerCase(), ask, more: {} }; for (const k in TYPES) { res[k] = uniq((r[k]?.items || []).filter(Boolean).map(MAKE[k])); res.more[k] = r[k]?.next ? 10 : 0; }
       const b = r.best_match?.items?.[0], kind = b && Object.keys(TYPES).find(k => TYPES[k] === b.type); res.best = kind ? [kind === 'tracks' ? 'song' : 'list', MAKE[kind](b)] : res.artists[0] ? ['list', res.artists[0]] : res.tracks[0] ? ['song', res.tracks[0]] : null;
       const shown = find(q).tracks.length; res.lists = [...res.artists.slice(0, 3), ...res.albums.slice(0, 4), ...res.playlists.slice(0, 3)]; S.res = res; know(res.tracks);
       if (view().v === 'search') { shown ? $('.view').classList.remove('enter') : enter(); render(); } if ($('#launch').open) launchList(); window.found?.();
@@ -179,29 +179,37 @@ function remote(q) {
 }
 async function moreFound() {
   const r = S.res, k = S.stab, off = r?.more?.[k]; if (!off || r.busy || view().q?.trim().toLowerCase() !== r.q) return; r.busy = true;
-  try { const x = (await api('/search?' + new URLSearchParams({ q: r.q, type: TYPES[k], limit: 10, offset: off })))[k]; r[k] = uniq([...r[k], ...x.items.filter(Boolean).map(MAKE[k])]); r.more[k] = x.next && off < 190 ? off + 10 : 0; if (k === 'tracks') know(r[k]); } catch { r.more[k] = 0; }
+  try { const x = (await api('/search?' + new URLSearchParams({ q: r.ask, type: TYPES[k], limit: 10, offset: off })))[k]; r[k] = uniq([...r[k], ...x.items.filter(Boolean).map(MAKE[k])]); r.more[k] = x.next && off < 190 ? off + 10 : 0; if (k === 'tracks') know(r[k]); } catch { r.more[k] = 0; }
   r.busy = false; if (view().v === 'search') { render(); rewin(); }
 }
 
-$('#cid').value = window.CLIENT_ID || localStorage.getItem('clientId') || '';
-$('#setup').hidden = !!window.CLIENT_ID;
-const enterSpotify = async () => { const load = loadSpotify(); load.then(() => window.nativeNet && speakUp(), () => {}); await load; say(''); $('#connect').close(); };
+const WHO = { own: store.get('own-id', ''), open: false };
+function ownForm(open) {
+  WHO.open = open || !window.CLIENT_ID; $('#setup').hidden = !WHO.open; $('#cid').required = WHO.open; if (WHO.open && !$('#cid').value) $('#cid').value = WHO.own;
+  $('#ownbtn').hidden = !window.CLIENT_ID; $('#ownbtn').textContent = WHO.open ? 'Use Alun’s login instead' : 'Can’t get in? Use your own Client ID';
+}
+ownForm(!!WHO.own);
+const refused = e => { if (e.status === 403 && !WHO.own) ownForm(true); say(e.message); };
+ACT.ownid = () => { say(''); ownForm(!WHO.open); if (WHO.open) $('#cid').focus(); };
+ACT.copyuri = () => navigator.clipboard.writeText(REDIRECT).then(() => say('Copied'), () => say('Select the address and copy it.'));
+const enterSpotify = async () => { const load = loadSpotify(); load.then(() => window.nativeNet && speakUp(), () => {}); await load; setTimeout(deepen, 4000); setTimeout(loadNews, 15000); say(''); $('#connect').close(); };
 $('#cform').addEventListener('submit', async e => {
-  e.preventDefault(); const id = $('#cid').value.trim();
+  e.preventDefault(); const id = WHO.open ? $('#cid').value.trim() : window.CLIENT_ID;
   if (!/^[0-9a-f]{32}$/i.test(id)) return say('A Client ID is 32 letters and numbers. Copy it from your app in the dashboard.');
-  localStorage.setItem('clientId', id); say(window.nativeNet ? 'Finish logging in in your browser.' : 'Opening Spotify…');
-  try { if (await net.login(id)) await enterSpotify(); } catch (x) { if (x.message) say(x.message); }
+  WHO.own = WHO.open ? id : ''; store.set('own-id', WHO.own); say(window.nativeNet ? 'Finish logging in in your browser.' : 'Opening Spotify…');
+  try { if (await net.login(id)) await enterSpotify(); } catch (x) { if (x.message) refused(x); }
 });
 (async () => {
   if (location.hostname === 'localhost' && !window.nativeNet) return location.replace(location.href.replace('localhost', '127.0.0.1'));
   const guest = () => { S.loading = false; render(); };
   try { const on = await net.start(); if (!on) guest(); window.appear?.(); if (on) await enterSpotify(); }
-  catch (e) { if (e.status === 0) return offline(); guest(); ACT.connect(); say(e.message); }
+  catch (e) { if (e.status === 0) return offline(); guest(); ACT.connect(); refused(e); }
 })();
-ACT.login = () => { ACT.connect(); say(''); if (window.CLIENT_ID) $('#cform').requestSubmit(); };
-for (const a of ['toggle', 'next', 'prev', 'stage', 'sing', 'mini']) { const go = ACT[a]; ACT[a] = (...x) => !S.live ? S.loading || ACT.connect() : idle() ? toast('Pick a song first') : go(...x); }
+ACT.login = () => { ACT.connect(); say(''); ownForm(!!WHO.own); if (WHO.own || !WHO.open) $('#cform').requestSubmit(); };
+for (const a of ['toggle', 'next', 'prev', 'stage', 'sing', 'mini', 'moment', 'loop', 'picture']) { const go = ACT[a]; ACT[a] = (...x) => !S.live ? S.loading || ACT.connect() : idle() ? toast('Pick a song first') : go(...x); }
 for (const a of ['newlist', 'devices', 'shuffle', 'repeat', 'sleep']) { const go = ACT[a]; ACT[a] = (...x) => !S.live ? S.loading || ACT.connect() : go(...x); }
-function offline() { if (!S.offline) { S.offline = true; render(); } const again = async () => { removeEventListener('online', again); clearTimeout(t); try { await enterSpotify(); S.offline = false; } catch (e) { if (e.status === 0) return offline(); S.offline = S.loading = false; render(); ACT.connect(); say(e.message); } }; const t = setTimeout(again, 8000); addEventListener('online', again); }
+const recall = () => { const v = view(), q = v.v === 'search' && v.q.trim(); if (q && S.res?.q !== q.toLowerCase()) remote(q, v.tile || q); };
+function offline() { if (!S.offline) { S.offline = true; render(); } const again = async () => { removeEventListener('online', again); clearTimeout(t); try { await enterSpotify(); S.offline = false; } catch (e) { if (e.status === 0) return offline(); S.offline = S.loading = false; render(); ACT.connect(); refused(e); } }; const t = setTimeout(again, 8000); addEventListener('online', again); }
 
 let hush = 0, polling = 0, heardAt = -1e9, stale = null, qFor = null;
 async function follow() {
@@ -221,14 +229,14 @@ function adopt(p, lag) {
   if (stale && id !== S.now && performance.now() < stale.until) { hush = 0; return 'again'; }
   S.wasOn = p.is_playing; const pos = (p.progress_ms || 0) / 1000 + (p.is_playing ? lag : 0), fresh = id !== S.now;
   let dirty = fresh || p.is_playing !== S.playing || (p.device?.name && p.device.name !== S.device) || p.shuffle_state !== S.shuffle || p.repeat_state !== S.repeat || (p.device?.supports_volume === false) !== !!S.novol || ctxOf(p.context) !== S.ctx;
-  if (fresh) { S.recent = [S.now, ...S.recent.filter(x => x !== S.now && x !== id)].filter(x => x !== 'none').slice(0, 50); S.queue = S.queue.filter(x => x !== id); way = 1; S.now = id; know([id]); }
+  if (fresh) { S.recent = [S.now, ...S.recent.filter(x => x !== S.now && x !== id)].filter(x => x !== 'none').slice(0, 50); S.queue = S.queue.filter(x => x !== id); way = 1; S.now = id; know([id]); if (p.is_playing) passOver(id); }
   if (!stale) S.ctx = ctxOf(p.context) || (fresh ? null : S.ctx);
   S.remote = true; S.playing = p.is_playing; if (fresh || Math.abs(S.pos - pos) > .6) { S.pos = pos; if (!fresh) syncLyrics(true); }
   if (p.device?.name) (S.types ||= {})[p.device.name] = p.device.type; S.device = p.device?.name || S.device; S.shuffle = !!p.shuffle_state; S.repeat = p.repeat_state || 'off'; S.novol = p.device?.supports_volume === false; if (p.device?.volume_percent != null && !$('#vol')?.matches(':active')) S.vol = p.device.volume_percent;
   if (qFor !== id) { qFor = id; pullQueue(); }
   if (dirty) render();
 }
-const pullQueue = () => S.free || api('/me/player/queue').then(q => { if (track(q?.currently_playing) !== S.now) return; const l = uniq((q.queue || []).map(t => track(t))).filter(x => x !== S.now).slice(0, 20); know(l); if (l.length && l.join() !== S.queue.join()) { S.queue = l; settle(); } }).catch(() => {});
+const pullQueue = () => S.free || api('/me/player/queue').then(q => { if (track(q?.currently_playing) !== S.now) return; const l = uniq((q.queue || []).map(t => track(t))).filter(x => x !== S.now && playable(x) && !S.drop.has(x)).slice(0, 20); know(l); if (l.length && l.join() !== S.queue.join()) { S.queue = l; settle(); } }).catch(() => {});
 async function command(method, path, body) {
   const r = await net.request(method, path, body); if (r.status >= 200 && r.status < 300) return r.body; const why = r.body?.error?.reason;
   throw Object.assign(Error(why || r.status), { status: r.status, why });

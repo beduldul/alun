@@ -7,7 +7,7 @@ The app isn't signed by a registered developer yet, which is why those warnings 
 
 ## Good to know
 
-- Spotify limits this app to five people. Ask the owner to add the email of your Spotify account before you log in.
+- Anyone with Spotify Premium can log in with their own free Client ID. Alun shows you how, and [the README](https://github.com/beduldul/alun#log-in) has the steps. Alun's built-in login only works for the few accounts Spotify lets the owner add.
 - Free accounts play through Spotify's own player, with Spotify's ads. Spotify decides whether you hear the full song or a preview.
 - Alun updates itself from here. When a new version is out, you see **Update** at the top right.
 - This is an early version. If something breaks, open an issue and say what you did and which system you use.

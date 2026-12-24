@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Alun</title>
-<link rel="stylesheet" href="style.css?v=29">
-<link rel="stylesheet" href="alun.css?v=29">
+<link rel="stylesheet" href="style.css?v=32">
+<link rel="stylesheet" href="alun.css?v=32">
 </head>
 <body>
 <div class="app">
@@ -33,22 +33,23 @@
 <dialog id="connect" aria-labelledby="ctitle">
   <h2 id="ctitle">Log in to Spotify</h2>
   <form id="cform">
-    <div id="setup"><ol>
-      <li>Create an app in the <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener">Spotify dashboard</a>.</li>
-      <li>Set its redirect URI to <code>http://127.0.0.1:4173/callback</code> and save.</li>
-      <li>Paste its Client ID here. Not the secret.</li>
+    <div id="setup"><p>Your own Client ID lets you in without waiting for anyone. It’s free, takes about two minutes and needs Spotify Premium.</p><ol>
+      <li>Open the <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener">Spotify dashboard</a> and create an app. Any name works.</li>
+      <li>Add this redirect URI, tick Web API and Web Playback SDK, then save.<span class="uri"><code>http://127.0.0.1:4173/callback</code><button type="button" data-act="copyuri">Copy</button></span></li>
+      <li>Copy the Client ID from the app’s page and paste it here. Leave the secret where it is.</li>
     </ol>
-    <label for="cid">Client ID</label><input id="cid" autocomplete="off" spellcheck="false" required></div>
+    <label for="cid">Client ID</label><input id="cid" autocomplete="off" spellcheck="false"></div>
     <button class="main-play">Log in with Spotify</button>
     <p class="fine">You log in on Spotify’s own page. Alun can play music and see your library. It changes your library and playlists only when you tell it to.</p>
+    <button type="button" id="ownbtn" data-act="ownid"></button>
   </form>
-  <div id="cout" hidden><p class="fine">You’re logged in with Spotify. Logging out removes your login and library from this computer.</p><div class="acts"><button class="main-play" data-act="leave">Log out</button><button class="quiet" data-act="keys">Shortcuts</button></div></div>
+  <div id="cout" hidden><p class="fine">You’re logged in with Spotify. Logging out removes your login and library from this computer.</p><div class="acts"><button class="main-play" data-act="leave">Log out</button><button class="quiet" data-act="settings">Settings</button></div></div>
   <p id="cmsg" role="status"></p>
   <div class="ver" hidden><span role="status"></span><button data-act="checkup">Check for updates</button></div>
 </dialog>
 <div class="bubble" aria-hidden="true"></div>
 <div class="ghost" aria-hidden="true"><img alt=""></div>
-<dialog id="keys" aria-labelledby="ktitle"><h2 id="ktitle">Shortcuts</h2><dl><dt>Space</dt><dd>Play or pause</dd><dt>← →</dt><dd>Back or forward 5 seconds</dd><dt>⇧← ⇧→</dt><dd>Previous or next song</dd><dt>S</dt><dd>Shuffle</dd><dt>R</dt><dd>Repeat</dd><dt>M</dt><dd>Mute</dd><dt>Q</dt><dd>Queue</dd><dt>/</dt><dd>Search</dd><dt>L</dt><dd>Lyrics</dd><dt>F</dt><dd>Full view</dd><dt>N</dt><dd>Day, night or automatic</dd><dt>⌘K</dt><dd>Quick search</dd><dt>⌘ click, ⇧ click</dt><dd>Select songs</dd><dt>⌘A</dt><dd>Select the whole list</dd><dt>Delete</dt><dd>Remove selected songs</dd></dl></dialog>
+<dialog id="keys" aria-labelledby="ktitle"><h2 id="ktitle">Shortcuts</h2><dl><dt>Space</dt><dd>Play or pause</dd><dt>← →</dt><dd>Back or forward 5 seconds</dd><dt>⇧← ⇧→</dt><dd>Previous or next song</dd><dt>S</dt><dd>Shuffle</dd><dt>R</dt><dd>Repeat</dd><dt>M</dt><dd>Mute</dd><dt>Q</dt><dd>Queue</dd><dt>/</dt><dd>Search</dd><dt>L</dt><dd>Lyrics</dd><dt>F</dt><dd>Full view</dd><dt>N</dt><dd>Day, night or automatic</dd><dt>B</dt><dd>Save this moment</dd><dt>O</dt><dd>Loop a part of the song</dd><dt>W</dt><dd>Sea sounds</dd><dt>⌘,</dt><dd>Settings</dd><dt>⌘K</dt><dd>Quick search</dd><dt>⌘ click, ⇧ click</dt><dd>Select songs</dd><dt>⌘A</dt><dd>Select the whole list</dd><dt>Delete</dt><dd>Remove selected songs</dd></dl></dialog>
 <dialog id="edit" aria-labelledby="etitle"><form>
   <h2 id="etitle">New playlist</h2>
   <label for="en">Name</label><input id="en" maxlength="100" required autocomplete="off">
@@ -70,14 +71,22 @@
 </dialog>
 <div class="selbar" role="toolbar" aria-label="Selected songs" inert></div>
 <div class="toast" role="status"></div>
-<script src="data.js?v=29"></script>
-<script src="app.js?v=29"></script>
-<script src="alun.js?v=29"></script>
-<script src="library.js?v=29"></script>
-<script src="lyrics.js?v=29"></script>
-<script src="local.js?v=29"></script>
-<script src="native.js?v=29"></script>
-<script src="update.js?v=29"></script>
-<script src="spotify.js?v=29"></script>
+<script src="data.js?v=32"></script>
+<script src="app.js?v=32"></script>
+<script src="alun.js?v=32"></script>
+<script src="library.js?v=32"></script>
+<script src="queue.js?v=32"></script>
+<script src="moments.js?v=32"></script>
+<script src="sounds.js?v=32"></script>
+<script src="mixes.js?v=32"></script>
+<script src="releases.js?v=32"></script>
+<script src="tide.js?v=32"></script>
+<script src="share.js?v=32"></script>
+<script src="settings.js?v=32"></script>
+<script src="lyrics.js?v=32"></script>
+<script src="local.js?v=32"></script>
+<script src="native.js?v=32"></script>
+<script src="update.js?v=32"></script>
+<script src="spotify.js?v=32"></script>
 </body>
 </html>

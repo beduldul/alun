@@ -43,6 +43,6 @@ Every path uses a player made by Spotify. Alun picks one from the account type.
 
 ## Limits
 
-- Spotify allows five people per development app.
+- Spotify lets the owner and five added people use a personal app. Everyone else logs in with their own Client ID, which needs Premium.
 - Search returns 10 results per request.
 - Made For You, Top Mixes, Jam and new releases aren't available to new apps.

@@ -14,6 +14,7 @@ use serde_json::{Value, json};
 use std::{sync::{Arc, atomic::{AtomicBool, Ordering}}, time::Duration};
 use store::Store;
 use tauri::{AppHandle, Emitter, Manager, RunEvent, WindowEvent, State, WebviewUrl, WebviewWindowBuilder, webview::PageLoadEvent, window::Color};
+use tauri_plugin_autostart::ManagerExt;
 use tauri_plugin_opener::OpenerExt;
 use tokio::sync::Notify;
 
@@ -120,6 +121,47 @@ fn client(service: String) -> Spotify {
     Spotify::new("https://api.spotify.com/v1".into(), "https://accounts.spotify.com".into(), store)
 }
 
+#[tauri::command]
+fn startup(app: AppHandle, on: Option<bool>) -> Result<bool, String> {
+    let agent = app.autolaunch();
+    match on {
+        Some(true) => agent.enable().map_err(|e| e.to_string())?,
+        Some(false) => agent.disable().map_err(|e| e.to_string())?,
+        None => {}
+    }
+    agent.is_enabled().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn save_picture(app: AppHandle, request: tauri::ipc::Request<'_>) -> Result<(), String> {
+    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else { return Err("No picture".into()) };
+    if !bytes.starts_with(b"\x89PNG") {
+        return Err("Not a picture".into());
+    }
+    let asked = request.headers().get("name").and_then(|n| n.to_str().ok()).unwrap_or_default();
+    let dir = app.path().download_dir().map_err(|e| e.to_string())?;
+    let file = free_name(&dir, &picture_name(asked));
+    tokio::fs::write(&file, bytes).await.map_err(|e| e.to_string())?;
+    if !testing() {
+        let _ = app.opener().reveal_item_in_dir(&file);
+    }
+    Ok(())
+}
+
+fn picture_name(asked: &str) -> String {
+    let text: String = url::form_urlencoded::parse(format!("n={asked}").as_bytes()).next().map(|(_, v)| v.into_owned()).unwrap_or_default();
+    let stem: String = text.trim_end_matches(".png").chars().filter(|c| c.is_alphanumeric() || *c == ' ').take(80).collect();
+    if stem.trim().is_empty() { "Alun".into() } else { stem.trim().into() }
+}
+
+fn free_name(dir: &std::path::Path, stem: &str) -> std::path::PathBuf {
+    let first = dir.join(format!("{stem}.png"));
+    if !first.exists() {
+        return first;
+    }
+    (2..).map(|n| dir.join(format!("{stem} {n}.png"))).find(|p| !p.exists()).expect("a free file name")
+}
+
 pub use player::stand_guard;
 
 static SHOWN: AtomicBool = AtomicBool::new(false);
@@ -162,6 +204,7 @@ pub fn run() {
     }
     builder
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, None))
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .on_window_event(|w, e| {
             if let ("main", WindowEvent::CloseRequested { api, .. }) = (w.label(), e) {
@@ -235,6 +278,8 @@ pub fn run() {
             session,
             login,
             logout,
+            startup,
+            save_picture,
             spotify,
             token,
             web_login,
@@ -267,7 +312,7 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
-    use super::fit;
+    use super::{fit, free_name, picture_name};
 
     #[test]
     fn window_keeps_its_size_on_a_large_screen() {
@@ -278,5 +323,15 @@ mod tests {
     fn window_stays_above_the_taskbar_on_a_small_screen() {
         let [x, y, w, h] = fit([0.0, 0.0, 1024.0, 720.0]);
         assert!(x >= 0.0 && y >= 0.0 && x + w <= 1024.0 && y + h <= 720.0);
+    }
+
+    #[test]
+    fn pictures_get_safe_and_new_names() {
+        assert_eq!(picture_name("Paper%20Moons%20by%20Oru.png"), "Paper Moons by Oru");
+        assert_eq!(picture_name("..%2F..%2Fetc%2Fpasswd"), "etcpasswd");
+        assert_eq!(picture_name(""), "Alun");
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("Alun.png"), b"").unwrap();
+        assert_eq!(free_name(dir.path(), "Alun"), dir.path().join("Alun 2.png"));
     }
 }

@@ -126,6 +126,7 @@ function alunHome() {
   return `${hero}
   <ul class="quick">${HOME.quick.map(id => `<li data-id="${id}"><button data-act="open:${id}" data-k="q-${id}">${cov(LISTS[id].cover)}<span class="nm">${esc(LISTS[id].name)}</span></button></li>`).join('')}</ul>
   ${a.length ? `<section><h2>Recently played</h2><ul class="recent">${a.map(card).join('')}</ul></section>` : ''}
+  ${mixRow()}
   ${HOME.top?.length ? `<section><div class="hd"><h2>Songs you play most</h2><button class="morebtn" data-act="go:top" data-k="top-all">Show all</button></div><ul class="pick">${HOME.top.slice(0, 9).map(x => pick(x, 'top-short_term')).join('')}</ul></section>` : ''}
   ${b.length ? `<section><h2>Artists you play most</h2><ul class="names">${b.map(id => `<li data-id="${id}"><button data-act="open:${id}" data-k="c-${id}" data-ghost="${id}">${esc(LISTS[id].name)}</button></li>`).join('')}</ul></section>` : ''}
   ${c.length ? `<section><h2>Saved albums</h2><ul class="row sleeves">${c.map(id => `<li class="card" data-id="${id}"><button class="open" data-act="open:${id}" data-k="c-${id}"><span class="rec"><i class="disc"><b></b></i>${cov(LISTS[id].cover, 'big')}</span><span class="nm">${esc(LISTS[id].name)}</span><span class="sub">${esc(LISTS[id].by)}</span></button></li>`).join('')}</ul></section>` : ''}`;
@@ -133,7 +134,7 @@ function alunHome() {
 
 function alunStage() {
   const t = TRACKS[S.now], [a, f] = parts(t.title);
-  return `<div class="tools">${S.sing ? `${btn('lsize', 'size', 'Text size')}<span class="nudge" title="Lyrics timing">${btn('loff:-0.25', 'minus', 'Lyrics earlier', { k: 'lo-' })}<span>${S.loff ? `${S.loff > 0 ? '+' : ''}${S.loff.toFixed(2)}s` : 'Timing'}</span>${btn('loff:0.25', 'plus', 'Lyrics later', { k: 'lo+' })}</span>` : ''}${btn('sing', 'lyrics', 'Lyrics', { on: S.sing, k: 'stage-sing' })}${btn('stage', 'close', 'Close', { k: 'stage-x' })}</div>
+  return `<div class="tools">${S.sing ? `${btn('lsize', 'size', 'Text size')}<span class="nudge" title="Lyrics timing">${btn('loff:-0.25', 'minus', 'Lyrics earlier', { k: 'lo-' })}<span>${S.loff ? `${S.loff > 0 ? '+' : ''}${S.loff.toFixed(2)}s` : 'Timing'}</span>${btn('loff:0.25', 'plus', 'Lyrics later', { k: 'lo+' })}</span>` : ''}${btn('loop', 'loop', loopSays(), { on: !!S.loop, k: 'stage-loop' })}${btn('moment', 'mark', 'Save this moment', { k: 'stage-moment' })}${btn('picture', 'photo', 'Share as a picture', { k: 'stage-photo' })}${btn('sing', 'lyrics', 'Lyrics', { on: S.sing, k: 'stage-sing' })}${btn('stage', 'close', 'Close', { k: 'stage-x' })}</div>
   <div class="now">${rec(t.cover, S.playing)}<div class="words">${S.sing ? `<h1 class="plain">${esc(a)}</h1>${f ? `<p class="feat">${esc(f)}</p>` : ''}` : big(t.title)}<p class="by">${who(t, 'button')}</p></div></div>`;
 }
 
@@ -181,7 +182,7 @@ const nudge = d => { S.pos = Math.max(0, Math.min(TRACKS[S.now].sec - 1, S.pos +
 function alunKey(e) {
   if (e.metaKey || e.ctrlKey || e.altKey || e.target.closest('input,textarea') || $('#keys').open) return false;
   const k = e.key.toLowerCase();
-  const go = { l: ACT.sing, f: ACT.stage, n: ACT.mode, '?': () => $('#keys').showModal(), s: ACT.shuffle, r: ACT.repeat, m: ACT.mute, q: ACT.panel, '/': ACT['focus-search'], arrowleft: () => e.shiftKey ? ACT.prev() : nudge(-5), arrowright: () => e.shiftKey ? ACT.next() : nudge(5) }[k];
+  const go = { l: ACT.sing, f: ACT.stage, n: ACT.mode, '?': () => $('#keys').showModal(), s: ACT.shuffle, r: ACT.repeat, m: ACT.mute, q: ACT.panel, b: ACT.moment, o: ACT.loop, w: ACT.sounds, '/': ACT['focus-search'], arrowleft: () => e.shiftKey ? ACT.prev() : nudge(-5), arrowright: () => e.shiftKey ? ACT.next() : nudge(5) }[k];
   if (!go) return false; e.preventDefault(); go(); return true;
 }
 
