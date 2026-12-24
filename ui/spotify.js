@@ -34,16 +34,22 @@ const renew = () => renewing ||= (async () => {
 })().catch(() => {}).finally(() => { renewing = null; });
 const token = () => { const x = JSON.parse(sessionStorage.getItem('token') || 'null'); return x && x.until > Date.now() ? x.t : null; };
 
+// Jalur ke Spotify. Di aplikasi, login dan token diurus Rust (native.js). Di browser, diurus di sini.
+const webNet = {
+  start: async () => { await finishLogin(); await renew(); return token() ? stored() : null; },
+  session: stored, login, leave: async () => { sessionStorage.clear(); location.replace('/' + location.hash); },
+  request: async (method, path, body) => {
+    await renew(); let r; try { r = await fetch('https://api.spotify.com/v1' + path, { method, headers: { Authorization: 'Bearer ' + token(), ...(body && { 'Content-Type': 'application/json' }) }, body: body && JSON.stringify(body) }); } catch { return { status: 0, body: null }; }
+    if (r.status === 401) sessionStorage.removeItem('token'); return { status: r.status, body: r.status === 204 ? null : await r.json().catch(() => null) };
+  },
+};
+const net = window.nativeNet || webNet;
 async function api(path) {
-  await renew();
-  const r = await fetch('https://api.spotify.com/v1' + path, { headers: { Authorization: 'Bearer ' + token() } });
-  if (r.status === 204) return null;
-  if (r.status === 401) { sessionStorage.removeItem('token'); throw Error('Your Spotify session ended. Connect again.'); }
-  if (r.status === 404) throw Error('Spotify doesn’t share this one.');
-  if (r.status === 403) throw Error(path.startsWith('/playlists/') ? 'Spotify doesn’t share this playlist’s songs. You can still play it.' : 'Spotify blocked this account. It needs Premium and must be added to your app in the dashboard.');
-  if (r.status === 429) throw Error('Spotify is limiting requests. Try again in a minute.');
-  if (!r.ok) throw Error(`Spotify returned an error (${r.status}).`);
-  return r.json();
+  const { status, body } = await net.request('GET', path);
+  if (status >= 200 && status < 300) return status === 204 ? null : body;
+  throw Object.assign(Error(status === 0 ? 'You’re offline. Alun will catch up when you’re back.' : status === 401 ? 'Your Spotify session ended. Connect again.' : status === 404 ? 'Spotify doesn’t share this one.'
+    : status === 403 ? path.startsWith('/playlists/') ? 'Spotify doesn’t share this playlist’s songs. You can still play it.' : 'Spotify blocked this account. It needs Premium and must be added to your app in the dashboard.'
+    : status === 429 ? 'Spotify is limiting requests. Try again in a minute.' : `Spotify returned an error (${status}).`), { status });
 }
 
 /* ---------- warna dari cover asli ---------- */
@@ -119,7 +125,7 @@ async function loadTop(r) {
 
 async function loadSpotify() {
   say('Loading your library…');
-  const soft = p => api(p).catch(e => { if (!token()) throw e; return null; }); // satu bagian gagal, sisanya tetap jalan
+  const soft = p => api(p).catch(e => { if (!net.session() || e.status === 0) throw e; return null; }); // satu bagian gagal, sisanya tetap jalan
   const me = ME = await api('/me');
   const [saved, lists, albums, artists, tops, recent, queue, follows, shows] = await Promise.all(['/me/tracks?limit=50', '/me/playlists?limit=50', '/me/albums?limit=50', '/me/top/artists?limit=20&time_range=short_term', '/me/top/tracks?limit=50&time_range=short_term', '/me/player/recently-played?limit=50', '/me/player/queue', '/me/following?type=artist&limit=50', '/me/shows?limit=50'].map(soft));
   if (!saved && !lists && !recent) throw Error('Couldn’t load your library. Try again in a minute.');
@@ -192,26 +198,30 @@ async function moreFound() {
 /* ---------- jendela "Connect Spotify" ---------- */
 $('#cid').value = window.CLIENT_ID || localStorage.getItem('clientId') || ''; // local.js tidak ikut ke git
 $('#setup').hidden = !!window.CLIENT_ID;
-$('#cform').addEventListener('submit', e => {
+const enterSpotify = async () => { await loadSpotify(); say(''); $('#connect').close(); };
+$('#cform').addEventListener('submit', async e => {
   e.preventDefault(); const id = $('#cid').value.trim();
   if (!/^[0-9a-f]{32}$/i.test(id)) return say('A Client ID is 32 letters and numbers. Copy it from your app in the dashboard.');
-  localStorage.setItem('clientId', id); say('Opening Spotify…'); login(id);
+  localStorage.setItem('clientId', id); say(window.nativeNet ? 'Finish logging in in your browser.' : 'Opening Spotify…');
+  try { if (await net.login(id)) await enterSpotify(); } catch (x) { if (x.message) say(x.message); }
 });
 (async () => {
-  if (location.hostname === 'localhost') return location.replace(location.href.replace('localhost', '127.0.0.1')); // Spotify menolak "localhost"
-  try { await finishLogin(); await renew(); if (token()) { await loadSpotify(); $('#connect').close(); } }
-  catch (e) { $('#connect').showModal(); say(e.message); }
+  if (location.hostname === 'localhost' && !window.nativeNet) return location.replace(location.href.replace('localhost', '127.0.0.1')); // Spotify menolak "localhost"
+  try { if (await net.start()) await enterSpotify(); }
+  catch (e) { if (e.status === 0) return offline(); $('#connect').showModal(); say(e.message); }
 })();
+// Aplikasi dibuka tanpa internet: coba lagi sendiri sampai tersambung
+function offline() { toast('You’re offline. Alun will load your library when you’re back.'); const again = async () => { removeEventListener('online', again); clearTimeout(t); try { await enterSpotify(); } catch (e) { if (e.status === 0) offline(); else { $('#connect').showModal(); say(e.message); } } }; const t = setTimeout(again, 8000); addEventListener('online', again); }
 
 /* ---------- ikut dan kendalikan pemutaran Spotify yang asli ---------- */
 let hush = 0, polling = 0, stale = null, qFor = null;
 async function follow() {
-  clearTimeout(polling); if (!S.live || !stored()) return;
+  clearTimeout(polling); if (!S.live || !net.session()) return;
   let wait = 4000;
   if (!document.hidden && performance.now() > hush) try {
     const sent = performance.now(), p = await api('/me/player?additional_types=track,episode');
     if (performance.now() > hush && !clock.held) if (adopt(p, (performance.now() - sent) / 2000) === 'lagi') wait = 700;
-  } catch (e) { if (!stored()) { S.remote = false; return toast(e.message); } wait = 15000; }
+  } catch (e) { if (!net.session()) { S.remote = false; return toast(e.message); } wait = 15000; }
   const left = TRACKS[S.now].sec - S.pos; if (S.remote && S.playing && left < 4) wait = Math.max(500, left * 1000 + 350);
   polling = setTimeout(follow, wait);
 }
@@ -231,16 +241,13 @@ function adopt(p, lag) {
 }
 const pullQueue = () => api('/me/player/queue').then(q => { if (track(q?.currently_playing) !== S.now) return; const l = uniq((q.queue || []).map(t => track(t))).filter(x => x !== S.now).slice(0, 20); know(l); if (l.length && l.join() !== S.queue.join()) { S.queue = l; settle(); } }).catch(() => {});
 async function command(method, path, body) {
-  await renew();
-  const r = await fetch('https://api.spotify.com/v1' + path, { method, headers: { Authorization: 'Bearer ' + token(), 'Content-Type': 'application/json' }, body: body && JSON.stringify(body) });
-  if (r.ok) return r.status === 204 ? null : r.json().catch(() => null); const why = (await r.json().catch(() => ({}))).error?.reason;
+  const r = await net.request(method, path, body); if (r.status >= 200 && r.status < 300) return r.body; const why = r.body?.error?.reason;
   throw Object.assign(Error(why || r.status), { status: r.status, why });
 }
 const uriOf = id => TRACKS[id]?.uri || `spotify:track:${id}`;
 let told = false;
 async function sendCmd(what, a, ctx) {
-  const t = JSON.parse(sessionStorage.getItem('token') || 'null');
-  if (!t?.scope?.includes('user-modify-playback-state')) { if (!told) { told = true; toast('Disconnect and log in again to control playback'); } return; }
+  if (!net.session()?.scope?.includes('user-modify-playback-state')) { if (!told) { told = true; toast('Disconnect and log in again to control playback'); } return; }
   hush = performance.now() + 1500; clearTimeout(polling);
   if (what === 'add') hush = 0; if (['play', 'next', 'prev'].includes(what) && S.recent[0] !== S.now) stale = { id: what === 'prev' ? S.queue[0] : S.recent[0], until: performance.now() + 6000 };
   const q = o => '?' + new URLSearchParams(o);

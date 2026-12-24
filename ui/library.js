@@ -150,7 +150,7 @@ let enterT; const enter = () => { const v = $('.view'); v.classList.add('enter')
 /* ---------- menyimpan perubahan. Tampil dulu, dibatalkan kalau Spotify menolak ---------- */
 const NEED = { lib: 'user-library-modify', pl: 'playlist-modify-private', follow: 'user-follow-modify' };
 function may(what) {
-  if (!S.live || stored()?.scope?.includes(NEED[what])) return true;
+  if (!S.live || net.session()?.scope?.includes(NEED[what])) return true;
   $('#connect').showModal(); $('#cform').hidden = false; $('#cout').hidden = true; say('Log in once more so Alun can change your library and playlists.'); return false;
 }
 async function commit(undo, ...calls) {

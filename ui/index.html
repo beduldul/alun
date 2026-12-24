@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Alun</title>
-<link rel="stylesheet" href="style.css?v=9">
-<link rel="stylesheet" href="alun.css?v=9">
+<link rel="stylesheet" href="style.css?v=10">
+<link rel="stylesheet" href="alun.css?v=10">
 </head>
 <body>
 <div class="app">
   <div class="seas" aria-hidden="true"><div class="sea first"><div class="sky"><div class="stars"></div><div class="stars"></div></div><div class="orb"></div><div class="lv"><i></i><i></i><b></b></div></div></div>
-  <div class="top">
+  <div class="top" data-tauri-drag-region>
     <span class="lights" aria-hidden="true"><i></i><i></i><i></i></span>
     <button class="ib" id="back" data-act="back" aria-label="Back" title="Back"></button>
     <button class="ib" id="fwd" data-act="fwd" aria-label="Forward" title="Forward"></button>
@@ -22,7 +22,7 @@
   <nav class="side" aria-label="Library"></nav>
   <main class="main"><div class="view"></div><p class="src">Music data from Spotify. Covers here are placeholders.</p></main>
   <aside class="panel" aria-label="Queue"></aside>
-  <div class="stage" aria-label="Now playing"></div>
+  <div class="stage" data-tauri-drag-region aria-label="Now playing"></div>
   <div class="lyrics" aria-label="Lyrics"><div class="lx"></div></div>
   <footer class="player" aria-label="Player"></footer>
 </div>
@@ -42,7 +42,7 @@
     <button class="main-play">Log in with Spotify</button>
     <p class="fine">You log in on Spotify’s own page. Alun can play music and see your library. It changes your library and playlists only when you tell it to.</p>
   </form>
-  <div id="cout" hidden><p class="fine">Your library is loaded. Disconnecting removes it from this tab.</p><button class="main-play" data-act="leave">Disconnect</button></div>
+  <div id="cout" hidden><p class="fine">Your library is loaded. Disconnecting removes it and your login from this computer.</p><button class="main-play" data-act="leave">Disconnect</button></div>
   <p id="cmsg" role="status"></p>
 </dialog>
 <div class="bubble" aria-hidden="true"></div>
@@ -58,12 +58,13 @@
 <dialog id="sure" aria-labelledby="stitle"><h2 id="stitle"></h2><p id="stext"></p><div class="dacts"><button class="quiet" data-act="shut">Cancel</button><button class="main-play">Delete</button></div></dialog>
 <div class="selbar" role="toolbar" aria-label="Selected songs" inert></div>
 <div class="toast" role="status"></div>
-<script src="data.js?v=9"></script>
-<script src="app.js?v=9"></script>
-<script src="alun.js?v=9"></script>
-<script src="library.js?v=9"></script>
-<script src="lyrics.js?v=9"></script>
-<script src="local.js?v=9"></script>
-<script src="spotify.js?v=9"></script>
+<script src="data.js?v=10"></script>
+<script src="app.js?v=10"></script>
+<script src="alun.js?v=10"></script>
+<script src="library.js?v=10"></script>
+<script src="lyrics.js?v=10"></script>
+<script src="local.js?v=10"></script>
+<script src="native.js?v=10"></script>
+<script src="spotify.js?v=10"></script>
 </body>
 </html>

@@ -202,7 +202,7 @@ const ACT = {
 /* ---------- launcher ---------- */
 let sel = 0;
 ACT.connect = () => { $('#connect').showModal(); };
-ACT.leave = () => { sessionStorage.clear(); location.replace('/' + location.hash); };
+ACT.leave = () => { store.set('past', []); net.leave(); };
 function openLaunch() { $('#lq').value = ''; sel = 0; launchList(); $('#launch').showModal(); $('#lq').focus(); }
 function launchList() {
   const q = $('#lq').value, r = q.trim() ? find(q) : { tracks: S.recent.slice(0, 3), lists: HOME.quick.slice(0, 3) };

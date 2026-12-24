@@ -4,4 +4,5 @@
 node_modules/
 dist/
 target/
-docs/mockups/local.js
+ui/local.js
+app/gen/
