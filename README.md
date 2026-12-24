@@ -15,6 +15,10 @@ Get the latest version from [Releases](https://github.com/beduldul/alun/releases
 
 You see those warnings because the app isn't signed yet.
 
+## Updates
+
+Alun checks this page for a new version when it opens and every three hours. When there is one, **Update** appears at the top right. Choose **Update now** and Alun installs it, opens again and keeps your login. You can also check yourself from the account window.
+
 ## Log in
 
 Choose **Log in with Spotify** and sign in on Spotify's own page. That's all the setup there is.
@@ -53,5 +57,13 @@ npx tauri dev
 ```
 
 Run the tests with `cargo test` in `app/`, and make an installer with `npx tauri build`.
+
+## Publish a version
+
+1. Raise the version in `app/tauri.conf.json` and `app/Cargo.toml`.
+2. Add a section for it to `CHANGELOG.md`. Those lines are what people see in the update card.
+3. Push to `main`. GitHub builds both apps, runs the tests and publishes the release.
+
+Updates are signed. The private key is the `TAURI_SIGNING_PRIVATE_KEY` secret of this repository.
 
 Alun is a personal, non-commercial project. It isn't made or endorsed by Spotify.

@@ -1,0 +1,137 @@
+{
+  const news = document.createElement('section'), flood = document.createElement('div'), pill = document.createElement('button');
+  const HUES = ['field', 'glow', 'sea1', 'sea2', 'ink', 'soft', 'acc', 'onacc'];
+  const HOURS = 3600e3, PAGE = 'https://github.com/beduldul/alun/releases/latest';
+  const updater = window.updater ??= TA && {
+    check: () => invoke('update_check'), fetch: () => invoke('update_fetch'), install: () => invoke('update_install'),
+    version: () => TA.app.getVersion(), heard: fn => TA.event.listen('update-progress', e => fn(e.payload)),
+  };
+  const up = { found: null, part: 0, ready: false, busy: false, error: '', fetching: null, shown: false, mine: '' };
+
+  pill.className = 'fresh'; pill.dataset.act = 'update'; pill.hidden = true;
+  pill.innerHTML = '<span class="tank" aria-hidden="true"><i></i></span><b></b>';
+  $('.me').before(pill);
+  news.className = 'news'; news.setAttribute('aria-label', 'Update'); news.inert = true;
+  flood.className = 'flood'; flood.hidden = true; flood.setAttribute('role', 'status'); flood.dataset.tauriDragRegion = '';
+  flood.innerHTML = `<div class="rise"><div class="buoy"><i></i></div><i class="f1"></i><i class="f2"></i><b></b><i class="f3"></i><i class="f4"></i>${Array.from({ length: 14 }, (_, i) => `<u style="left:${(i * 37 + 9) % 97}%;--s:${5 + i * 5 % 13}px;--d:${-(i * 1.7 % 6).toFixed(1)}s;--t:${(4.4 + i * .9 % 3.6).toFixed(1)}s"></u>`).join('')}</div><div class="say"><h1></h1><p></p></div>`;
+  document.body.append(news, flood);
+
+  const lines = text => (text || '').split('\n').map(l => l.match(/^\s*[-*]\s+(.+)/)?.[1]).filter(Boolean).map(l => l.replace(/[*`]/g, '')).slice(0, 4);
+  const head = (v, title) => `<div class="cove" aria-hidden="true"><div class="buoy"><i></i></div><strong>${esc(v)}</strong><i class="f1"></i><i class="f2"></i></div><div class="tell"><h2>${title}</h2>`;
+  const notes = list => list.length ? `<ul>${list.map(l => `<li>${esc(l)}</li>`).join('')}</ul>` : '';
+
+  function draw() {
+    const f = up.found; if (!f) return;
+    pill.querySelector('b').textContent = up.ready ? 'Update ready' : 'Update';
+    pill.style.setProperty('--fill', up.ready ? 1.6 : .12 + up.part / 100 * .7); pill.classList.toggle('ready', up.ready);
+    const note = up.error || (f.stuck ? 'Move Alun to your Applications folder, open it from there, and update again.' : 'Alun closes and opens again by itself. Your music pauses for a moment.');
+    const html = `${head(f.version, up.ready || f.stuck || up.error ? 'A new Alun is ready' : 'A new Alun is on its way')}${notes(lines(f.notes))}<p>${note}</p>
+      <div class="dacts"><button class="quiet" data-act="updatelater">Later</button>${f.stuck || up.error.includes('GitHub') ? '<button class="main-play" data-act="updatepage">Open GitHub</button>' : `<button class="main-play" data-act="updatego">${up.error ? 'Try again' : 'Update now'}</button>`}</div></div>`;
+    if (news.dataset.for !== html) { news.dataset.for = html; news.innerHTML = html; }
+  }
+
+  let hide = 0, wet = false;
+  const warm = on => { if (wet) return; if (on) { wash(hues()); water.at = water.v = 0; put(); } flood.hidden = !on; };
+  const show = (on, linger) => {
+    clearTimeout(hide); warm(on); news.classList.toggle('on', on); news.inert = !on; pill.setAttribute('aria-expanded', on);
+    if (on && linger) hide = setTimeout(() => news.matches(':hover,:focus-within') ? show(true, linger) : show(false), linger);
+  };
+  const announce = () => { if (up.shown || !up.found) return; if (S.stage || document.hidden || wet || document.querySelector('dialog[open]')) return setTimeout(announce, 4000); up.shown = true; show(true, 12000); };
+  function arrive() {
+    if (!pill.hidden) return;
+    const near = [...pill.parentElement.children].filter(el => el !== pill && el.offsetWidth), was = near.map(el => el.getBoundingClientRect().left);
+    pill.hidden = false;
+    near.forEach((el, i) => { const d = was[i] - el.getBoundingClientRect().left; if (d) move(el, [{ transform: `translate3d(${d}px,0,0)` }, { transform: 'none' }], { duration: 620 }); });
+    move(pill, [{ opacity: 0, transform: 'translate3d(0,-22px,0) scale(.8)' }, { opacity: 1, transform: 'translate3d(0,3px,0) scale(1.03)', offset: .55 }, { opacity: 1, transform: 'none' }], { duration: 720, delay: 120, fill: 'backwards' });
+  }
+
+  const fetchIt = () => (up.fetching ??= updater.fetch().then(() => { up.ready = true; up.part = 100; up.error = ''; }).finally(() => { up.fetching = null; draw(); }));
+  async function look() {
+    const f = await updater.check(); if (!f) return null;
+    if (f.version !== up.found?.version) Object.assign(up, { found: f, part: 0, ready: false, error: '', shown: false });
+    draw(); arrive(); if (!f.stuck && !up.ready) fetchIt().then(announce, () => {}); else announce();
+    return f;
+  }
+
+  const water = { at: 0, to: 0, v: 0, on: false, done: null };
+  function flow(t0) {
+    const step = t => {
+      const dt = Math.min((t - t0) / 1000, .032); t0 = t;
+      water.v += ((water.to - water.at) * 13 - water.v * 6.6) * dt; water.at += water.v * dt;
+      if (Math.abs(water.to - water.at) < .002 && Math.abs(water.v) < .01) { water.at = water.to; water.v = 0; }
+      put(); if (Math.abs(water.to - water.at) < .012) { water.done?.(); water.done = null; }
+      if (water.at !== water.to) return requestAnimationFrame(step);
+      water.on = false;
+    };
+    requestAnimationFrame(step);
+  }
+  const put = () => { flood.firstChild.style.transform = `translate3d(0,${((1 - water.at) * (innerHeight + 170) - 170).toFixed(2)}px,0)`; };
+  const rise = to => new Promise(done => {
+    water.to = to; water.done?.(); water.done = done;
+    if (calm.matches) { water.at = to; water.v = 0; put(); water.done = null; return done(); }
+    if (!water.on) { water.on = true; flow(performance.now()); }
+  });
+  addEventListener('resize', () => { if (!flood.hidden) put(); });
+  const tell = (h, p) => {
+    const [a, b] = flood.lastChild.children; if (b.textContent !== p) b.textContent = p; if (a.textContent === h) return;
+    a.textContent = h; move(a, [{ opacity: 0, transform: 'translate3d(0,18px,0)' }, { opacity: 1, transform: 'none' }], { duration: 520 });
+  };
+  const wash = hues => { for (const k in hues) flood.style.setProperty('--' + k, hues[k]); };
+  const hues = () => { const c = getComputedStyle(document.documentElement); return Object.fromEntries(HUES.map(k => [k, c.getPropertyValue('--' + k)])); };
+  const pause = ms => new Promise(r => setTimeout(r, ms));
+  const drain = async () => { flood.classList.remove('deep', 'full', 'brim'); await rise(0); flood.hidden = true; flood.classList.remove('wet'); wet = false; };
+
+  ACT.update = () => { draw(); show(!news.classList.contains('on')); };
+  ACT.updatelater = () => show(false);
+  ACT.updatepage = () => { show(false); window.open(PAGE); };
+  ACT.updatego = async () => {
+    if (up.busy || !up.found) return; up.busy = true; up.error = ''; show(false);
+    const skin = hues(), v = up.found.version;
+    wet = true; wash(skin); water.at = water.v = 0; put(); flood.hidden = false; flood.classList.add('wet');
+    if (S.playing && !S.remote) ACT.toggle();
+    tell('Updating Alun', up.ready ? `Version ${v}` : `Downloading ${up.part}%`);
+    try {
+      const lift = rise(.66); await pause(520); flood.classList.add('deep'); await lift;
+      if (!up.ready) await fetchIt();
+      tell('Updating Alun', `Version ${v}`); flood.classList.add('full'); await rise(1);
+      tell('Opening the new Alun', `Version ${v}`); await pause(700);
+      store.set('updated', { version: v, notes: lines(up.found.notes), hues: skin });
+      flood.classList.add('brim'); await updater.install();
+    } catch (e) {
+      store.set('updated', null); up.error = String(e.message || e); await drain(); draw(); show(true);
+    }
+    up.busy = false;
+  };
+
+  const word = $('.ver span'), ask = $('.ver button');
+  ACT.checkup = async () => {
+    ask.disabled = true; word.textContent = 'Checking…';
+    try { const f = await look(); word.textContent = f ? `Alun ${f.version} is available` : `Alun ${up.mine} is up to date`; if (f) { $('#connect').close(); up.shown = true; show(true); } }
+    catch (e) { word.textContent = String(e.message || e); }
+    ask.disabled = false;
+  };
+
+  async function greet(last) {
+    wash(last.hues); water.at = water.to = 1; put(); flood.hidden = false; flood.classList.add('deep', 'full');
+    [...flood.lastChild.children].forEach((el, i) => { el.textContent = ['Opening the new Alun', `Version ${last.version}`][i]; });
+    const until = performance.now() + 4500; await pause(1100);
+    while (S.loading && performance.now() < until) await pause(80);
+    await pause(300); await drain();
+    news.dataset.for = ''; news.innerHTML = `${head(last.version, 'You’re up to date')}${notes(last.notes)}<div class="dacts"><button class="main-play" data-act="updatelater">Done</button></div></div>`; show(true, 14000);
+  }
+
+  document.addEventListener('pointerdown', e => { if (news.classList.contains('on') && !e.target.closest('.news,.fresh')) show(false); });
+  addEventListener('keydown', e => { if (wet) { e.preventDefault(); return e.stopImmediatePropagation(); } if (e.key === 'Escape' && news.classList.contains('on')) { e.stopImmediatePropagation(); show(false); } }, true);
+
+  if (updater) {
+    const last = store.get('updated'), quiet = () => { if (!up.busy) look().catch(() => {}); };
+    store.set('updated', null);
+    if (last?.hues) { wet = true; flood.hidden = false; flood.classList.add('wet', 'brim', 'deep', 'full'); wash(last.hues); water.at = water.to = 1; put(); window.awash = last.hues.sea2; }
+    updater.version().then(v => {
+      up.mine = v; word.textContent = `Alun ${v}`; $('.ver').hidden = false;
+      if (last?.version === v) greet(last); else if (last) drain();
+    });
+    updater.heard(part => { up.part = part; draw(); if (up.busy && !up.ready) { tell('Updating Alun', `Downloading ${part}%`); if (flood.classList.contains('deep')) rise(.66 + part / 100 * .2); } });
+    setTimeout(quiet, 5000); setInterval(quiet, 3 * HOURS); addEventListener('online', () => setTimeout(quiet, 3000));
+  }
+}

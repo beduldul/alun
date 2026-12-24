@@ -14,6 +14,14 @@
       "dangerousDisableAssetCspModification": ["style-src"]
     }
   },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IENCNzE0QTI0NUY0Q0Q4NUMKUldSYzJFeGZKRXB4eS8xSkJXcVc2cVMreXRIQ0JSc2VJTk53T3BoQ0Q2OHJyRFJtaStSOFV0NGwK",
+      "endpoints": ["https://github.com/beduldul/alun/releases/latest/download/latest.json"],
+      "requireSignedVersion": true,
+      "windows": { "installMode": "quiet" }
+    }
+  },
   "bundle": {
     "active": true,
     "targets": ["app", "dmg", "nsis"],

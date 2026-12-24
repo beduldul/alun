@@ -6,6 +6,7 @@ mod player;
 mod shell;
 mod smooth;
 mod store;
+mod update;
 
 use api::{Reply, Spotify};
 use player::Player;
@@ -102,16 +103,20 @@ fn player_send(command: String, args: Value, player: State<'_, Arc<Player>>) -> 
     player.send(&command, &args)
 }
 
-fn client() -> Spotify {
+fn client(service: String) -> Spotify {
     #[cfg(debug_assertions)]
     if let Ok(url) = std::env::var("ALUN_FAKE") {
         let saved = store::Saved { refresh: "fake".into(), client_id: "fake".into(), scope: std::env::var("ALUN_SCOPE").unwrap_or_default() };
-        return Spotify::new(format!("{url}/v1"), url, Store::Memory(Some(saved).into()));
+        let store = if real_store() { Store::System(service) } else { Store::Memory(Some(saved.clone()).into()) };
+        if store.load().is_none() {
+            let _ = store.save(&saved);
+        }
+        return Spotify::new(format!("{url}/v1"), url, store);
     }
     #[cfg(debug_assertions)]
-    let store = if testing() { Store::Memory(None.into()) } else { Store::System };
+    let store = if testing() { Store::Memory(None.into()) } else { Store::System(service) };
     #[cfg(not(debug_assertions))]
-    let store = Store::System;
+    let store = Store::System(service);
     Spotify::new("https://api.spotify.com/v1".into(), "https://accounts.spotify.com".into(), store)
 }
 
@@ -139,14 +144,20 @@ fn testing() -> bool {
     cfg!(debug_assertions) && std::env::var_os("ALUN_TEST").is_some()
 }
 
+fn real_store() -> bool {
+    cfg!(debug_assertions) && std::env::var_os("ALUN_STORE").is_some()
+}
+
 fn fit([x, y, width, height]: [f64; 4]) -> [f64; 4] {
     let (w, h) = ((width - 32.0).min(1280.0), (height - 32.0).min(820.0));
     [x + (width - w) / 2.0, y + (height - h) / 2.0, w, h]
 }
 
 pub fn run() {
+    let context = tauri::generate_context!();
+    let service = context.config().identifier.clone();
     let mut builder = tauri::Builder::default();
-    if !testing() {
+    if !testing() || real_store() {
         builder = builder.plugin(tauri_plugin_single_instance::init(|app, _, _| shell::show_main(app)));
     }
     builder
@@ -158,7 +169,9 @@ pub fn run() {
                 let _ = if w.is_fullscreen().unwrap_or(false) { w.set_fullscreen(false) } else { w.hide() };
             }
         })
-        .manage(client())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .manage(client(service))
+        .manage(update::Fresh::default())
         .manage(Waiting::default())
         .setup(|app| {
             let area = app.primary_monitor()?.map(|m| {
@@ -166,12 +179,15 @@ pub fn run() {
                 let (at, size) = (work.position.to_logical::<f64>(scale), work.size.to_logical::<f64>(scale));
                 [at.x, at.y, size.width, size.height]
             });
-            let [x, y, width, height] = fit(area.unwrap_or([0.0, 0.0, 1440.0, 900.0]));
+            let area = area.unwrap_or([0.0, 0.0, 1440.0, 900.0]);
+            let [width, height] = [area[2], area[3]].map(|side| side - 32.0);
+            let least = [width.min(900.0), height.min(620.0)];
+            let [x, y, width, height] = update::arrive(app.handle()).unwrap_or(fit(area));
             let mut main = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
                 .title("Alun")
                 .inner_size(width, height)
                 .position(x, y)
-                .min_inner_size(width.min(900.0), height.min(620.0))
+                .min_inner_size(least[0], least[1])
                 .visible(false)
                 .initialization_script_for_all_frames(include_str!("frame.js"))
                 .background_color(Color(27, 36, 48, 255));
@@ -231,12 +247,15 @@ pub fn run() {
             shell::launcher,
             shell::show,
             shell::shortcut,
+            update::update_check,
+            update::update_fetch,
+            update::update_install,
             #[cfg(debug_assertions)]
             probe::report,
             #[cfg(debug_assertions)]
             probe::snap,
         ])
-        .build(tauri::generate_context!())
+        .build(context)
         .expect("Alun could not start")
         .run(|app, event| match event {
             RunEvent::Exit => tauri::async_runtime::block_on(app.state::<Arc<Player>>().halt()),

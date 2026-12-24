@@ -5,7 +5,7 @@ use crate::{
 use serde::Serialize;
 use serde_json::Value;
 use std::time::{Duration, SystemTime};
-use tokio::sync::Mutex;
+use tokio::sync::{Mutex, MutexGuard};
 
 #[derive(Debug, Serialize)]
 pub struct Reply {
@@ -33,6 +33,24 @@ pub struct Spotify {
     store: Store,
 }
 
+pub struct Held<'a> {
+    _session: MutexGuard<'a, Option<Session>>,
+    store: &'a Store,
+    pub saved: Option<Saved>,
+}
+
+impl Held<'_> {
+    pub fn drop_login(&self) {
+        self.store.clear();
+    }
+
+    pub fn put_back(&self) {
+        if let Some(saved) = &self.saved {
+            let _ = self.store.save(saved);
+        }
+    }
+}
+
 enum Renew {
     Offline,
     Refused,
@@ -51,6 +69,17 @@ impl Spotify {
             *s = Some(Session { access: String::new(), until: SystemTime::UNIX_EPOCH, saved });
         }
         s.as_ref().map(|s| s.saved.clone())
+    }
+
+    pub async fn hold(&self) -> Held<'_> {
+        let session = self.session.lock().await;
+        let saved = session.as_ref().map(|s| s.saved.clone()).or_else(|| self.store.load());
+        Held { _session: session, store: &self.store, saved }
+    }
+
+    pub fn welcome(&self, saved: &Saved) {
+        self.store.clear();
+        let _ = self.store.save(saved);
     }
 
     pub async fn exchange(&self, client_id: &str, code: &str, pkce: &Pkce) -> Result<Saved, String> {

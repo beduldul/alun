@@ -9,27 +9,27 @@ pub struct Saved {
 }
 
 pub enum Store {
-    System,
+    System(String),
     #[cfg_attr(not(debug_assertions), allow(dead_code))]
     Memory(Mutex<Option<Saved>>),
 }
 
-fn entry() -> Result<keyring::Entry, String> {
-    keyring::Entry::new("id.beduldul.alun", "spotify").map_err(|e| e.to_string())
+fn entry(service: &str) -> Result<keyring::Entry, String> {
+    keyring::Entry::new(service, "spotify").map_err(|e| e.to_string())
 }
 
 impl Store {
     pub fn load(&self) -> Option<Saved> {
         match self {
-            Store::System => serde_json::from_str(&entry().ok()?.get_password().ok()?).ok(),
+            Store::System(name) => serde_json::from_str(&entry(name).ok()?.get_password().ok()?).ok(),
             Store::Memory(m) => m.lock().unwrap().clone(),
         }
     }
     pub fn save(&self, saved: &Saved) -> Result<(), String> {
         match self {
-            Store::System => {
+            Store::System(name) => {
                 let text = serde_json::to_string(saved).map_err(|e| e.to_string())?;
-                entry()?.set_password(&text).map_err(|e| e.to_string())
+                entry(name)?.set_password(&text).map_err(|e| e.to_string())
             }
             Store::Memory(m) => {
                 *m.lock().unwrap() = Some(saved.clone());
@@ -39,8 +39,8 @@ impl Store {
     }
     pub fn clear(&self) {
         match self {
-            Store::System => {
-                let _ = entry().map(|e| e.delete_credential());
+            Store::System(name) => {
+                let _ = entry(name).map(|e| e.delete_credential());
             }
             Store::Memory(m) => *m.lock().unwrap() = None,
         }
