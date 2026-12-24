@@ -36,12 +36,16 @@ Alasannya: aplikasi Spotify terasa berat. Alun harus sangat ringan, tetapi tetap
 - Konten selalu disertai logo Spotify dan tautan ke halaman aslinya.
 - Aturan Spotify melarang lirik dari layanan lain. Pemilik meminta lirik, jadi mockup memakai LRCLIB. Ini risiko untuk akun developer dan perlu diputuskan sebelum aplikasi dibagikan ke orang lain.
 - Tidak ada visualizer yang disinkronkan ke lagu, crossfade buatan sendiri, kontrol suara, atau analisis kebiasaan mendengar.
-- Pencarian maksimal 10 hasil per permintaan. Isi playlist milik orang lain tidak tersedia, jadi yang tampil hanya nama, cover, tombol putar, dan tautan.
+- Pencarian maksimal 10 hasil per permintaan. Sejak Desember 2026 isi playlist milik orang lain bisa dibaca lagi. Playlist yang tetap ditutup Spotify hanya bisa diputar.
 - Tidak tersedia untuk aplikasi baru: Top Mixes, Made For You, Jam, dan rilisan baru. Beranda diisi terakhir diputar, playlist, album tersimpan, serta artis dan lagu teratas.
 
 **Dari macOS**
 
 - Apple Silicon dengan macOS 13 atau lebih baru, sesuai syarat Soloist.
+
+## Pergantian lagu
+
+Isi layar tidak pernah hilang. Warna baru naik sebagai ombak di belakang isi, dan tiap tulisan berganti warna saat ombak melewatinya. Cover melebur, judul meluncur, piringan masuk lalu keluar lagi. Gambar ulang yang tidak mendesak menunggu ombak selesai. Diperiksa dengan rekaman per frame di Chrome pada beranda, daftar lagu, lirik, dan tampilan penuh.
 
 ## Pilihan pendekatan
 
@@ -91,6 +95,17 @@ Target aplikasi jadi, termasuk Soloist:
 - Tombol mundur dan maju seperti di browser.
 - Beranda, pencarian, lagu yang disukai, album, artis yang diikuti, playlist, antrean, dan lagu atau artis teratas.
 - Membuat playlist, mengubah detailnya, serta menambah, menghapus, dan mengurutkan lagu di playlist sendiri.
+
+### Koleksi dan daftar lagu (sudah ada di mockup)
+- Filter koleksi (playlist, album, artis, podcast), cari dan urutkan koleksi, buat, ubah, dan hapus playlist.
+- Menyukai lagu, menyimpan album, serta mengikuti artis dan podcast langsung ke akun Spotify. Perubahan tampil dulu dan dibatalkan kalau Spotify menolak. Menghapus lagu bisa diurungkan.
+- Di dalam daftar: cari, urutkan, seret untuk mengubah urutan, pilih banyak lagu, tanggal ditambahkan. Daftar panjang dimuat per 50 lagu dan hanya baris yang terlihat yang digambar.
+- Halaman artis (lagu populer dan diskografi), halaman album, halaman podcast, dan lagu serta artis teratas untuk tiga rentang waktu.
+- Pencarian dengan hasil teratas, tab per jenis, dan riwayat pencarian.
+- Menu klik kanan, ulang daftar atau satu lagu, bisukan, dan waktu tidur.
+
+### Yang tidak disediakan Spotify untuk aplikasi seperti ini
+- Unduhan offline, aktivitas teman, Jam, DJ, radio, playlist buatan Spotify seperti Made For You, halaman jelajah, rilisan baru, jumlah putar, dan mengubah urutan antrean.
 
 ### Launcher
 - Dibuka dan ditutup dengan `⌥ Space` dari aplikasi mana pun, dan pintasannya bisa diganti.

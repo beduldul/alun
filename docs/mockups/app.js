@@ -7,7 +7,7 @@ const wide = () => innerWidth >= 1120;
 const S = {
   now: 't1', playing: true, pos: 42, queue: ['t2', 't3', 't4', 't5', 't6', 't7'], recent: ['t9', 't8', 't10'],
   liked: new Set(LISTS.liked.tracks), hist: [{ v: 'home' }], hi: 0,
-  tab: 'queue', panel: wide(), mode: 'auto', sing: true, lsize: 1, loff: 0, shuffle: false, repeat: false, vol: 70, device: 'This Mac',
+  tab: 'queue', panel: wide(), mode: 'auto', sing: true, lsize: 1, loff: 0, shuffle: false, repeat: 'off', ctx: null, vol: 70, device: 'This Mac',
 };
 // Posisi lagu dihitung dari jam, bukan ditambah tiap detik, supaya lirik tepat waktu
 const clock = { b: S.pos, at: performance.now(), on: S.playing };
@@ -15,7 +15,7 @@ Object.defineProperties(S, {
   pos: { get: () => clock.on ? clock.b + (performance.now() - clock.at) / 1000 : clock.b, set: v => { clock.b = v; clock.at = performance.now(); } },
   playing: { get: () => clock.on, set: v => { clock.b = S.pos; clock.at = performance.now(); clock.on = !!v; } },
 });
-const out = (...a) => { if (S.live && typeof sendCmd === 'function') sendCmd(...a); }; // teruskan ke Spotify kalau terhubung
+const out = (...a) => S.live && typeof sendCmd === 'function' ? sendCmd(...a) : null; // teruskan ke Spotify kalau terhubung
 const view = () => S.hist[S.hi];
 
 const I = {
@@ -35,76 +35,39 @@ const I = {
   mini: '<rect class="l" x="3" y="5" width="18" height="14" rx="2.500"/><rect x="12" y="11.500" width="6.500" height="5" rx="1"/>',
   close: '<path class="l" d="m6 6 12 12M18 6 6 18"/>',
 };
-const dev = d => d === 'This Mac' ? 'mac' : 'device';
+const dev = d => d === 'This Mac' || S.types?.[d] === 'Computer' ? 'mac' : S.types?.[d] === 'Speaker' ? 'vol' : 'device';
 const ic = n => `<svg viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
 const btn = (act, icon, label, o = {}) => `<button class="ib ${o.cls || ''}" data-act="${act}" data-k="${o.k || act}" aria-label="${esc(label)}" title="${esc(label)}"${o.on == null ? '' : ` aria-pressed="${o.on}"`}${o.off ? ' disabled' : ''}>${ic(icon)}</button>`;
 // Gambar besar memakai versi terbesar dari Spotify. Ditampilkan setelah siap supaya tidak berkedip.
 const load = u => { const i = new Image(); i.src = u; return i.decode().catch(() => {}); };
 const hd = c => COVERS[c].ready ? COVERS[c].hd || COVERS[c].src : COVERS[c].src;
 // Siapkan warna dan gambar sebuah cover sebelum ditampilkan, supaya tidak ada yang muncul belakangan
-const prep = c => c.prep ||= Promise.race([Promise.all([c.job, load(c.src), c.hd && load(c.hd).then(() => { c.ready = true; })]), new Promise(r => setTimeout(r, 900))]).then(() => { c.ok = true; });
-let hdT; const hdSoon = () => { clearTimeout(hdT); hdT = setTimeout(() => shifting || vt || rising ? hdSoon() : paintAll(), 90); };
+const prep = c => c.prep ||= (c.hd && load(c.hd).then(() => { c.ready = true; if (c === nowCover()) hdSoon(); }), Promise.race([Promise.all([c.job, load(c.src)]), new Promise(r => setTimeout(r, 450))]).then(() => { c.ok = true; }));
+let hdT; const hdSoon = () => { clearTimeout(hdT); hdT = setTimeout(() => shifting || vt || preparing ? hdSoon() : paintAll(), 90); };
 const cov = (c, cls = '') => `<img class="cov ${cls}" src="${esc(cls.includes('big') ? hd(c) : COVERS[c].src)}" alt="" decoding="sync" draggable="false">`;
 
 // Piringan digambar sendiri dan keluar dari balik cover. Covernya tidak disentuh.
 const rec = (c, on) => `<div class="rec ${on ? 'out' : ''}"><i class="disc"><b></b></i>${cov(c, 'big')}</div>`;
 
-/* ---------- bagian jendela ---------- */
-function side() {
-  const cur = view();
-  return `<div class="nav">
-    <button data-act="go:home" data-k="n-home" ${cur.v === 'home' ? 'aria-current="page"' : ''}>${ic('home')}<span>Home</span></button>
-    <button data-act="focus-search" data-k="n-search" ${cur.v === 'search' ? 'aria-current="page"' : ''}>${ic('search')}<span>Search</span></button>
-  </div>
-  <h2>Library</h2>
-  <ul class="lib">${SIDE.map((id, i) => { const p = LISTS[id], c = COVERS[p.cover];
-    return `<li style="--h:${c.h};--c:${c.c};--i:${[0, 5, 2, 7, 1, 4, 6, 3][i % 8]}"><button data-act="open:${id}" data-k="s-${id}" title="${esc(p.name)}" ${cur.id === id ? 'aria-current="page"' : ''}>${cov(p.cover)}<span class="nm">${esc(p.name)}</span><span class="sub">${sub(p)}</span></button></li>`; }).join('')}</ul>`;
-}
-
-const songs = n => `${n} ${n === 1 ? 'song' : 'songs'}`;
-const sub = p => p.kind === 'Artist' ? 'Artist' : p.kind === 'Album' ? `Album by ${esc(p.by)}` : p.own ? songs(p.id === 'liked' ? p.total ?? S.liked.size : p.total ?? p.tracks.length) : `By ${esc(p.by)}`;
+/* ---------- bagian jendela (daftar dan pencarian ada di library.js) ---------- */
 // "Song (feat. X)" -> judul besar + keterangan kecil
 const parts = t => { const m = t.match(/^(.+?)\s*[([]((?:feat|ft|with)\b.*?)[)\]]/i) || t.match(/^(.+?) - (.+)$/); return m ? [m[1], m[2]] : [t, '']; };
 const big = (t, tag = 'h1') => { const [a, f] = parts(t); return `<${tag} class="fit" data-fit="${esc(a)}" aria-label="${esc(t)}">${esc(a)}</${tag}>${f ? `<p class="feat">${esc(f)}</p>` : ''}`; };
-const card = id => { const p = LISTS[id]; return `<li class="card"><button class="open" data-act="open:${id}" data-k="c-${id}">${cov(p.cover, 'big')}<span class="nm">${esc(p.name)}</span><span class="sub">${p.kind === 'Album' ? esc(p.by) : sub(p)}</span></button></li>`; };
-
-const rowsOf = (ids, ctx) => `<ol class="tracks">${ids.map((id, i) => { const t = TRACKS[id], on = id === S.now;
-  return `<li class="${on ? 'on' : ''}" draggable="true" data-id="${id}"><button class="tr" data-act="play:${id}:${ctx}" data-k="t-${ctx}-${id}" aria-label="Play ${esc(t.title)}, ${esc(t.artist)}"><span class="n">${on ? ic(S.playing ? 'vol' : 'pause') : `<em>${i + 1}</em>${ic('play')}`}</span>${cov(t.cover)}<span class="ti"><span class="nm">${esc(t.title)}</span><span class="sub">${esc(t.artist)}</span></span><span class="al">${esc(t.album)}</span><span class="du">${mmss(t.sec)}</span></button>${btn(`like:${id}`, 'heart', S.liked.has(id) ? 'Remove from Liked songs' : 'Add to Liked songs', { on: S.liked.has(id), k: `l-${ctx}-${id}` })}${btn(`add:${id}`, 'queue', 'Add to queue', { k: `a-${ctx}-${id}` })}</li>`; }).join('')}</ol>`;
-
-function list(id) {
-  const p = LISTS[id], c = COVERS[p.cover], ids = id === 'liked' ? [...S.liked] : p.tracks;
-  const total = ids.reduce((a, t) => a + TRACKS[t].sec, 0), here = ids.includes(S.now) && S.ctx === id;
-  return `<header class="hero ${here && S.playing ? 'live' : ''}">${rec(p.cover, here && S.playing)}<div><h1 class="fit" data-fit="${esc(p.name)}">${esc(p.name)}</h1>
-    <p>${p.kind === 'Artist' ? 'Popular songs' : `${p.kind} by ${esc(p.by)}`}${ids.length ? `, ${songs(p.total ?? ids.length)}${(p.total ?? ids.length) > ids.length ? '' : `, ${Math.round(total / 60)} min`}` : ''}</p>
-    <div class="acts">${ids.length ? `<button class="main-play" data-act="${here ? 'toggle' : `play:${ids[0]}:${id}`}" data-k="hero-play">${ic(here && S.playing ? 'pause' : 'play')}${here && S.playing ? 'Pause' : 'Play'}</button>` : ''}${S.live ? `<a class="ext" target="_blank" rel="noopener" href="https://open.spotify.com/${id === 'liked' ? 'collection/tracks' : `${p.kind.toLowerCase()}/${esc(id)}`}">Open in Spotify</a>` : '<span class="ext">Open in Spotify</span>'}</div></div></header>
-  ${ids.length ? rowsOf(ids, id) : p.load && !p.done ? '<p class="empty">Loading songs…</p>' : p.own ? '<p class="empty">No songs here yet.</p>' : `<p class="empty">Spotify only shares the track list with this playlist’s owner. You can still play it.</p>`}`;
-}
-
-const find = q => { q = q.trim().toLowerCase(); if (S.res && S.res.q === q) return S.res; const m = s => s.toLowerCase().includes(q);
-  return q ? { tracks: Object.values(TRACKS).filter(t => m(t.title) || m(t.artist) || m(t.album)).map(t => t.id), lists: Object.values(LISTS).filter(p => m(p.name) || m(p.by)).map(p => p.id) } : { tracks: [], lists: [] }; };
-
-function search(q) {
-  const r = find(q);
-  if (!q.trim()) return `<h1>Search</h1><p class="empty">Songs, artists, albums and playlists.</p><ul class="row wrap">${HOME.rows[1][2].map(card).join('')}</ul>`;
-  if (!r.tracks.length && !r.lists.length) return `<h1>Nothing for “${esc(q)}”</h1><p class="empty">Check the spelling, or try just the artist’s name.</p>`;
-  return `<h1>${esc(q)}</h1>${r.tracks.length ? `<section><h2>Songs</h2>${rowsOf(r.tracks.slice(0, 10), 'cari')}</section>` : ''}${r.lists.length ? `<section><h2>Artists, albums and playlists</h2><ul class="row wrap">${r.lists.map(card).join('')}</ul></section>` : ''}`;
-}
-
 function panel() {
-  const t = TRACKS[S.now], ids = S.tab === 'queue' ? S.queue : S.recent;
+  const t = TRACKS[S.now], ids = S.tab === 'queue' ? S.queue : S.recent, from = LISTS[S.ctx];
   return `<div class="tabs"><button data-act="tab:queue" data-k="tab-q" aria-pressed="${S.tab === 'queue'}">Queue</button><button data-act="tab:recent" data-k="tab-r" aria-pressed="${S.tab === 'recent'}">Recent</button>${btn('panel', 'close', 'Close', { k: 'panel-x' })}</div>
-  <div class="scroll">${S.tab === 'queue' ? `<h3>Playing</h3><div class="np">${cov(t.cover)}<div class="ti words"><span class="nm">${esc(t.title)}</span><span class="sub">${esc(t.artist)}</span></div></div><h3>Next up</h3>` : ''}
-  ${ids.length ? `<ul class="mini ${S.tab === 'queue' ? 'q' : ''}">${ids.map((id, i) => { const x = TRACKS[id]; return `<li data-id="${id}"><button data-act="${S.tab === 'queue' ? `jump:${i}` : `play:${id}:recent`}" data-k="p-${i}-${id}">${cov(x.cover)}<span class="ti"><span class="nm">${esc(x.title)}</span><span class="sub">${esc(x.artist)}</span></span></button></li>`; }).join('')}</ul>` : '<p class="empty">Nothing queued. Right-click a song to add it.</p>'}</div>`;
+  <div class="scroll">${S.tab === 'queue' ? `<h3>Playing${from ? ` from <button class="lnk" data-act="open:${from.id}">${esc(from.name)}</button>` : ''}</h3><div class="np">${cov(t.cover)}<div class="ti words"><span class="nm">${esc(t.title)}</span><span class="sub">${who(t)}</span></div></div><h3>Next up</h3>` : ''}
+  ${ids.length ? `<ul class="mini ${S.tab === 'queue' ? 'q' : ''}">${ids.map((id, i) => { const x = TRACKS[id]; return `<li data-id="${id}"><button data-act="${S.tab === 'queue' ? `jump:${i}` : `play:${id}:recent`}" data-k="p-${i}-${id}">${cov(x.cover)}<span class="ti"><span class="nm">${esc(x.title)}</span><span class="sub">${esc(x.artist)}</span></span></button></li>`; }).join('')}</ul>` : `<p class="empty">${S.tab === 'queue' ? 'Nothing queued. Right-click a song to add it.' : 'Songs you play show up here.'}</p>`}</div>`;
 }
 
 const mini = () => { const t = TRACKS[S.now]; return `${cov(t.cover)}<div class="ti"><span class="nm">${esc(t.title)}</span><span class="sub">${esc(t.artist)}</span></div>${btn('toggle', S.playing ? 'pause' : 'play', S.playing ? 'Pause' : 'Play', { k: 'm-toggle' })}${btn('next', 'next', 'Next', { k: 'm-next' })}${btn('mini', 'close', 'Close mini player', { k: 'm-x' })}`; };
 
 function player() {
   const t = TRACKS[S.now];
-  return `<div class="cur"><button class="up" data-act="stage" data-k="stage" aria-label="Expand" title="Expand" aria-expanded="${!!S.stage}">${cov(t.cover)}</button><div class="ti"><span class="nm">${esc(t.title)}</span><span class="sub">${esc(t.artist)}</span></div>${btn(`like:${S.now}`, 'heart', S.liked.has(S.now) ? 'Remove from Liked songs' : 'Add to Liked songs', { on: S.liked.has(S.now), k: 'like-now' })}</div>
-  <div class="ctl"><div class="bs">${btn('shuffle', 'shuffle', 'Shuffle', { on: S.shuffle })}${btn('prev', 'prev', 'Previous')}${btn('toggle', S.playing ? 'pause' : 'play', S.playing ? 'Pause' : 'Play', { cls: 'pp' })}${btn('next', 'next', 'Next')}${btn('repeat', 'repeat', 'Repeat song', { on: S.repeat })}</div>
+  return `<div class="cur"><button class="up" data-act="stage" data-k="stage" aria-label="Expand" title="Expand" aria-expanded="${!!S.stage}">${cov(t.cover)}</button><div class="ti"><span class="nm">${albId(t) ? `<button class="lnk" data-act="${t.ep ? 'show' : 'album'}:${albId(t)}" title="Go to ${esc(t.album)}">${esc(t.title)}</button>` : esc(t.title)}</span><span class="sub">${who(t, 'button')}</span></div>${btn(`like:${S.now}`, 'heart', S.liked.has(S.now) ? 'Remove from Liked songs' : 'Add to Liked songs', { on: S.liked.has(S.now), k: 'like-now' })}${btn(`song:${S.now}`, 'more', 'More', { k: 'more-now' })}</div>
+  <div class="ctl"><div class="bs">${btn('shuffle', 'shuffle', 'Shuffle', { on: S.shuffle })}${btn('prev', 'prev', 'Previous')}${btn('toggle', S.playing ? 'pause' : 'play', S.playing ? 'Pause' : 'Play', { cls: 'pp' })}${btn('next', 'next', 'Next')}${btn('repeat', S.repeat === 'track' ? 'once' : 'repeat', { off: 'Repeat', context: 'Repeating this list', track: 'Repeating this song' }[S.repeat], { on: S.repeat !== 'off' })}</div>
   <div class="seek"><span id="pos">${mmss(S.pos)}</span><div class="track" style="--p:${S.pos / t.sec * 100}%"><span class="wv"><i class="wave"></i></span><input id="seek" type="range" min="0" max="${t.sec}" value="${S.pos}" aria-label="Seek" data-k="seek"></div><span>${mmss(t.sec)}</span></div></div>
-  <div class="ext2"><button class="dev" data-act="devices" data-k="devices" aria-haspopup="true">${ic(dev(S.device))}<span>${esc(S.device)}</span></button>${btn('mini', 'mini', 'Mini player', { on: !!S.mini, k: 'mini-btn' })}${btn('panel', 'queue', 'Queue', { on: S.panel, k: 'panel-btn' })}<span class="vol">${ic('vol')}<input id="vol" type="range" min="0" max="100" value="${S.vol}" aria-label="Volume" data-k="vol" style="--p:${S.vol}%"></span></div>`;
+  <div class="ext2">${S.sleep ? `<button class="dev" data-act="sleep" data-k="sleep" title="Sleep timer">${ic('timer')}<span>${sleepLeft()}</span></button>` : ''}<button class="dev" data-act="devices" data-k="devices" aria-haspopup="true">${ic(dev(S.device))}<span>${esc(S.device)}</span></button>${btn('mini', 'mini', 'Mini player', { on: !!S.mini, k: 'mini-btn' })}${btn('panel', 'queue', 'Queue', { on: S.panel, k: 'panel-btn' })}<span class="vol ${S.novol ? 'off' : ''}">${btn('mute', S.vol ? 'vol' : 'mute', S.vol ? 'Mute' : 'Unmute')}<input id="vol" type="range" min="0" max="100" value="${S.vol}" ${S.novol ? 'disabled title="This device sets its own volume"' : ''} aria-label="Volume" data-k="vol" style="--p:${S.vol}%"></span></div>`;
 }
 
 /* ---------- gambar ulang ---------- */
@@ -112,13 +75,23 @@ function player() {
 function morph(a, b) {
   if (a.nodeType !== b.nodeType || a.nodeName !== b.nodeName) return a.replaceWith(b);
   if (a.nodeType !== 1) { if (a.data !== b.data) a.data = b.data; return; }
-  for (const { name } of [...a.attributes]) if (!b.hasAttribute(name)) a.removeAttribute(name);
-  for (const { name, value } of [...b.attributes]) if (a.getAttribute(name) !== value) a.setAttribute(name, value);
+  const same = a.dataset.fit != null && a.dataset.fit === b.dataset.fit; // judul yang sama sudah diukur, jangan disusun ulang
+  const own = a.matches('.lib,.tracks,.mini'); if (own && a.style.padding !== b.style?.padding) a.style.padding = b.style.padding;
+  for (const { name } of [...a.attributes]) if (!b.hasAttribute(name) && name !== 'data-dry' && !((same || own) && name === 'style')) a.removeAttribute(name);
+  for (const { name, value } of [...b.attributes]) if (a.getAttribute(name) !== value && !(own && name === 'style')) a.setAttribute(name, value);
   if (a.nodeName === 'INPUT' && !a.matches(':active')) a.value = b.getAttribute('value') ?? '';
-  kids(a, b);
+  if (!same) kids(a, b);
 }
 function kids(a, b) {
-  const x = [...a.childNodes], y = [...b.childNodes];
+  let x = [...a.childNodes].filter(n => !n.classList?.contains('going')); const y = [...b.childNodes];
+  // Baris lagu dikenali dari id-nya, jadi baris ikut pindah dan gambarnya tidak dimuat ulang
+  if (y.length && y.every(n => n.dataset?.id) && x.some(n => n.dataset?.id)) {
+    const have = new Map(); x.forEach(n => { const k = n.dataset?.id; have.has(k) ? have.get(k).push(n) : have.set(k, [n]); });
+    const now = y.map(n => { const old = have.get(n.dataset.id)?.shift(); if (old) { morph(old, n); return old; } n.fresh = true; return n; });
+    have.forEach(l => l.forEach(n => n.remove()));
+    now.forEach((n, i) => { const at = a.children[i]; if (at !== n) a.insertBefore(n, at || null); });
+    return;
+  }
   y.forEach((n, i) => x[i] ? morph(x[i], n) : a.append(n));
   x.slice(y.length).forEach(n => n.remove());
 }
@@ -136,9 +109,9 @@ const ruler = document.createElement('span'); ruler.className = 'ruler'; documen
 const sizes = new Map();
 function measure(txt) { if (!sizes.has(txt)) { ruler.textContent = txt; sizes.set(txt, ruler.offsetWidth / 100); } return sizes.get(txt); }
 function fit() {
-  document.querySelectorAll('.fit').forEach(el => {
+  document.querySelectorAll('.fit:not(.going)').forEach(el => {
     const W = el.clientWidth, H = parseFloat(getComputedStyle(el).getPropertyValue('--max')) || 120, txt = el.dataset.fit, w = txt.split(' ');
-    if (!W) return;
+    if (!W) return; const key = [txt, W, H, sizes.size && measure(txt)].join('|'); if (el.done === key && el.firstElementChild) return; el.done = key;
     let best = [Math.min(H, W / measure(txt)), [txt]];
     for (let i = 1; i < w.length; i++) { const l = [w.slice(0, i).join(' '), w.slice(i).join(' ')], z = Math.min(H * .74, W / Math.max(...l.map(measure))); if (z > best[0] * 1.12) best = [z, l]; }
     el.style.fontSize = Math.floor(best[0] * .985) + 'px'; el.replaceChildren(...best[1].map(x => { const b = document.createElement('span'); b.textContent = x + ' '; return b; }));
@@ -147,27 +120,30 @@ function fit() {
 document.fonts.ready.then(() => { sizes.clear(); fit(); });
 document.fonts.addEventListener('loadingdone', () => { sizes.clear(); fit(); });
 new ResizeObserver(fit).observe($('.main'));
-let lastView = '', lastNow = S.now, lastHi = 0, way = 1;
+let lastView = '', lastNow = S.now, lastHi = 0, way = 1, lastV = null;
 let shade = '';
 const nowCover = () => COVERS[TRACKS[S.now].cover], theme = () => { const c = nowCover(); return [S.now, isDay(), c.h, c.c].join(); };
 function render() {
-  if (shifting || waiting.length || rising) return; // transisi yang sedang jalan akan menggambar keadaan terbaru
+  if (shifting || waiting.length || preparing) return; // yang sedang disiapkan akan menggambar keadaan terbaru
   if (theme() === shade) return paintAll();
-  if (!shade || !nowCover().ok && !S.live) { const first = !shade; prep(nowCover()); if (first) { shade = theme(); return paintAll(); } }
+  if (!shade) { prep(nowCover()); shade = theme(); return paintAll(); }
   surge();
 }
+let later = false; const settle = () => { if (waves.length) later = true; else render(); };
 function paintAll() {
+  later = false;
   // Cover besar yang tampil dan lagu-lagu berikutnya diambil dalam resolusi penuh lebih dulu
   for (const id of [S.now, S.queue[0], S.queue[1], S.recent[0]]) if (TRACKS[id]) prep(COVERS[TRACKS[id].cover]);
   const key = document.activeElement?.dataset?.k, v = view(), sig = JSON.stringify([v.v, v.id]), app = $('.app'), before = places();
-  const c = COVERS[TRACKS[S.now].cover];
-  tint(c);
+  const changed = S.now !== lastNow, old = changed && !still() ? capture() : null, kept = old && [...document.querySelectorAll('.view>*')].slice(1).map(el => [el, el.getBoundingClientRect().top]);
+  tint(nowCover());
   app.classList.toggle('has-panel', S.panel); app.classList.toggle('staged', !!S.stage); app.classList.toggle('playing', S.playing);
   app.dataset.view = v.v; 
   paint('.side', side());
-  const html = v.v === 'home' ? alunHome() : v.v === 'search' ? search(v.q) : list(v.id);
+  if (sig !== lastView) { if (lastV) { lastV.top = $('.main').scrollTop; lastV.win = win; } win = v.win || [0, 44]; lastV = v; }
+  const html = v.v === 'home' ? alunHome() : v.v === 'search' ? search(v.q) : v.v === 'top' ? topPage() : list(v.id);
   if (sig !== lastView) {
-    $('.view').innerHTML = html; $('.main').scrollTop = 0;
+    $('.view').innerHTML = html; $('.main').scrollTop = v.top || 0; if (!v.top) enter();
     if (lastView && !shifting) move($('.view'), [{ opacity: 0, transform: `translateX(${S.hi < lastHi ? -22 : 22}px)` }, { opacity: 1, transform: 'none' }]);
     lastView = sig; lastHi = S.hi;
   } else paint('.view', html);
@@ -176,48 +152,43 @@ function paintAll() {
   ['.top', '.side', '.main'].forEach(x => $(x).inert = S.stage);
   fit();
   paint('.player', player()); paint('.minip', mini()); $('.minip').hidden = !S.mini;
-  for (const [id, [li, top]] of places()) if (before.has(id)) { const d = before.get(id)[1] - top; if (Math.abs(d) > 1) move(li, [{ transform: `translateY(${d}px)` }, { transform: 'none' }], { duration: 320 }); }
-  if (S.now !== lastNow) {
-    lastNow = S.now;
-    document.querySelectorAll('.cur .ti,.np .words,.lead .words,.stage .words,.minip .ti').forEach(el => move(el, [{ opacity: 0, transform: `translateX(${way * 26}px)` }, { opacity: 1, transform: 'none' }], { duration: 380 }));
-  }
+  for (const [id, [li, top]] of places()) if (before.has(id)) { const d = before.get(id)[1] - top; if (Math.abs(d) > 1) move(li, [{ transform: `translateY(${d}px)` }, { transform: 'none' }], { duration: 520 }); }
+  document.querySelectorAll('.mini.q li').forEach(li => { if (li.fresh) { li.fresh = false; if (before.size) move(li, [{ opacity: 0, transform: 'translateY(18px)' }, { opacity: 1, transform: 'none' }], { duration: 420 }); } });
+  if (changed) { lastNow = S.now; release(old); }
+  // Kalau tinggi judul berubah, bagian di bawahnya meluncur ke tempat barunya
+  if (kept) for (const [el, y] of kept) { const d = y - el.getBoundingClientRect().top; if (el.isConnected && Math.abs(d) > 1) move(el, [{ transform: `translateY(${d}px)` }, { transform: 'none' }], { duration: 620 }); }
   const me = $('.me'); me.className = S.live ? 'me' : 'me join'; me.textContent = S.live ? S.me[0].toUpperCase() : 'Connect Spotify'; me.title = S.live ? S.me : 'Connect Spotify';
   $('.src').textContent = S.live ? 'Music data from Spotify.' : 'Sample library. Connect Spotify to see your own music and covers.';
   $('#cform').hidden = !!S.live; $('#cout').hidden = !S.live;
   $('#back').disabled = S.hi === 0; $('#fwd').disabled = S.hi === S.hist.length - 1;
   if (document.activeElement !== $('#q')) $('#q').value = v.v === 'search' ? v.q : '';
-  alunAfter();
+  selbar(); alunAfter();
   if (key && document.activeElement === document.body) document.querySelector(`[data-k="${CSS.escape(key)}"]`)?.focus({ preventScroll: true });
 }
-function go(v) { S.hist = [...S.hist.slice(0, S.hi + 1), v]; S.hi++; if (!wide()) S.panel = false; render(); }
+function go(v) { S.hist = [...S.hist.slice(0, S.hi + 1), v]; S.hi++; S.sel.clear(); if (!wide()) S.panel = false; render(); }
 
 function play(id, ctx) {
-  if (id !== S.now) S.recent = [S.now, ...S.recent.filter(x => x !== S.now && x !== id)].slice(0, 12);
-  if (ctx && LISTS[ctx]) { const l = ctx === 'liked' ? [...S.liked] : LISTS[ctx].tracks, i = l.indexOf(id); S.queue = [...l.slice(i + 1), ...l.slice(0, i)]; }
+  if (id !== S.now) S.recent = [S.now, ...S.recent.filter(x => x !== S.now && x !== id)].slice(0, 50);
+  if (ctx && LISTS[ctx]) { const l = shownOf(LISTS[ctx]).filter(x => !TRACKS[x].gone), i = l.indexOf(id); S.queue = [...l.slice(i + 1), ...l.slice(0, i)]; }
   S.queue = S.queue.filter(x => x !== id);
   if (ctx) { S.ctx = ctx; way = 1; }
-  Object.assign(S, { now: id, pos: 0, playing: true }); render();
+  S.qn = Math.max(0, (S.qn || 0) - 1); Object.assign(S, { now: id, pos: 0, playing: true }); render();
 }
-function next() { way = 1; if (!S.queue.length) { S.playing = false; S.pos = 0; return render(); }
+function next() { way = 1; if (!S.queue.length && S.repeat === 'context' && LISTS[S.ctx]) S.queue = shownOf(LISTS[S.ctx]).slice(); if (!S.queue.length) { S.playing = false; S.pos = 0; return render(); }
   const i = S.shuffle && !S.remote ? Math.floor(Math.random() * S.queue.length) : 0, [id] = S.queue.splice(i, 1); play(id); }
 function prev() { way = -1; if (S.pos > 3 || !S.recent.length) { S.pos = 0; return render(); }
   const id = S.recent.shift(); S.queue.unshift(S.now); Object.assign(S, { now: id, pos: 0, playing: true }); render(); }
 
-let toastT; const toast = m => { const t = $('.toast'); t.textContent = m; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 1800); };
-
-// Izin kita hanya membaca koleksi, jadi jujur bahwa perubahan ini tidak sampai ke Spotify
-const onlyHere = () => { if (S.live && !onlyHere.told) { onlyHere.told = true; toast('Changed here only. Your Spotify library stays the same.'); } };
+let toastT; const toast = (m, label, fn) => { const t = $('.toast'); t.replaceChildren(m); if (label) { const b = document.createElement('button'); b.textContent = label; b.onclick = () => { t.classList.remove('show'); fn(); }; t.append(b); } t.classList.toggle('ask', !!label); t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), label ? 5200 : 2200); };
 
 const ACT = {
-  go: v => go({ v }), open: (id, el) => { $('#launch').close(); dive(el, () => go({ v: 'list', id })); if (S.live) fill(id); },
-  play: (id, ctx) => { $('#launch').close(); play(id, ctx); out('play', id, ctx); }, toggle: () => { S.playing = !S.playing; render(); out(S.playing ? 'resume' : 'pause'); },
+  go: v => { if (v === 'top') loadTop(S.range); if (S.stage) S.stage = false; go({ v }); }, open: (id, el) => { $('#launch').close(); fill(id); if (view().id === id && !S.stage) return; dive(el, () => { S.stage = false; go({ v: 'list', id }); }); },
+  play: (id, ctx) => { $('#launch').close(); if (TRACKS[id].gone) return toast('Spotify can’t play this one'); if (id === S.now && ctx === S.ctx) return ACT.toggle(); play(id, ctx); return out('play', id, ctx); }, toggle: () => { S.playing = !S.playing; render(); out(S.playing ? 'resume' : 'pause'); },
   next: () => { next(); out('next'); }, prev: () => { const again = S.pos > 3; prev(); again ? out('seek', 0) : out('prev'); },
   jump: i => { const [id] = S.queue.splice(+i, 1); play(id); out('play', id); },
-  shuffle: () => { S.shuffle = !S.shuffle; render(); out('shuffle', S.shuffle); }, repeat: () => { S.repeat = !S.repeat; render(); out('repeat', S.repeat); },
-  like: (id, el) => { S.liked.has(id) ? S.liked.delete(id) : S.liked = new Set([id, ...S.liked]); render(); if (S.liked.has(id)) beat(el); onlyHere(); },
+  shuffle: () => { S.shuffle = !S.shuffle; render(); out('shuffle', S.shuffle); },
   stage: () => shift(() => { S.stage = !S.stage; paintAll(); $(S.stage ? '[data-k="stage-x"]' : '[data-k="stage"]')?.focus({ preventScroll: true }); }),
   mini: () => { S.mini = !S.mini; render(); if (S.mini) { corner(1, 1, true); move($('.minip'), [{ opacity: 0, scale: .92 }, { opacity: 1, scale: 1 }]); } },
-  add: (id, el) => { S.queue.push(id); fly(el, id); render(); toast(`${TRACKS[id].title} added to queue`); out('add', id); },
   tab: t => { S.tab = t; render(); }, panel: () => { S.panel = !S.panel; render(); if (!S.panel) $('[data-k="panel-btn"]').focus(); },
   back: () => { S.hi--; render(); }, fwd: () => { S.hi++; render(); },
   'focus-search': () => { if (view().v !== 'search') go({ v: 'search', q: '' }); $('#q').focus(); },
@@ -251,7 +222,7 @@ function beat(el) {
 }
 
 // Seret untuk mengurutkan antrean (atau Option + panah)
-const reorder = (i, to) => { S.queue.splice(to, 0, ...S.queue.splice(i, 1)); render(); };
+const reorder = (i, to) => { if (i !== to && S.live && !reorder.told) { reorder.told = true; toast('Spotify keeps its own queue order. This only changes the list here.'); } S.queue.splice(to, 0, ...S.queue.splice(i, 1)); render(); };
 let dq = null;
 document.addEventListener('pointerdown', e => { const li = e.target.closest('.mini.q li'); if (li && !e.button) dq = { li, y: e.clientY, all: [...li.parentElement.children], i: [...li.parentElement.children].indexOf(li), h: li.offsetHeight }; });
 document.addEventListener('pointermove', e => {
@@ -261,25 +232,6 @@ document.addEventListener('pointermove', e => {
   dq.all.forEach((x, j) => { x.style.transform = j === dq.i ? `translateY(${dy}px)` : j > dq.i && j <= dq.to ? `translateY(${-dq.h}px)` : j < dq.i && j >= dq.to ? `translateY(${dq.h}px)` : ''; });
 });
 for (const ev of ['pointerup', 'pointercancel']) document.addEventListener(ev, e => { const d = dq; dq = null; if (!d?.on) return; swallow(); reorder(d.i, ev === 'pointerup' ? d.to : d.i); });
-
-// Seret lagu ke playlist di kiri
-let dt = null;
-const target = e => { const b = e.target.closest?.('.lib button'), id = b?.dataset.act.slice(5), p = LISTS[id]; return dt && p?.own && p.kind === 'Playlist' ? [b, id] : null; };
-document.addEventListener('dragstart', e => { const li = e.target.closest?.('.tracks li'); if (!li) return e.preventDefault(); dt = li.dataset.id; e.dataTransfer.setData('text/plain', TRACKS[dt].title); document.body.classList.add('dragging'); });
-document.addEventListener('dragover', e => { document.querySelectorAll('.drop').forEach(x => x.classList.remove('drop')); const t = target(e); if (t) { e.preventDefault(); t[0].classList.add('drop'); } });
-document.addEventListener('drop', e => { const t = target(e); if (!t) return; e.preventDefault(); const p = LISTS[t[1]];
-  if (t[1] === 'liked') S.liked = new Set([dt, ...S.liked]); else if (!p.tracks.includes(dt)) p.tracks.push(dt); else { toast(`${TRACKS[dt].title} is already in ${p.name}`); return; }
-  render(); toast(`${TRACKS[dt].title} added to ${p.name}`); onlyHere(); });
-document.addEventListener('dragend', () => { dt = null; document.body.classList.remove('dragging'); document.querySelectorAll('.drop').forEach(x => x.classList.remove('drop')); });
-
-// Klik kanan pada lagu
-document.addEventListener('contextmenu', e => {
-  const li = e.target.closest('.tracks li,.mini li'); if (!li) return; e.preventDefault();
-  const id = li.dataset.id, t = TRACKS[id], ar = Object.values(LISTS).find(p => p.kind === 'Artist' && t.artist.split(', ').includes(p.name)), m = $('#ctx');
-  m.innerHTML = `<button data-act="play:${id}:cari">${ic('play')}Play</button><button data-act="add:${id}">${ic('queue')}Add to queue</button><button data-act="like:${id}">${ic('heart')}${S.liked.has(id) ? 'Remove from Liked songs' : 'Add to Liked songs'}</button>${ar ? `<button data-act="open:${ar.id}">${ic('fwd')}Go to ${esc(ar.name)}</button>` : ''}`;
-  m.showPopover(); const r = li.getBoundingClientRect(), x = e.clientX || r.left + 60, y = e.clientY || r.top + 20;
-  m.style.left = clamp(x, 8, innerWidth - m.offsetWidth - 8) + 'px'; m.style.top = clamp(y, 8, innerHeight - m.offsetHeight - 8) + 'px'; m.querySelector('button').focus();
-});
 
 // Mini player: lempar, lalu menempel ke sudut terdekat dari arah lemparan
 const mp = { x: 0, y: 0, vx: 0, vy: 0, tx: 0, ty: 0, raf: 0 };
@@ -301,7 +253,7 @@ function corner(cx, cy, jump) {
   m.addEventListener('pointerup', end); m.addEventListener('pointercancel', end); }
 
 // Gulir di atas volume
-document.addEventListener('wheel', e => { if (!e.target.closest('.vol')) return; e.preventDefault(); S.vol = clamp(S.vol - Math.sign(e.deltaY) * 3, 0, 100); const v = $('#vol'); clearTimeout(v.w); v.w = setTimeout(() => out('vol', S.vol), 250); v.value = S.vol; v.style.setProperty('--p', S.vol + '%'); }, { passive: false });
+document.addEventListener('wheel', e => { if (!e.target.closest('.vol') || S.novol) return; e.preventDefault(); S.vol = clamp(S.vol - Math.sign(e.deltaY) * 3, 0, 100); const v = $('#vol'); clearTimeout(v.w); v.w = setTimeout(() => out('vol', S.vol), 250); v.value = S.vol; v.style.setProperty('--p', S.vol + '%'); }, { passive: false });
 
 // Ringan: semua animasi berulang berhenti saat jendela tidak terlihat
 document.addEventListener('visibilitychange', () => document.documentElement.classList.toggle('asleep', document.hidden));
@@ -319,11 +271,11 @@ document.addEventListener('input', e => {
   if (t.id === 'q') { view().v === 'search' ? (view().q = t.value, render()) : go({ v: 'search', q: t.value }); }
   if (t.id === 'lq') { sel = 0; launchList(); }
   if (t.id === 'seek') { S.pos = +t.value; tick(true); clearTimeout(t.w); t.w = setTimeout(() => out('seek', S.pos), 250); }
-  if (t.id === 'vol') { clearTimeout(t.w); t.w = setTimeout(() => out('vol', S.vol), 250); S.vol = +t.value; t.style.setProperty('--p', S.vol + '%'); }
+  if (t.id === 'vol') { clearTimeout(t.w); t.w = setTimeout(() => out('vol', S.vol), 250); S.vol = +t.value; if (S.vol) S.loud = S.vol; t.style.setProperty('--p', S.vol + '%'); }
 });
 document.addEventListener('keydown', e => {
   if ((e.metaKey && e.key.toLowerCase() === 'k') || (e.altKey && e.code === 'Space')) { e.preventDefault(); return $('#launch').open ? $('#launch').close() : openLaunch(); }
-  if ($('#connect').open) return;
+  if (document.querySelector('dialog[open]:not(#launch)')) return;
   if ($('#launch').open) {
     const n = $('#ll').querySelectorAll('button').length;
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); sel = (sel + (e.key === 'ArrowDown' ? 1 : n - 1)) % (n || 1); launchList(); }
@@ -331,7 +283,12 @@ document.addEventListener('keydown', e => {
     return;
   }
   if (alunKey(e)) return;
+  if (e.key === 'Escape' && S.sel.size) return ACT.selx();
   if (e.key === 'Escape' && S.stage) return ACT.stage();
+  const typing = e.target.closest('input,textarea');
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'a' && !typing && rowsNow && $('.view .tracks')) { e.preventDefault(); S.sel = new Set(rowsNow.ids); return render(); }
+  if (/^(Delete|Backspace)$/.test(e.key) && !typing && S.sel.size && view().v === 'list' && (mine(LISTS[view().id]) || view().id === 'liked')) { e.preventDefault(); return ACT.seldrop(); }
+  if (/^Arrow(Up|Down)$/.test(e.key) && !e.altKey && e.target.closest('.view .tracks,.lib,.mini')) { const all = [...e.target.closest('ol,ul').children], i = all.indexOf(e.target.closest('li')), to = all[i + (e.key === 'ArrowUp' ? -1 : 1)]; if (to) { e.preventDefault(); to.querySelector('button').focus(); } return; }
   const li = e.altKey && e.target.closest?.('.mini.q li');
   if (li && /^Arrow(Up|Down)$/.test(e.key)) { e.preventDefault(); const i = [...li.parentElement.children].indexOf(li), to = i + (e.key === 'ArrowUp' ? -1 : 1); if (S.queue[to]) { reorder(i, to); $('.mini.q').children[to].firstChild.focus(); } return; }
   if (e.code === 'Space' && !e.target.closest('input,button')) { e.preventDefault(); ACT.toggle(); }
@@ -341,11 +298,11 @@ addEventListener('resize', () => { if (S.mini) corner(mp.cx, mp.cy, true); if (w
 
 function tick(only) {
   const t = TRACKS[S.now], s = $('#seek');
-  if (S.pos >= t.sec) { if (S.remote) S.pos = t.sec - .05; else { S.pos = 0; if (!S.repeat) return next(); } }
+  if (S.pos >= t.sec) { if (S.remote) S.pos = t.sec - .05; else { S.pos = 0; if (S.repeat !== 'track') return next(); } }
   if (!only && !s.matches(':active')) s.value = S.pos;
   s.parentElement.style.setProperty('--p', S.pos / t.sec * 100 + '%'); $('#pos').textContent = mmss(S.pos);
   level(only); if (only) syncLyrics(true);
 }
 window.addEventListener('load', render);
-setInterval(() => { if (S.playing) tick(); }, 500);
+setInterval(() => { if (S.playing) tick(); drowsy(); }, 500);
 $('#back').innerHTML = ic('back'); $('#fwd').innerHTML = ic('fwd'); $('.find').insertAdjacentHTML('afterbegin', ic('search'));

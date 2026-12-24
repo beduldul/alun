@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Alun</title>
-<link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="alun.css">
+<link rel="stylesheet" href="style.css?v=9">
+<link rel="stylesheet" href="alun.css?v=9">
 </head>
 <body>
 <div class="app">
-  <div class="sea" aria-hidden="true"><div class="sky"><div class="stars"></div><div class="stars"></div></div><div class="orb"></div><div class="lv"><i></i><i></i><b></b></div></div>
+  <div class="seas" aria-hidden="true"><div class="sea first"><div class="sky"><div class="stars"></div><div class="stars"></div></div><div class="orb"></div><div class="lv"><i></i><i></i><b></b></div></div></div>
   <div class="top">
     <span class="lights" aria-hidden="true"><i></i><i></i><i></i></span>
     <button class="ib" id="back" data-act="back" aria-label="Back" title="Back"></button>
@@ -40,20 +40,30 @@
     </ol>
     <label for="cid">Client ID</label><input id="cid" autocomplete="off" spellcheck="false" required></div>
     <button class="main-play">Log in with Spotify</button>
-    <p class="fine">You log in on Spotify’s own page. Alun can read your library and control playback. It can’t change your library.</p>
+    <p class="fine">You log in on Spotify’s own page. Alun can play music and see your library. It changes your library and playlists only when you tell it to.</p>
   </form>
   <div id="cout" hidden><p class="fine">Your library is loaded. Disconnecting removes it from this tab.</p><button class="main-play" data-act="leave">Disconnect</button></div>
   <p id="cmsg" role="status"></p>
 </dialog>
 <div class="bubble" aria-hidden="true"></div>
 <div class="ghost" aria-hidden="true"><img alt=""></div>
-<dialog id="keys" aria-labelledby="ktitle"><h2 id="ktitle">Shortcuts</h2><dl><dt>Space</dt><dd>Play or pause</dd><dt>← →</dt><dd>Back or forward 5 seconds</dd><dt>L</dt><dd>Lyrics</dd><dt>F</dt><dd>Full view</dd><dt>N</dt><dd>Day, night or automatic</dd><dt>⌘K</dt><dd>Quick search</dd></dl></dialog>
+<dialog id="keys" aria-labelledby="ktitle"><h2 id="ktitle">Shortcuts</h2><dl><dt>Space</dt><dd>Play or pause</dd><dt>← →</dt><dd>Back or forward 5 seconds</dd><dt>⇧← ⇧→</dt><dd>Previous or next song</dd><dt>S</dt><dd>Shuffle</dd><dt>R</dt><dd>Repeat</dd><dt>M</dt><dd>Mute</dd><dt>Q</dt><dd>Queue</dd><dt>/</dt><dd>Search</dd><dt>L</dt><dd>Lyrics</dd><dt>F</dt><dd>Full view</dd><dt>N</dt><dd>Day, night or automatic</dd><dt>⌘K</dt><dd>Quick search</dd><dt>⌘ click, ⇧ click</dt><dd>Select songs</dd><dt>⌘A</dt><dd>Select the whole list</dd><dt>Delete</dt><dd>Remove selected songs</dd></dl></dialog>
+<dialog id="edit" aria-labelledby="etitle"><form>
+  <h2 id="etitle">New playlist</h2>
+  <label for="en">Name</label><input id="en" maxlength="100" required autocomplete="off">
+  <label for="ed">Description</label><textarea id="ed" maxlength="300" rows="3"></textarea>
+  <label class="tick"><input id="ep" type="checkbox"> Show on my Spotify profile</label>
+  <div class="dacts"><button type="button" class="quiet" data-act="shut">Cancel</button><button class="main-play">Create</button></div>
+</form></dialog>
+<dialog id="sure" aria-labelledby="stitle"><h2 id="stitle"></h2><p id="stext"></p><div class="dacts"><button class="quiet" data-act="shut">Cancel</button><button class="main-play">Delete</button></div></dialog>
+<div class="selbar" role="toolbar" aria-label="Selected songs" inert></div>
 <div class="toast" role="status"></div>
-<script src="data.js"></script>
-<script src="app.js"></script>
-<script src="alun.js"></script>
-<script src="lyrics.js"></script>
-<script src="local.js"></script>
-<script src="spotify.js"></script>
+<script src="data.js?v=9"></script>
+<script src="app.js?v=9"></script>
+<script src="alun.js?v=9"></script>
+<script src="library.js?v=9"></script>
+<script src="lyrics.js?v=9"></script>
+<script src="local.js?v=9"></script>
+<script src="spotify.js?v=9"></script>
 </body>
 </html>

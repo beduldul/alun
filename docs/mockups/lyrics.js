@@ -33,12 +33,13 @@ async function loadLyrics() {
   let got = L.cache.get(id);
   if (!got) {
     if (!S.live) got = { state: 'synced', lines: demo(t.sec), credit: 'Sample words. Connect Spotify for real lyrics.' };
+    else if (t.ep) got = { state: 'none', lines: [] };
     else try { got = await fetchLyrics(t); got.credit = 'Lyrics from LRCLIB'; } catch { got = { state: 'error', lines: [] }; }
     if (got.state !== 'error') L.cache.set(id, got);
   }
   if (L.id !== id) return; // lagu sudah berganti saat menunggu
   Object.assign(L, got, { i: -1 }); if (got.state === 'synced') shape(t.sec);
-  build(); syncLyrics(true); peek();
+  build(); peek();
 }
 
 // Hitung berapa lama tiap baris dinyanyikan dan sisipkan jeda instrumental
@@ -61,10 +62,18 @@ function words(l) {
 }
 
 function build() {
-  const box = $('.lx'); box.className = 'lx ' + L.state;
+  let box = $('.lx'); const show = S.stage && S.sing && !still();
+  if (show && box.firstElementChild && !box.querySelector('.lnone:empty')) {
+    const old = box; box = document.createElement('div'); old.before(box); old.classList.remove('lx'); old.classList.add('lold');
+    old.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: `translate3d(0,${way * -46}px,0)` }], { duration: 420, easing: 'cubic-bezier(.4,0,.7,.4)', fill: 'both' }).finished.catch(() => {}).finally(() => old.remove());
+  }
+  box.className = 'lx set ' + L.state;
   const say = { loading: '', none: 'No lyrics for this song yet.', instrumental: 'This one is instrumental.', error: 'Couldn’t reach the lyrics service.' }[L.state];
   box.innerHTML = say != null ? `<p class="lnone">${say}</p>${L.state === 'error' ? '<button class="main-play" data-act="relyric">Try again</button>' : ''}`
     : L.lines.map((l, i) => l.dots ? `<div class="ln dots" data-i="${i}" style="--t:${(l.end - l.t).toFixed(2)}s"><i></i><i></i><i></i></div>` : L.state === 'plain' ? `<p class="ln">${esc(l.text) || '&nbsp;'}</p>` : `<button class="ln" data-i="${i}" data-act="line:${i}" tabindex="-1">${words(l)}</button>`).join('') + `<p class="ln credit">${L.credit || ''}</p>`;
+  if (L.state === 'synced') { L.i = -1; syncLyrics(true); }
+  box.offsetWidth; box.classList.remove('set'); soak();
+  if (show && L.state !== 'loading') move(box, [{ opacity: 0, transform: `translate3d(0,${way * 40}px,0)` }, { opacity: 1, transform: 'none' }], { duration: 620, delay: 120, fill: 'backwards' });
 }
 
 const now = () => S.pos - S.loff;
@@ -94,8 +103,8 @@ function light(jump, p) {
 function peek() {
   const el = $('.peek'); if (!el) return;
   const l = L.state === 'synced' ? L.lines[L.i] : null, txt = l && !l.dots ? l.text : '';
-  el.hidden = L.state !== 'synced'; if (el.dataset.t === txt && el.firstChild) return; el.dataset.t = txt;
-  const s = document.createElement('span'); s.textContent = txt || '•••'; el.replaceChildren(s); move(s, [{ transform: 'translateY(80%)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 420 });
+  el.classList.toggle('mute', L.state !== 'synced'); if (el.dataset.t === txt && el.firstChild) return; el.dataset.t = txt;
+  const s = document.createElement('span'); s.textContent = txt || (L.state === 'synced' ? '•••' : ''); el.replaceChildren(s); move(s, [{ transform: 'translateY(80%)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 420 });
 }
 
 Object.assign(ACT, {

@@ -1,6 +1,6 @@
 // Login Spotify (PKCE, tanpa Client Secret) dan data asli untuk mockup.
-// Izin membaca koleksi dan mengendalikan pemutaran. Koleksi tidak bisa diubah. Token hanya ada di tab ini (sessionStorage) dan hilang saat tab ditutup.
-const SCOPES = 'user-library-read playlist-read-private playlist-read-collaborative user-top-read user-read-recently-played user-read-playback-state user-read-currently-playing user-modify-playback-state';
+// Izin membaca dan mengubah koleksi serta mengendalikan pemutaran. Koleksi hanya diubah kalau pengguna menekan tombolnya. Token hanya ada di tab ini (sessionStorage) dan hilang saat tab ditutup.
+const SCOPES = 'user-library-read playlist-read-private playlist-read-collaborative user-top-read user-read-recently-played user-read-playback-state user-read-currently-playing user-modify-playback-state user-library-modify playlist-modify-private playlist-modify-public user-follow-read user-follow-modify user-read-playback-position';
 const REDIRECT = 'http://127.0.0.1:4173/callback';
 const b64 = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const rand = n => b64(crypto.getRandomValues(new Uint8Array(n)));
@@ -39,7 +39,8 @@ async function api(path) {
   const r = await fetch('https://api.spotify.com/v1' + path, { headers: { Authorization: 'Bearer ' + token() } });
   if (r.status === 204) return null;
   if (r.status === 401) { sessionStorage.removeItem('token'); throw Error('Your Spotify session ended. Connect again.'); }
-  if (r.status === 403) throw Error('Spotify blocked this account. It needs Premium and must be added to your app in the dashboard.');
+  if (r.status === 404) throw Error('Spotify doesn’t share this one.');
+  if (r.status === 403) throw Error(path.startsWith('/playlists/') ? 'Spotify doesn’t share this playlist’s songs. You can still play it.' : 'Spotify blocked this account. It needs Premium and must be added to your app in the dashboard.');
   if (r.status === 429) throw Error('Spotify is limiting requests. Try again in a minute.');
   if (!r.ok) throw Error(`Spotify returned an error (${r.status}).`);
   return r.json();
@@ -67,66 +68,125 @@ async function colour(c) {
 }
 
 /* ---------- ubah data Spotify ke bentuk mockup ---------- */
-const jobs = [];
 function cover(id, images) {
   if (COVERS[id]) return id;
   if (!images?.length) return 'none';
-  const by = [...images].sort((a, b) => (a.width || 300) - (b.width || 300)), c = COVERS[id] = { src: (by.find(i => (i.width || 300) >= 300) || by.at(-1)).url, tiny: by[0].url, hd: by.at(-1).url, h: 80, c: .012, h2: 80 };
-  jobs.push(c.job = colour(c).finally(() => { c.job = null; })); return id;
+  const by = [...images].sort((a, b) => (a.width || 300) - (b.width || 300));
+  // Warnanya baru dihitung saat cover ini akan dipakai (lihat prep)
+  COVERS[id] = { src: (by.find(i => (i.width || 300) >= 300) || by.at(-1)).url, tiny: by[0].url, hd: by.at(-1).url, h: 80, c: .012, h2: 80, get job() { return this.did ||= colour(this); } }; return id;
 }
+let blanks = 0;
+const blank = title => { const id = 'gone-' + blanks++; TRACKS[id] = { id, title, artist: 'Not available', album: '', sec: 0, cover: 'none', gone: true }; return id; };
 function track(t, album = t?.album) {
-  if (!t?.id || t.type === 'episode') return null;
-  TRACKS[t.id] ||= { id: t.id, title: t.name, artist: t.artists.map(a => a.name).join(', '), a0: t.artists[0]?.name, uri: t.uri, album: album.name, sec: Math.round(t.duration_ms / 1000), cover: cover(album.id, album.images) };
+  if (t?.type === 'episode') return t.id ? episode(t, t.show) : null;
+  if (!t?.id) return null;
+  TRACKS[t.id] ||= { id: t.id, title: t.name, artist: t.artists.map(a => a.name).join(', '), a0: t.artists[0]?.name, ars: t.artists.map(a => ({ id: a.id, name: a.name })), al: album.id, uri: t.uri, album: album.name, sec: Math.round(t.duration_ms / 1000), ex: t.explicit, no: t.track_number, cover: cover(album.id, album.images) };
   return t.id;
 }
+function episode(e, show) {
+  const r = e.resume_point, left = r?.fully_played ? 'Played' : r?.resume_position_ms ? `${Math.max(1, Math.round((e.duration_ms - r.resume_position_ms) / 60000))} min left` : '';
+  TRACKS[e.id] = { id: e.id, title: e.name, artist: show?.name || 'Podcast', album: show?.name || 'Podcast', al: show?.id, uri: e.uri, sec: Math.round(e.duration_ms / 1000), ex: e.explicit, ep: true, date: e.release_date, note: [left, e.description].filter(Boolean).join('. ').slice(0, 180), cover: cover(show?.id || e.id, e.images?.length ? e.images : show?.images) }; return e.id;
+}
 const uniq = a => [...new Set(a.filter(Boolean))];
-const list0 = o => { LISTS[o.id] ||= { tracks: [], own: true, ...o }; return o.id; };
-const albumOf = a => list0({ id: a.id, kind: 'Album', name: a.name, by: a.artists.map(x => x.name).join(', '), cover: cover(a.id, a.images), total: a.total_tracks, load: async () => (await api(`/albums/${a.id}/tracks?limit=50`)).items.map(t => track(t, a)) });
-const artistOf = a => list0({ id: a.id, kind: 'Artist', name: a.name, by: 'Artist', cover: cover(a.id, a.images), load: async () => (await api('/search?' + new URLSearchParams({ q: `artist:"${a.name}"`, type: 'track', limit: 10 }))).tracks.items.map(t => track(t)) });
+const plain = s => new DOMParser().parseFromString(s || '', 'text/html').body.textContent.trim();
+// Data yang sama bisa datang beberapa kali. Yang lebih lengkap melengkapi yang lama.
+const list0 = o => { const p = LISTS[o.id]; if (p) { for (const k in o) if (p[k] == null || p[k] === '' || (k === 'cover' && p.cover === 'none')) p[k] = o[k]; } else LISTS[o.id] = { tracks: [], own: true, ...o }; return o.id; };
+const artistOf = a => list0({ id: a.id, kind: 'Artist', name: a.name, by: 'Artist', cover: cover(a.id, a.images), get: async () => {
+  loadDisco(a.id, 'album'); const [full, r] = await Promise.all([a.images ? null : api('/artists/' + a.id).catch(() => null), api('/search?' + new URLSearchParams({ q: `artist:"${LISTS[a.id].name}"`, type: 'track', limit: 10 }))]);
+  if (full) artistOf(full); const l = r.tracks.items.filter(Boolean), own = l.filter(t => t.artists.some(x => x.id === a.id)); return { ids: uniq((own.length ? own : l).map(t => track(t))) }; } });
+const albumOf = a => list0({ id: a.id, kind: 'Album', name: a.name, by: (a.artists || []).map(x => x.name).join(', '), artists: a.artists?.map(x => ({ id: x.id, name: x.name })), type: a.album_type, date: a.release_date, cover: cover(a.id, a.images), total: a.total_tracks, get: async off => {
+  if (off) { const r = await api(`/albums/${a.id}/tracks?limit=50&offset=${off}`), p = LISTS[a.id]; return { ids: r.items.map(t => track(t, { id: a.id, name: p.name }) || blank(t.name)), n: r.items.length, next: r.next, total: r.total }; }
+  const f = await api('/albums/' + a.id); albumOf(f); LISTS[a.id].copy = [...new Set([...(f.copyrights || []).map(c => c.text), f.label])].filter(Boolean).slice(0, 2); if (f.artists?.[0]) loadDisco(f.artists[0].id, 'album');
+  return { ids: f.tracks.items.map(t => track(t, f) || blank(t.name)), n: f.tracks.items.length, next: f.tracks.next, total: f.tracks.total }; } });
+const showOf = s => list0({ id: s.id, kind: 'Podcast', name: s.name, by: s.publisher || 'Podcast', note: plain(s.description).slice(0, 280), cover: cover(s.id, s.images), total: s.total_episodes, get: async off => {
+  let f = s; if (!s.images) { f = await api('/shows/' + s.id); showOf(f); } const r = await api(`/shows/${s.id}/episodes?limit=50&offset=${off}`);
+  return { ids: r.items.map(e => e ? episode(e, f) : blank('Episode')), n: r.items.length, next: r.next, total: r.total }; } });
+let ME = null;
+const playlistOf = p => { const own = p.owner?.id === ME.id || p.collaborative;
+  return list0({ id: p.id, kind: 'Playlist', name: p.name || 'Untitled', by: p.owner?.display_name || 'Spotify', note: plain(p.description), pub: !!p.public, cover: cover(p.id, p.images), own, total: (p.items || p.tracks)?.total, get: async off => {
+    const r = await api(`/playlists/${p.id}/items?limit=50&offset=${off}&additional_types=track,episode`), at = {}, ids = r.items.map(i => { const x = i.item || i.track, id = track(x) || blank(x?.name || 'Unavailable song'); if (i.added_at) at[id] = i.added_at; return id; });
+    return { ids, at, n: r.items.length, next: r.next, total: r.total }; } }); };
+async function loadDisco(aid, g, more) {
+  if (!S.live || !aid) return; const d = DISCO[aid + g] ||= { ids: [], off: 0 }; if (d.busy || d.done || (d.off && !more)) return; d.busy = true;
+  try { const r = await api(`/artists/${aid}/albums?` + new URLSearchParams({ include_groups: g, limit: 10, offset: d.off })); d.ids = uniq([...d.ids, ...r.items.filter(Boolean).map(albumOf)]); d.off += r.items.length; d.done = !r.next; } catch { d.done = true; }
+  d.busy = false; render(); if (!d.ids.length && g === 'album' && !LISTS[aid]?.grp && LISTS[aid]) { LISTS[aid].grp = 'single'; loadDisco(aid, 'single'); }
+}
+async function loadTop(r) {
+  if (!S.live || TOPS[r]) return;
+  try { const [t, a] = await Promise.all([api(`/me/top/tracks?limit=50&time_range=${r}`), api(`/me/top/artists?limit=20&time_range=${r}`)]); TOPS[r] = { tracks: uniq(t.items.map(x => track(x))), artists: uniq(a.items.map(artistOf)) }; know(TOPS[r].tracks); }
+  catch (e) { TOPS[r] = { tracks: [], artists: [] }; toast(e.message); setTimeout(() => delete TOPS[r], 5000); } render();
+}
 
 async function loadSpotify() {
   say('Loading your library…');
   const soft = p => api(p).catch(e => { if (!token()) throw e; return null; }); // satu bagian gagal, sisanya tetap jalan
-  const me = await api('/me');
-  const [saved, lists, albums, artists, recent, queue] = await Promise.all([soft('/me/tracks?limit=50'), soft('/me/playlists?limit=30'), soft('/me/albums?limit=20'), soft('/me/top/artists?limit=8'), soft('/me/player/recently-played?limit=50'), soft('/me/player/queue')]);
+  const me = ME = await api('/me');
+  const [saved, lists, albums, artists, tops, recent, queue, follows, shows] = await Promise.all(['/me/tracks?limit=50', '/me/playlists?limit=50', '/me/albums?limit=50', '/me/top/artists?limit=20&time_range=short_term', '/me/top/tracks?limit=50&time_range=short_term', '/me/player/recently-played?limit=50', '/me/player/queue', '/me/following?type=artist&limit=50', '/me/shows?limit=50'].map(soft));
   if (!saved && !lists && !recent) throw Error('Couldn’t load your library. Try again in a minute.');
-  for (const o of [TRACKS, LISTS]) for (const k in o) delete o[k];
+  for (const o of [TRACKS, LISTS, TOPS, DISCO]) for (const k in o) delete o[k];
   for (const k in COVERS) delete COVERS[k];
   const flat = (bg, d) => 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" fill="${bg}"/>${d}</svg>`);
-  COVERS.none = { src: flat('#77736d', ''), h: 80, c: .012, h2: 80 };
+  COVERS.none = NOART;
   COVERS.liked = { src: flat('#c8432f', '<path d="M12 17.500C7.500 14.300 6.300 12.200 6.800 10.100c.600-2.200 3.900-2.700 5.200-.300 1.300-2.400 4.600-1.900 5.200.300.500 2.100-.700 4.200-5.200 7.400z" fill="#fff"/>'), h: 25, c: .11, h2: 40 };
-  const name = me.display_name || 'You', savedIds = uniq((saved?.items || []).map(i => track(i.track || i.item)));
-  S.liked = new Set(savedIds); S.me = name;
-  list0({ id: 'liked', kind: 'Playlist', name: 'Liked songs', by: name, cover: 'liked', total: saved?.total });
-  const pl = (lists?.items || []).filter(Boolean).map(p => { const own = p.owner?.id === me.id || p.collaborative;
-    return list0({ id: p.id, kind: 'Playlist', name: p.name, by: p.owner?.display_name || 'Spotify', cover: cover(p.id, p.images), own, total: (p.items || p.tracks)?.total, load: own ? async () => (await api(`/playlists/${p.id}/items?limit=50`)).items.map(i => track(i.item || i.track)) : null }); });
-  const al = (albums?.items || []).map(i => albumOf(i.album)), ar = (artists?.items || []).map(artistOf);
-  const rec = uniq((recent?.items || []).map(i => track(i.track))), ctx = uniq((recent?.items || []).map(i => i.context?.uri?.split(':').pop())).filter(id => LISTS[id]);
-  const q = uniq((queue?.queue || []).map(t => track(t))), now = track(queue?.currently_playing) || rec[0] || savedIds[0];
+  const name = me.display_name || 'You', likes = r => { const at = {}, ids = r.items.map(i => { const id = track(i.track || i.item) || blank('Unavailable song'); at[id] = i.added_at; S.liked.add(id); S.asked.add(id); return id; }); return { ids, at, n: r.items.length, next: r.next, total: r.total }; };
+  S.liked = new Set(); S.asked = new Set(); S.me = name; const first = saved && likes(saved);
+  list0({ id: 'liked', kind: 'Playlist', name: 'Liked songs', by: name, cover: 'liked', total: first?.total, tracks: first?.ids || [], at: first?.at || {}, off: first?.n || 0, done: !!first && !first.next, get: async off => likes(await api('/me/tracks?limit=50&offset=' + off)) });
+  const pl = (lists?.items || []).filter(Boolean).map(playlistOf), al = (albums?.items || []).map(i => albumOf(i.album)), ar = (artists?.items || []).map(artistOf), fo = (follows?.artists?.items || []).map(artistOf), sh = (shows?.items || []).map(i => showOf(i.show));
+  const top = uniq((tops?.items || []).map(t => track(t))); if (tops && artists) TOPS.short_term = { tracks: top, artists: ar }; if (top.length) LISTS['top-short_term'] = { id: 'top-short_term', kind: 'Top', name: 'Your top songs', tracks: top };
+  const rec = uniq((recent?.items || []).map(i => track(i.track))), ctx = uniq((recent?.items || []).map(i => ctxOf(i.context))).filter(id => LISTS[id]);
+  const q = uniq((queue?.queue || []).map(t => track(t))), now = track(queue?.currently_playing) || rec[0] || LISTS.liked.tracks[0];
   if (!now) throw Error('No songs found yet. Play or like something in Spotify, then try again.');
-  SIDE.splice(0, SIDE.length, 'liked', ...pl, ...al.slice(0, 4));
-  HOME.quick = uniq(['liked', ...ctx, ...pl, ...al]).slice(0, 8);
-  HOME.rows = [['', '', uniq([...ctx, ...pl]).slice(0, 6)], ['', '', ar.slice(0, 7)], ['', '', al.slice(0, 9)]];
-  Object.assign(S, { live: true, now, playing: false, pos: 0, queue: q.length ? q.slice(0, 20) : savedIds.filter(x => x !== now).slice(0, 20), recent: rec.filter(x => x !== now).slice(0, 20), hist: [{ v: 'home' }], hi: 0, ctx: null });
-  await Promise.race([Promise.all(jobs), new Promise(r => setTimeout(r, 2500))]);
-  sizes.clear(); lastView = ''; render(); Promise.all(jobs).then(render); follow();
+  SIDE.splice(0, SIDE.length, 'liked', ...uniq([...pl, ...al, ...fo, ...sh])); S.have = new Set(SIDE); S.played = ctx;
+  HOME.quick = uniq(['liked', ...ctx, ...pl, ...al]).slice(0, 8); HOME.top = top;
+  HOME.rows = [['', '', uniq([...ctx, ...pl]).slice(0, 6)], ['', '', ar.slice(0, 7)], ['', '', al.slice(0, 12)]];
+  Object.assign(S, { live: true, now, playing: false, pos: 0, queue: q.length ? q.slice(0, 20) : LISTS.liked.tracks.filter(x => x !== now).slice(0, 20), recent: rec.filter(x => x !== now), hist: [{ v: 'home' }], hi: 0, ctx: null, res: null });
+  await prep(nowCover()); sizes.clear(); lastView = ''; lastV = null; render(); follow(); know([now, ...rec, ...top]);
+  // Sisa koleksi yang panjang menyusul di belakang layar
+  for (const [r, path, make] of [[lists, '/me/playlists', playlistOf], [albums, '/me/albums', i => albumOf(i.album)], [shows, '/me/shows', i => showOf(i.show)]])
+    for (let x = r, off = 50; x?.next && off < 1000; off += 50) { x = await soft(`${path}?limit=50&offset=${off}`); const ids = (x?.items || []).filter(Boolean).map(make).filter(id => !SIDE.includes(id)); SIDE.push(...ids); ids.forEach(id => S.have.add(id)); render(); }
+  for (let x = follows?.artists, n = 0; x?.next && x.cursors?.after && n < 10; n++) { x = (await soft('/me/following?type=artist&limit=50&after=' + x.cursors.after))?.artists; const ids = (x?.items || []).map(artistOf).filter(id => !SIDE.includes(id)); SIDE.push(...ids); ids.forEach(id => S.have.add(id)); render(); }
+}
+const ctxOf = c => c?.uri ? c.uri.endsWith(':collection') ? 'liked' : c.uri.split(':').pop() : null;
+
+// Tanyakan ke Spotify lagu mana yang sudah disukai, supaya tanda hatinya benar
+async function know(ids) {
+  ids = uniq(ids).filter(id => !S.asked.has(id) && TRACKS[id]?.uri); if (!ids.length || !S.live) return; ids.forEach(id => S.asked.add(id));
+  let dirty = false; for (const c of chunk(ids, 40)) try { (await api('/me/library/contains?' + new URLSearchParams({ uris: c.map(uriOf).join(',') })))?.forEach((yes, i) => { if (yes) { S.liked.add(c[i]); dirty = true; } }); } catch { c.forEach(id => S.asked.delete(id)); }
+  if (dirty) settle();
 }
 
-// Isi playlist, album, dan artis diambil saat dibuka
-async function fill(id) {
-  const p = LISTS[id]; if (!S.live || !p?.load || p.done) return;
-  try { p.tracks = uniq(await p.load()); p.done = true; } catch (e) { p.done = true; toast(e.message); }
-  render(); Promise.all(jobs).then(render);
+// Isi playlist, album, dan artis diambil saat dibuka, per 50 lagu. `all` mengambil semuanya, `more` hanya halaman berikutnya.
+async function fill(id, all, more) {
+  const p = LISTS[id]; if (!S.live || !p?.get) return; if (p.busy) { await p.busy; if (!all) return; }
+  if (p.done || (p.tracks.length && !all && !more)) return;
+  const need = () => !p.done && p.tracks.length < 5000;
+  p.busy = (async () => { do {
+    const first = !p.tracks.length;
+    try { const r = await p.get(p.off || 0); p.off = (p.off || 0) + (r.n || 0); p.tracks.push(...r.ids); if (r.total != null) p.total = r.total; if (r.at) Object.assign(p.at ||= {}, r.at); p.done = !r.next; know(r.ids); }
+    catch (e) { p.done = true; if (first) p.err = e.message; else toast(e.message); }
+    if (first && view().id === id) enter(); if (view().id === id || !first) render();
+  } while (all && need()); })(); await p.busy; p.busy = null;
+  if (view().id === id) rewin();
+  const uri = KIND[p.kind] && id !== 'liked' && !mine(p) && !S.have.has(id) && !p.asked && uriList(p); // sudah disimpan atau belum?
+  if (uri) { p.asked = true; api('/me/library/contains?' + new URLSearchParams({ uris: uri })).then(([yes]) => { if (yes) { S.have.add(id); render(); } }).catch(() => {}); }
 }
-let searchT;
+let searchT, seq = 0;
+const TYPES = { tracks: 'track', artists: 'artist', albums: 'album', playlists: 'playlist', shows: 'show' }, MAKE = { tracks: t => track(t), artists: a => artistOf(a), albums: a => albumOf(a), playlists: p => playlistOf(p), shows: s => showOf(s) };
 function remote(q) {
-  clearTimeout(searchT); q = q.trim(); if (!S.live || !q) return;
+  clearTimeout(searchT); q = q.trim(); const n = ++seq; if (!S.live || !q) return;
   searchT = setTimeout(async () => {
-    try { const r = await api('/search?' + new URLSearchParams({ q, type: 'track,artist,album', limit: 10 }));
-      S.res = { q: q.toLowerCase(), tracks: uniq(r.tracks.items.map(t => track(t))), lists: uniq([...r.artists.items.slice(0, 5).map(artistOf), ...r.albums.items.slice(0, 7).map(albumOf)]) };
-      if (view().v === 'search') render(); if ($('#launch').open) launchList();
+    try { const r = await api('/search?' + new URLSearchParams({ q, type: Object.values(TYPES).join(','), limit: 10, best_match: true })); if (n !== seq) return; // jawaban lama jangan menimpa yang baru
+      const res = { q: q.toLowerCase(), more: {} }; for (const k in TYPES) { res[k] = uniq((r[k]?.items || []).filter(Boolean).map(MAKE[k])); res.more[k] = r[k]?.next ? 10 : 0; }
+      const b = r.best_match?.items?.[0], kind = b && Object.keys(TYPES).find(k => TYPES[k] === b.type); res.best = kind ? [kind === 'tracks' ? 'song' : 'list', MAKE[kind](b)] : res.artists[0] ? ['list', res.artists[0]] : res.tracks[0] ? ['song', res.tracks[0]] : null;
+      res.lists = [...res.artists.slice(0, 3), ...res.albums.slice(0, 4), ...res.playlists.slice(0, 3)]; S.res = res; know(res.tracks);
+      if (view().v === 'search') { enter(); render(); } if ($('#launch').open) launchList();
     } catch (e) { toast(e.message); }
   }, 260);
+}
+async function moreFound() {
+  const r = S.res, k = S.stab, off = r?.more?.[k]; if (!off || r.busy || view().q?.trim().toLowerCase() !== r.q) return; r.busy = true;
+  try { const x = (await api('/search?' + new URLSearchParams({ q: r.q, type: TYPES[k], limit: 10, offset: off })))[k]; r[k] = uniq([...r[k], ...x.items.filter(Boolean).map(MAKE[k])]); r.more[k] = x.next && off < 190 ? off + 10 : 0; if (k === 'tracks') know(r[k]); } catch { r.more[k] = 0; }
+  r.busy = false; if (view().v === 'search') { render(); rewin(); }
 }
 
 /* ---------- jendela "Connect Spotify" ---------- */
@@ -149,7 +209,7 @@ async function follow() {
   clearTimeout(polling); if (!S.live || !stored()) return;
   let wait = 4000;
   if (!document.hidden && performance.now() > hush) try {
-    const sent = performance.now(), p = await api('/me/player');
+    const sent = performance.now(), p = await api('/me/player?additional_types=track,episode');
     if (performance.now() > hush && !clock.held) if (adopt(p, (performance.now() - sent) / 2000) === 'lagi') wait = 700;
   } catch (e) { if (!stored()) { S.remote = false; return toast(e.message); } wait = 15000; }
   const left = TRACKS[S.now].sec - S.pos; if (S.remote && S.playing && left < 4) wait = Math.max(500, left * 1000 + 350);
@@ -161,17 +221,19 @@ function adopt(p, lag) {
   if (stale && id !== stale.id) stale = null;
   if (stale && id !== S.now && performance.now() < stale.until) { hush = 0; return 'lagi'; }
   const pos = (p.progress_ms || 0) / 1000 + (p.is_playing ? lag : 0), fresh = id !== S.now;
-  let dirty = fresh || p.is_playing !== S.playing || (p.device?.name && p.device.name !== S.device) || p.shuffle_state !== S.shuffle || (p.repeat_state === 'track') !== S.repeat;
-  if (fresh) { S.recent = [S.now, ...S.recent.filter(x => x !== S.now && x !== id)].slice(0, 20); S.queue = S.queue.filter(x => x !== id); way = 1; S.now = id; S.ctx = p.context?.uri?.split(':').pop() || null; }
+  let dirty = fresh || p.is_playing !== S.playing || (p.device?.name && p.device.name !== S.device) || p.shuffle_state !== S.shuffle || p.repeat_state !== S.repeat || (p.device?.supports_volume === false) !== !!S.novol || ctxOf(p.context) !== S.ctx;
+  if (fresh) { S.recent = [S.now, ...S.recent.filter(x => x !== S.now && x !== id)].slice(0, 50); S.queue = S.queue.filter(x => x !== id); way = 1; S.now = id; know([id]); }
+  if (!stale) S.ctx = ctxOf(p.context) || (fresh ? null : S.ctx);
   S.remote = true; S.playing = p.is_playing; if (fresh || Math.abs(S.pos - pos) > .6) { S.pos = pos; if (!fresh) syncLyrics(true); }
-  S.device = p.device?.name || S.device; S.shuffle = !!p.shuffle_state; S.repeat = p.repeat_state === 'track'; if (p.device?.volume_percent != null && !$('#vol')?.matches(':active')) S.vol = p.device.volume_percent;
-  if (qFor !== id) { qFor = id; api('/me/player/queue').then(q => { const l = uniq((q?.queue || []).map(t => track(t))).filter(x => x !== S.now); if (l.length) { S.queue = l.slice(0, 20); render(); } }).catch(() => {}); }
+  if (p.device?.name) (S.types ||= {})[p.device.name] = p.device.type; S.device = p.device?.name || S.device; S.shuffle = !!p.shuffle_state; S.repeat = p.repeat_state || 'off'; S.novol = p.device?.supports_volume === false; if (p.device?.volume_percent != null && !$('#vol')?.matches(':active')) S.vol = p.device.volume_percent;
+  if (qFor !== id) { qFor = id; pullQueue(); }
   if (dirty) render();
 }
+const pullQueue = () => api('/me/player/queue').then(q => { if (track(q?.currently_playing) !== S.now) return; const l = uniq((q.queue || []).map(t => track(t))).filter(x => x !== S.now).slice(0, 20); know(l); if (l.length && l.join() !== S.queue.join()) { S.queue = l; settle(); } }).catch(() => {});
 async function command(method, path, body) {
   await renew();
   const r = await fetch('https://api.spotify.com/v1' + path, { method, headers: { Authorization: 'Bearer ' + token(), 'Content-Type': 'application/json' }, body: body && JSON.stringify(body) });
-  if (r.ok) return; const why = (await r.json().catch(() => ({}))).error?.reason;
+  if (r.ok) return r.status === 204 ? null : r.json().catch(() => null); const why = (await r.json().catch(() => ({}))).error?.reason;
   throw Object.assign(Error(why || r.status), { status: r.status, why });
 }
 const uriOf = id => TRACKS[id]?.uri || `spotify:track:${id}`;
@@ -180,29 +242,30 @@ async function sendCmd(what, a, ctx) {
   const t = JSON.parse(sessionStorage.getItem('token') || 'null');
   if (!t?.scope?.includes('user-modify-playback-state')) { if (!told) { told = true; toast('Disconnect and log in again to control playback'); } return; }
   hush = performance.now() + 1500; clearTimeout(polling);
-  if (['play', 'next', 'prev'].includes(what) && S.recent[0] !== S.now) stale = { id: what === 'prev' ? S.queue[0] : S.recent[0], until: performance.now() + 6000 };
+  if (what === 'add') hush = 0; if (['play', 'next', 'prev'].includes(what) && S.recent[0] !== S.now) stale = { id: what === 'prev' ? S.queue[0] : S.recent[0], until: performance.now() + 6000 };
   const q = o => '?' + new URLSearchParams(o);
   const run = async (dev = {}) => {
     const l = LISTS[ctx];
-    if (what === 'play') return command('PUT', '/me/player/play' + (dev.device_id ? q(dev) : ''), l && ctx !== 'liked' && l.kind !== 'Artist' ? { context_uri: `spotify:${l.kind.toLowerCase()}:${ctx}`, offset: { uri: uriOf(a) } } : { uris: [a, ...S.queue].slice(0, 50).map(uriOf) });
+    if (what === 'play') return command('PUT', '/me/player/play' + (dev.device_id ? q(dev) : ''), KIND[l?.kind] && ctx !== 'liked' && l.kind !== 'Artist' && !l.q && !l.sort ? { context_uri: uriList(l), offset: { uri: uriOf(a) } } : { uris: [a, ...S.queue].slice(0, 100).map(uriOf) });
+    if (what === 'context') return command('PUT', '/me/player/play' + (dev.device_id ? q(dev) : ''), { context_uri: uriList(LISTS[a]) });
     if (what === 'resume') return command('PUT', '/me/player/play' + (dev.device_id ? q(dev) : ''), S.remote ? undefined : { uris: [S.now, ...S.queue].slice(0, 50).map(uriOf), position_ms: Math.round(S.pos * 1000) });
     if (what === 'pause') return command('PUT', '/me/player/pause');
     if (what === 'next' || what === 'prev') return command('POST', `/me/player/${what === 'next' ? 'next' : 'previous'}`);
     if (what === 'seek') return command('PUT', '/me/player/seek' + q({ position_ms: Math.round(a * 1000) }));
     if (what === 'vol') return command('PUT', '/me/player/volume' + q({ volume_percent: a }));
     if (what === 'shuffle') return command('PUT', '/me/player/shuffle' + q({ state: a }));
-    if (what === 'repeat') return command('PUT', '/me/player/repeat' + q({ state: a ? 'track' : 'off' }));
+    if (what === 'repeat') return command('PUT', '/me/player/repeat' + q({ state: a }));
     if (what === 'add') return command('POST', '/me/player/queue' + q({ uri: uriOf(a) }));
     if (what === 'device') { const d = S.devs?.find(x => x.name === a); if (d) return command('PUT', '/me/player', { device_ids: [d.id], play: S.playing }); }
   };
   try { await run(); }
   catch (e) {
     try {
-      if (e.status !== 404 || !['play', 'resume'].includes(what)) throw e;
+      if (e.status !== 404 || !['play', 'resume', 'context'].includes(what)) throw e;
       const d = (await api('/me/player/devices'))?.devices?.find(x => !x.is_restricted); if (!d) throw e; await run({ device_id: d.id });
     } catch (x) { toast(x.status === 404 ? 'Open Spotify on your phone or Mac, then press play' : x.why === 'PREMIUM_REQUIRED' ? 'Spotify needs Premium for this' : 'Spotify didn’t accept that. Try again.'); }
   }
   polling = setTimeout(follow, 1600);
 }
-document.addEventListener('click', e => { if (S.live && e.target.closest('[data-act=devices]')) api('/me/player/devices').then(d => { S.devs = d.devices.filter(x => !x.is_restricted); if ($('#devices').matches(':popover-open')) { $('#devices').hidePopover(); ACT.devices(); } }).catch(() => {}); });
+document.addEventListener('click', e => { if (S.live && e.target.closest('[data-act=devices]')) api('/me/player/devices').then(d => { S.devs = d.devices.filter(x => !x.is_restricted); S.types = Object.fromEntries(S.devs.map(x => [x.name, x.type])); if ($('#devices').matches(':popover-open')) { $('#devices').hidePopover(); ACT.devices(); } }).catch(() => {}); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) follow(); });

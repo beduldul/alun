@@ -15,9 +15,9 @@ function palette(c, day) {
   };
 }
 const hill = (w, y, a, b) => `M0 ${y}q${w / 4} ${-a} ${w / 2} 0t${w / 2} 0V${b}H0z`;
-let pics = [];
+let pics = [], sea = $('.sea');
 function tint(c) {
-  const day = isDay(), root = document.documentElement, p = palette(c, day); root.dataset.mode = day ? 'day' : 'night';
+  const day = isDay(), root = document.documentElement, p = palette(c, day); root.dataset.mode = sea.dataset.mode = day ? 'day' : 'night';
   for (const n in p) if (root.style.getPropertyValue('--' + n) !== p[n]) root.style.setProperty('--' + n, p[n]);
   // Ombak jadi gambar siap pakai: sekali digambar, sesudahnya GPU tinggal menggeser
   const pic = (n, w, h, body) => { const u = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${body}</svg>`)}`, v = `url("${u}")`; if (root.style.getPropertyValue(n) !== v) { root.style.setProperty(n, v); pics.push(load(u)); } };
@@ -27,13 +27,12 @@ function tint(c) {
 }
 
 /* ---------- transisi ---------- */
-let shifting = false, vt = null, scratch = null, rising = false;
-const waiting = [], onCover = [];
+let shifting = false, vt = null, scratch = null, preparing = false;
+const waiting = [];
 const still = () => calm.matches || document.hidden;
 
 // Pindah halaman: potret lama memudar ke yang baru, cover ikut terbang
 function shift(fn) {
-  if (rising) return void onCover.push(fn);
   if (!document.startViewTransition || still()) return fn();
   waiting.push(fn); if (!vt) return sail();
   document.getAnimations().forEach(a => { if (a.effect?.pseudoElement?.startsWith('::view-transition')) a.updatePlaybackRate(4); }); // percepat yang lama, jangan diputus
@@ -44,35 +43,74 @@ function sail() {
   vt.ready.catch(() => {}); vt.finished.catch(() => {}).finally(() => { shifting = false; vt = null; if (waiting.length) sail(); else render(); });
 }
 
-// Ganti lagu: ombak menutup seluruh layar, tema diganti di bawah air, lalu ombaknya lewat ke atas.
-// Hanya satu elemen yang digeser, jadi tidak ada potret halaman dan tidak ada yang bisa berkedip.
-function wave(p) {
-  const el = document.createElement('div'), n = Math.ceil(innerWidth / 900) + 1; el.className = 'surge'; el.setAttribute('aria-hidden', 'true');
-  const row = (cls, d, color, foam) => `<div class="${cls}">${Array.from({ length: n }, (_, i) => `<svg style="left:${i * 900}px" viewBox="0 0 900 130"><path d="${d}V130H0z" fill="${color}"/>${foam ? `<path d="${d}" fill="none" stroke="#fff" stroke-opacity=".4" stroke-width="3"/>` : ''}</svg>`).join('')}</div>`;
-  const a = 'M0 62q112-88 225 0t225 0 225 0 225 0', b = 'M0 84q225-104 450 0t450 0';
-  el.innerHTML = `<div class="head">${row('r1', a, p.sea1)}${row('r2', b, p.sea2, true)}</div><div class="deep" style="background:${p.sea2}"></div><div class="tail">${row('r2', b, p.sea2, true)}${row('r1', a, p.sea1)}</div>${Array.from({ length: 9 }, () => `<i style="left:${(Math.random() * 100).toFixed(1)}%;width:${6 + Math.random() * 12 | 0}px;background:${p.sea1}"></i>`).join('')}`;
+// Ganti lagu: isi layar tidak pernah hilang. Laut baru naik di belakang isi, dan tiap tulisan
+// berganti warna tepat saat ombak melewatinya. "Kering" = belum dilewati, jadi masih memakai warna lama.
+const VARS = ['field', 'glow', 'sea1', 'sea2', 'ink', 'soft', 'acc', 'tone', 'w1', 'w2', 'wseek', 'hover', 'fieldbox', 'pop', 'glass', 'line', 'shade', 'bg', 'onacc', 'field2'];
+const BLOCKS = '.top>*,.nav button,.side h2,.libtools>*,.lib li,.lead .fit>span,.lead .feat,.lead .by,.lead .acts>*,.big-rec,.peek,.quick li,.view section>h2,.view>h1,.view>p,.recent li,.names li,.row li,.tracks li,.pick li,.best,.copy,.morebtn,.skel li,.hero .fit>span,.hero p,.hero .acts>*,.hero .rec,.tabs,.scroll h3,.np,.mini li,.player,.now .words>*,.now .rec,.tools,.lx>*,.lold>*,.src,.view>.sec,.view section h2,.side .chips,.libfind,.selbar,.view>*>.sec';
+const waves = []; let gen = 0;
+const drySheet = document.createElement('style'); document.head.append(drySheet);
+const dryRules = () => { drySheet.textContent = [...waves].reverse().map(w => `[data-dry~="${w.id}"]{${w.vars}}:where([data-dry~="${w.id}"]){color:var(--ink)}button:where([data-dry~="${w.id}"]){color:var(--ink)}`).join(''); };
+
+function newSea() {
+  const s = document.createElement('div'); s.className = 'sea'; s.innerHTML = '<div class="sky"><div class="stars"></div><div class="stars"></div></div><div class="orb"></div><div class="lv"><i></i><i></i><b></b></div>'; return s;
+}
+// Tandai bagian yang belum dilewati ombak. Dipanggil lagi tiap kali halaman digambar di tengah jalan.
+function soak() {
+  if (!waves.length) return;
+  const els = [...document.querySelectorAll(BLOCKS)].map(el => [el, el.getBoundingClientRect()]);
+  for (const w of waves) { const y = w.front(); w.dry = [];
+    for (const [el, b] of els) { if (!b.height || b.bottom < -20 || b.top > innerHeight + 20) continue; const at = b.top + Math.min(b.height, 60) / 2; if (at < y) { mark(el, w.id, true); w.dry.push([at, el]); } else mark(el, w.id, false); } }
+}
+function mark(el, id, on) { const l = new Set((el.dataset.dry || '').split(' ').filter(Boolean)); if (l.has(id) === on) return; on ? l.add(id) : l.delete(id); l.size ? el.dataset.dry = [...l].join(' ') : delete el.dataset.dry; }
+
+function crest(p) {
+  const el = document.createElement('div'), n = Math.ceil(innerWidth / 900) + 1, a = 'M0 62q112-88 225 0t225 0 225 0 225 0', b = 'M0 84q225-104 450 0t450 0'; el.className = 'crest';
+  const row = (cls, d, c, foam) => `<div class="${cls}">${Array.from({ length: n }, (_, i) => `<svg style="left:${i * 900}px" viewBox="0 0 900 240"><defs><linearGradient id="${cls}g${gen}" x1="0" y1="0" x2="0" y2="1"><stop offset=".5" stop-color="${c}"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></linearGradient></defs><path d="${d}V240H0z" fill="url(#${cls}g${gen})"/>${foam ? `<path d="${d}" fill="none" stroke="#fff" stroke-opacity=".45" stroke-width="3"/>` : ''}</svg>`).join('')}</div>`;
+  el.innerHTML = row('r1', a, p.sea1) + row('r2', b, p.sea2, true) + Array.from({ length: 9 }, () => `<i style="left:${(Math.random() * 100).toFixed(1)}%;width:${6 + Math.random() * 11 | 0}px;background:${p.sea1}"></i>`).join('');
   return el;
 }
-// Browser bisa berhenti menggambar jendela yang tertutup, jadi tiap tahap punya batas waktu. Ombak tidak boleh tersangkut.
-const within = (p, ms) => Promise.race([p, new Promise(r => setTimeout(r, ms))]).catch(() => {});
+
 async function surge() {
   if (still()) { shade = theme(); return paintAll(); }
-  rising = true;
-  await prep(nowCover());
-  const el = wave(palette(nowCover(), isDay())), H = innerHeight + 140; document.body.append(el);
-  el.querySelectorAll('.r1').forEach(x => x.animate([{ transform: 'translate3d(0,0,0)' }, { transform: 'translate3d(-450px,0,0)' }], { duration: 1500, fill: 'both' }));
-  el.querySelectorAll('.r2').forEach(x => x.animate([{ transform: 'translate3d(-700px,0,0)' }, { transform: 'translate3d(0,0,0)' }], { duration: 1700, fill: 'both', easing: 'ease-out' }));
-  el.querySelectorAll('i').forEach(x => { const up = 50 + Math.random() * 90; x.animate([{ transform: 'translate3d(0,30px,0)' }, { transform: `translate3d(${(Math.random() * 60 - 30).toFixed()}px,${-up}px,0)`, easing: 'ease-in' }, { transform: `translate3d(${(Math.random() * 90 - 45).toFixed()}px,40px,0)` }], { duration: 520 + Math.random() * 260, delay: Math.random() * 160, easing: 'ease-out', fill: 'both' }); });
-  await within(el.animate([{ transform: `translate3d(0,${H}px,0)` }, { transform: 'translate3d(0,0,0)' }], { duration: 620, easing: 'cubic-bezier(.4,.05,.35,1)', fill: 'both' }).finished, 800);
-  try {
-    await prep(nowCover()); shade = theme(); rising = false; onCover.splice(0).forEach(f => f()); paintAll();
-    const imgs = [...document.querySelectorAll('.lead img,.hero img,.now img,.up img,.np img')].map(i => i.decode().catch(() => {}));
-    await within(Promise.all([...pics.splice(0), ...imgs]), 400);
-    await within(new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))), 120);
-  } finally { rising = false; }
-  await within(el.animate([{ transform: 'translate3d(0,0,0)' }, { transform: `translate3d(0,${-H}px,0)` }], { duration: 760, easing: 'cubic-bezier(.45,0,.25,1)', fill: 'both' }).finished, 950);
-  el.remove();
+  if (!nowCover().ok) { preparing = true; await prep(nowCover()); preparing = false; }
+  if (theme() === shade) return paintAll();
+  shade = theme();
+  const cs = getComputedStyle(document.documentElement), id = String(++gen), H = innerHeight, w = { id, vars: VARS.map(v => `--${v}:${cs.getPropertyValue('--' + v)}`).join(';'), dry: [] };
+  const past = sea, flow = document.createElement('div'), p = palette(nowCover(), isDay()), top = crest(p); flow.className = 'flow'; mark(past, id, true);
+  sea = newSea(); flow.append(sea); $('.seas').append(flow, top); pieces();
+  const o = { duration: 1150, easing: 'cubic-bezier(.36,.12,.3,1)', fill: 'both' }, from = H + 20, to = -230; // tepi laut baru, dari bawah layar sampai lewat atas
+  const run = flow.animate([{ transform: `translate3d(0,${from}px,0)` }, { transform: `translate3d(0,${to}px,0)` }], o); run.pause();
+  const runs = [run, sea.animate([{ transform: `translate3d(0,${-from}px,0)` }, { transform: `translate3d(0,${-to}px,0)` }], o), top.animate([{ transform: `translate3d(0,${from - 108}px,0)` }, { transform: `translate3d(0,${to - 108}px,0)` }], o)];
+  runs.slice(1).forEach(a => a.pause());
+  w.front = () => from + (to - from) * (run.effect.getComputedTiming().progress ?? 1) - 58;
+  waves.push(w); dryRules(); paintAll(); soak();
+  await Promise.race([Promise.all(pics.splice(0)), new Promise(r => setTimeout(r, 120))]);
+  top.querySelectorAll('.r1').forEach(x => x.animate([{ transform: 'translate3d(0,0,0)' }, { transform: 'translate3d(-420px,0,0)' }], { duration: 1400, fill: 'both' }));
+  top.querySelectorAll('.r2').forEach(x => x.animate([{ transform: 'translate3d(-640px,0,0)' }, { transform: 'translate3d(0,0,0)' }], { duration: 1500, fill: 'both', easing: 'ease-out' }));
+  top.querySelectorAll('i').forEach(x => { const up = 40 + Math.random() * 80; x.animate([{ transform: 'translate3d(0,30px,0)' }, { transform: `translate3d(${(Math.random() * 60 - 30).toFixed()}px,${-up}px,0)`, easing: 'ease-in' }, { transform: `translate3d(${(Math.random() * 90 - 45).toFixed()}px,60px,0)` }], { duration: 560 + Math.random() * 300, delay: Math.random() * 260, easing: 'ease-out', fill: 'both' }); });
+  runs.forEach(a => a.play());
+  let going = true; (function pass() { const y = w.front(); w.dry = w.dry.filter(([at, el]) => at < y || (mark(el, id, false), false)); if (going) requestAnimationFrame(pass); })();
+  await Promise.race([run.finished, new Promise(r => setTimeout(r, 1600))]).catch(() => {}); // jendela yang tertutup bisa berhenti menggambar, jadi ada batas waktu
+  going = false; waves.splice(waves.indexOf(w), 1);
+  document.querySelectorAll(`[data-dry~="${id}"]`).forEach(el => mark(el, id, false)); top.remove(); past.closest('.flow')?.remove(); past.remove();
+  runs.forEach(a => a.cancel()); flow.classList.add('done'); dryRules();
+  if (later && !waves.length) render();
 }
+
+/* ---------- judul dan cover lama melebur ke yang baru ---------- */
+const SWAP = ['.lead .fit', '.lead .feat', '.lead .by', '.big-rec .cov', '.cur .ti', '.up .cov', '.np .cov', '.np .ti', '.now .cov', '.now .words>h1', '.now .feat', '.now .by', '.minip>.cov', '.minip .ti'];
+const capture = () => SWAP.map(s => { const el = document.querySelector(s + ':not(.going)'); return el && el.offsetWidth ? { s, el, copy: el.cloneNode(true), x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight, up: el.parentElement } : null; }).filter(Boolean);
+function release(list) {
+  let n = 0;
+  for (const o of list || []) {
+    if (!o.up.isConnected) continue; const img = o.copy.nodeName === 'IMG', c = o.copy, el = document.querySelector(o.s + ':not(.going)');
+    c.classList.add('going'); c.setAttribute('aria-hidden', 'true'); c.style.cssText += `;left:${o.x}px;top:${o.y}px;width:${o.w}px;height:${o.h}px`; c.querySelectorAll('[data-k]').forEach(k => k.removeAttribute('data-k')); o.up.append(c);
+    c.animate(img ? [{ opacity: 1 }, { opacity: 0 }] : [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: `translate3d(0,${way * -20}px,0)` }], { duration: img ? 620 : 230, easing: img ? 'ease-in-out' : 'cubic-bezier(.4,0,.8,.6)', fill: 'both' }).finished.catch(() => {}).finally(() => c.remove());
+    if (el && !img) move(el, [{ opacity: 0, transform: `translate3d(0,${way * 24}px,0)` }, { opacity: 1, transform: 'none' }], { duration: 560, delay: 150 + 30 * n++, fill: 'backwards' });
+  }
+  document.querySelectorAll('.big-rec .disc,.now .disc').forEach(d => { const t = getComputedStyle(d).transform; if (S.playing) move(d, [{ transform: t, easing: 'cubic-bezier(.5,0,.7,.4)' }, { transform: 'none', offset: .34, easing: 'cubic-bezier(.2,.9,.3,1)' }, { transform: t }], { duration: 1150 }); });
+}
+
 // Cover yang diklik terbang ke tempatnya di halaman berikutnya
 function dive(el, fn) {
   const from = el?.querySelector?.('.cov'); if (!from) return fn();
@@ -83,40 +121,41 @@ function dive(el, fn) {
 /* ---------- halaman ---------- */
 function alunHome() {
   const t = TRACKS[S.now], [a, b, c] = HOME.rows.map(r => r[2]);
-  return `<section class="lead"><div class="words">${big(t.title)}<p class="by">${esc(t.artist)}</p>
+  return `<section class="lead"><div class="words">${big(t.title)}<p class="by">${who(t, 'button')}</p>
       <div class="acts"><button class="main-play" data-act="toggle" data-k="lead-play">${ic(S.playing ? 'pause' : 'play')}${S.playing ? 'Pause' : 'Play'}</button>${btn('sing', 'lyrics', 'Lyrics', { k: 'lead-sing' })}${btn(`like:${S.now}`, 'heart', S.liked.has(S.now) ? 'Remove from Liked songs' : 'Add to Liked songs', { on: S.liked.has(S.now), k: 'lead-like' })}</div></div>
       <button class="big-rec" data-act="stage" data-k="lead-rec" aria-label="Open full view">${rec(t.cover, S.playing)}</button></section>
   <button class="peek" data-act="sing" data-k="peek" aria-label="Open lyrics"></button>
-  <ul class="quick">${HOME.quick.map(id => `<li><button data-act="open:${id}" data-k="q-${id}">${cov(LISTS[id].cover)}<span class="nm">${esc(LISTS[id].name)}</span></button></li>`).join('')}</ul>
+  <ul class="quick">${HOME.quick.map(id => `<li data-id="${id}"><button data-act="open:${id}" data-k="q-${id}">${cov(LISTS[id].cover)}<span class="nm">${esc(LISTS[id].name)}</span></button></li>`).join('')}</ul>
   <section><h2>Recently played</h2><ul class="recent">${a.map(card).join('')}</ul></section>
-  ${b.length ? `<section><h2>Artists you play most</h2><ul class="names">${b.map(id => `<li><button data-act="open:${id}" data-k="c-${id}" data-ghost="${id}">${esc(LISTS[id].name)}</button></li>`).join('')}</ul></section>` : ''}
-  ${c.length ? `<section><h2>Saved albums</h2><ul class="row sleeves">${c.map(id => `<li class="card"><button class="open" data-act="open:${id}" data-k="c-${id}"><span class="rec"><i class="disc"><b></b></i>${cov(LISTS[id].cover, 'big')}</span><span class="nm">${esc(LISTS[id].name)}</span><span class="sub">${esc(LISTS[id].by)}</span></button></li>`).join('')}</ul></section>` : ''}`;
+  ${HOME.top?.length ? `<section><div class="hd"><h2>Songs you play most</h2><button class="morebtn" data-act="go:top" data-k="top-all">Show all</button></div><ul class="pick">${HOME.top.slice(0, 9).map(x => pick(x, 'top-short_term')).join('')}</ul></section>` : ''}
+  ${b.length ? `<section><h2>Artists you play most</h2><ul class="names">${b.map(id => `<li data-id="${id}"><button data-act="open:${id}" data-k="c-${id}" data-ghost="${id}">${esc(LISTS[id].name)}</button></li>`).join('')}</ul></section>` : ''}
+  ${c.length ? `<section><h2>Saved albums</h2><ul class="row sleeves">${c.map(id => `<li class="card" data-id="${id}"><button class="open" data-act="open:${id}" data-k="c-${id}"><span class="rec"><i class="disc"><b></b></i>${cov(LISTS[id].cover, 'big')}</span><span class="nm">${esc(LISTS[id].name)}</span><span class="sub">${esc(LISTS[id].by)}</span></button></li>`).join('')}</ul></section>` : ''}`;
 }
 
 function alunStage() {
   const t = TRACKS[S.now], [a, f] = parts(t.title);
   return `<div class="tools">${S.sing ? `${btn('lsize', 'size', 'Text size')}<span class="nudge" title="Lyrics timing">${btn('loff:-0.25', 'minus', 'Lyrics earlier', { k: 'lo-' })}<span>${S.loff ? `${S.loff > 0 ? '+' : ''}${S.loff.toFixed(2)}s` : 'Timing'}</span>${btn('loff:0.25', 'plus', 'Lyrics later', { k: 'lo+' })}</span>` : ''}${btn('sing', 'lyrics', 'Lyrics', { on: S.sing, k: 'stage-sing' })}${btn('stage', 'close', 'Close', { k: 'stage-x' })}</div>
-  <div class="now">${rec(t.cover, S.playing)}<div class="words">${S.sing ? `<h1 class="plain">${esc(a)}</h1>${f ? `<p class="feat">${esc(f)}</p>` : ''}` : big(t.title)}<p class="by">${esc(t.artist)}</p></div></div>`;
+  <div class="now">${rec(t.cover, S.playing)}<div class="words">${S.sing ? `<h1 class="plain">${esc(a)}</h1>${f ? `<p class="feat">${esc(f)}</p>` : ''}` : big(t.title)}<p class="by">${who(t, 'button')}</p></div></div>`;
 }
 
 function alunAfter() {
   $('.app').classList.toggle('sing', !!S.sing);
   $('#mode').innerHTML = ic(S.mode === 'auto' ? 'auto' : S.mode === 'day' ? 'sun' : 'moon');
   const l = { auto: 'Colours follow the cover', day: 'Always day', night: 'Always night' }[S.mode]; $('#mode').title = l; $('#mode').setAttribute('aria-label', l);
-  level(); loadLyrics(); syncLyrics(); peek(); underline();
+  level(); loadLyrics(); syncLyrics(); peek(); underline(); soak();
 }
 
 /* ---------- air naik dan matahari atau bulan melintas sepanjang lagu ---------- */
-const pieces = () => document.querySelectorAll('.lv i').forEach((el, i) => { const n = Math.ceil(innerWidth / (i ? 1200 : 800)) + 1; if (el.children.length !== n) el.innerHTML = Array.from({ length: n }, (_, j) => `<s style="--n:${j}"></s>`).join(''); });
+const pieces = () => document.querySelectorAll('.lv i').forEach(el => { const i = el.previousElementSibling ? 1 : 0; const n = Math.ceil(innerWidth / (i ? 1200 : 800)) + 1; if (el.children.length !== n) el.innerHTML = Array.from({ length: n }, (_, j) => `<s style="--n:${j}"></s>`).join(''); });
 pieces(); addEventListener('resize', pieces);
 // Satu animasi sepanjang lagu yang dijalankan GPU, jadi geraknya menyambung dan bukan loncatan tiap setengah detik
 let sky = null;
 function level(leap) {
-  const sec = TRACKS[S.now].sec, key = [S.now, sec, innerWidth, innerHeight].join(), els = [$('.lv'), $('.orb')], at = Math.min(S.pos, sec) * 1000;
+  const sec = TRACKS[S.now].sec, key = [S.now, sec, innerWidth, innerHeight, gen].join(), els = [sea.querySelector('.lv'), sea.querySelector('.orb')], at = Math.min(S.pos, sec) * 1000;
   if (sky?.key !== key) {
-    sky?.runs.forEach(a => a.cancel());
+    if (sky?.sea === sea) sky.runs.forEach(a => a.cancel());
     const o = { duration: sec * 1000, fill: 'both', easing: 'linear' }, arc = Array.from({ length: 49 }, (_, i) => { const p = i / 48; return { transform: `translate3d(${(innerWidth * (.06 + p * .82)).toFixed(2)}px,${(innerHeight * (.62 - Math.sin(p * Math.PI) * .56)).toFixed(2)}px,0)` }; });
-    sky = { key, runs: [els[0].animate([{ transform: 'translate3d(0,-13%,0)' }, { transform: 'translate3d(0,-79%,0)' }], o), els[1].animate(arc, o)] }; sky.runs.forEach(a => { a.pause(); a.currentTime = at; }); leap = false;
+    sky = { key, sea, runs: [els[0].animate([{ transform: 'translate3d(0,-13%,0)' }, { transform: 'translate3d(0,-79%,0)' }], o), els[1].animate(arc, o)] }; sky.runs.forEach(a => { a.pause(); a.currentTime = at; }); leap = false;
   }
   if (leap || Math.abs(sky.runs[0].currentTime - at) > 400) {
     const was = els.map(e => e.getBoundingClientRect()); sky.runs.forEach(a => { a.currentTime = at; }); els.forEach(e => e.glide?.cancel());
@@ -136,16 +175,16 @@ Object.assign(I, {
   minus: '<path class="l" d="M6 12h12"/>', plus: '<path class="l" d="M6 12h12M12 6v12"/>',
 });
 Object.assign(ACT, {
-  mode: () => { S.mode = { auto: 'day', day: 'night', night: 'auto' }[S.mode]; render(); alunAfter(); toast($('#mode').title); },
+  mode: () => { S.mode = { auto: 'day', day: 'night', night: 'auto' }[S.mode]; store.set('mode', S.mode); render(); alunAfter(); toast($('#mode').title); },
   sing: () => shift(() => { if (S.stage) S.sing = !S.sing; else { S.sing = true; S.stage = true; } paintAll(); syncLyrics(true); }),
-  lsize: () => { S.lsize = { 1: 1.25, 1.25: .8, .8: 1 }[S.lsize]; $('.lyrics').style.setProperty('--ls', S.lsize); syncLyrics(true); },
+  lsize: () => { S.lsize = { 1: 1.25, 1.25: .8, .8: 1 }[S.lsize]; store.set('lsize', S.lsize); $('.lyrics').style.setProperty('--ls', S.lsize); syncLyrics(true); },
   loff: v => { S.loff = Math.max(-5, Math.min(5, S.loff + +v)); render(); syncLyrics(true); },
 });
 const nudge = d => { S.pos = Math.max(0, Math.min(TRACKS[S.now].sec - 1, S.pos + d)); tick(); syncLyrics(true); clearTimeout(nudge.t); nudge.t = setTimeout(() => out('seek', S.pos), 350); };
 function alunKey(e) {
-  if (e.metaKey || e.ctrlKey || e.altKey || e.target.closest('input') || $('#keys').open) return false;
+  if (e.metaKey || e.ctrlKey || e.altKey || e.target.closest('input,textarea') || $('#keys').open) return false;
   const k = e.key.toLowerCase();
-  const go = { l: ACT.sing, f: ACT.stage, n: ACT.mode, '?': () => $('#keys').showModal(), arrowleft: () => nudge(-5), arrowright: () => nudge(5) }[k];
+  const go = { l: ACT.sing, f: ACT.stage, n: ACT.mode, '?': () => $('#keys').showModal(), s: ACT.shuffle, r: ACT.repeat, m: ACT.mute, q: ACT.panel, '/': ACT['focus-search'], arrowleft: () => e.shiftKey ? ACT.prev() : nudge(-5), arrowright: () => e.shiftKey ? ACT.next() : nudge(5) }[k];
   if (!go) return false; e.preventDefault(); go(); return true;
 }
 
@@ -224,4 +263,4 @@ document.addEventListener('pointermove', e => {
 });
 
 /* ---------- langit bergeser sedikit mengikuti kursor ---------- */
-document.addEventListener('pointermove', e => { if (calm.matches || S.idleSky) return; S.idleSky = requestAnimationFrame(() => { S.idleSky = 0; $('.sky').style.transform = `translate(${((.5 - e.clientX / innerWidth) * 26).toFixed(1)}px,${((.5 - e.clientY / innerHeight) * 16).toFixed(1)}px)`; }); }, { passive: true });
+document.addEventListener('pointermove', e => { if (calm.matches || S.idleSky) return; S.idleSky = requestAnimationFrame(() => { S.idleSky = 0; sea.querySelector('.sky').style.transform = `translate(${((.5 - e.clientX / innerWidth) * 26).toFixed(1)}px,${((.5 - e.clientY / innerHeight) * 16).toFixed(1)}px)`; }); }, { passive: true });

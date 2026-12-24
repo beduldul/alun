@@ -11,11 +11,11 @@
 [data-arah=alun] #mode{display:grid}[data-arah=alun] .sea{display:block}
 
 /* ---------- ruang ---------- */
-[data-arah=alun] .app{--field:inherit;background:radial-gradient(70% 80% at 92% 0,var(--glow),transparent 75%),var(--bg);grid-template-rows:58px minmax(0,1fr) 0}
+[data-arah=alun] .app{--field:inherit;background:none;grid-template-rows:58px minmax(0,1fr) 0}
 [data-arah=alun] .find{background:var(--fieldbox);--field:var(--fieldbox);border-radius:19px}
 [data-arah=alun] :is(.top,.side,.main,.panel,.stage,.lyrics){position:relative;z-index:1}
 [data-arah=alun] .side{padding-bottom:120px}
-[data-arah=alun] .main{padding:18px var(--pad) 170px;scrollbar-color:var(--hover) transparent}
+[data-arah=alun] .main{padding:18px var(--pad) 170px;scrollbar-color:transparent transparent}[data-arah=alun] .main:hover{scrollbar-color:color-mix(in oklab,var(--ink) 18%,transparent) transparent}
 [data-arah=alun] .scroll{padding-bottom:140px}
 [data-arah=alun] h2{font-stretch:112%;font-weight:720;font-size:20px;letter-spacing:-.025em}
 [data-arah=alun] .side h2{font-size:14px;color:var(--soft);letter-spacing:-.01em}
@@ -25,8 +25,20 @@
 [data-arah=alun] .acts .ib[aria-pressed=true]{color:var(--acc)}
 
 /* laut dan langit di belakang semuanya: semua gerak lewat transform dan opacity */
-.sea{position:absolute;inset:0;overflow:hidden;z-index:0;pointer-events:none;contain:strict}
-.lv{position:absolute;left:0;right:0;top:100%;height:70%;animation:arrive 1.7s cubic-bezier(.2,.8,.2,1)}
+.seas{position:absolute;inset:0;overflow:hidden;z-index:0;pointer-events:none}
+.sea{position:absolute;inset:0;overflow:hidden;contain:strict;background:radial-gradient(70% 80% at 92% 0,var(--glow),transparent 75%),var(--field)}
+.flow{position:absolute;left:0;right:0;top:0;height:calc(100% + 460px);overflow:hidden;will-change:transform}.flow .sea{bottom:auto;height:calc(100% - 460px);will-change:transform}
+.flow.done{height:100%;overflow:visible;will-change:auto}.flow.done .sea{height:100%;will-change:auto}
+.crest{position:absolute;left:0;right:0;top:0;height:240px;will-change:transform}
+.crest :is(.r1,.r2){position:absolute;left:0;top:0;width:0;height:240px;will-change:transform}
+.crest svg{position:absolute;top:0;width:901px;height:240px;will-change:transform}
+.crest i{position:absolute;top:36px;aspect-ratio:1;border-radius:50%}
+/* salinan tulisan dan cover lama yang sedang pergi */
+.words,.cur,.np,.up,.rec,.minip{position:relative}.minip{position:fixed}
+.going{position:absolute!important;margin:0!important;pointer-events:none;max-width:none}
+
+.lv{position:absolute;left:0;right:0;top:100%;height:70%;}
+.first .lv{animation:arrive 1.7s cubic-bezier(.2,.8,.2,1)}
 @keyframes arrive{from{translate:0 25%}}
 .lv i{position:absolute;left:0;bottom:calc(100% - 46px);width:0;height:90px;will-change:transform;animation:swell1 15s linear infinite paused}
 .lv i+i{bottom:calc(100% - 68px);animation:swell2 13s linear infinite paused}
@@ -37,14 +49,14 @@
 .lv b{position:absolute;inset:44px 0 0;background:var(--sea2)}
 @keyframes swell1{to{transform:translate3d(-800px,0,0)}}@keyframes swell2{from{transform:translate3d(-1200px,0,0)}to{transform:translate3d(0,0,0)}}
 .orb{position:absolute;left:-150px;top:-150px;width:300px;height:300px;border-radius:50%;opacity:.55;transition:opacity .6s}
-[data-mode=day] .orb{background:radial-gradient(circle,#fffdf2 0 21%,#fff6d899 22%,#fff3cf55 40%,#fff0 70%)}
-[data-mode=night] .orb{background:radial-gradient(circle,color-mix(in oklab,var(--acc) 22%,transparent),#fff0 58%);opacity:.6}
-[data-mode=night] .orb::before{content:"";position:absolute;inset:34%;border-radius:50%;background:color-mix(in oklab,var(--acc) 45%,#fff);-webkit-mask:radial-gradient(circle at 30% 34%,#0000 49%,#000 51%);mask:radial-gradient(circle at 30% 34%,#0000 49%,#000 51%)}
+.sea[data-mode=day] .orb{background:radial-gradient(circle,#fffdf2 0 21%,#fff6d899 22%,#fff3cf55 40%,#fff0 70%)}
+.sea[data-mode=night] .orb{background:radial-gradient(circle,color-mix(in oklab,var(--acc) 22%,transparent),#fff0 58%);opacity:.6}
+.sea[data-mode=night] .orb::before{content:"";position:absolute;inset:34%;border-radius:50%;background:color-mix(in oklab,var(--acc) 45%,#fff);-webkit-mask:radial-gradient(circle at 30% 34%,#0000 49%,#000 51%);mask:radial-gradient(circle at 30% 34%,#0000 49%,#000 51%)}
 .staged:not(.sing) .orb{opacity:1}
 .sky{position:absolute;inset:-20px}
 .stars{position:absolute;inset:0;opacity:0;transition:opacity .8s;background:radial-gradient(circle at 12% 18%,#fff 0 1px,#fff0 1.8px),radial-gradient(circle at 31% 9%,#fff 0 1.2px,#fff0 2px),radial-gradient(circle at 47% 27%,#fff 0 .9px,#fff0 1.700px),radial-gradient(circle at 63% 12%,#fff 0 1.3px,#fff0 2.1px),radial-gradient(circle at 82% 24%,#fff 0 1px,#fff0 1.8px),radial-gradient(circle at 92% 8%,#fff 0 1.1px,#fff0 1.900px),radial-gradient(circle at 72% 38%,#fff 0 .9px,#fff0 1.700px),radial-gradient(circle at 21% 41%,#fff 0 1px,#fff0 1.800px)}
 .stars+.stars{transform:scaleX(-1) translateY(5%) scale(1.08)}
-.stars{display:none}[data-mode=night] .staged:not(.sing) .stars{display:block;opacity:.5;animation:twinkle 5s ease-in-out infinite alternate}[data-mode=night] .staged:not(.sing) .stars+.stars{animation-delay:-5s}
+.stars{display:none}.staged:not(.sing) .sea[data-mode=night] .stars{display:block;opacity:.5;animation:twinkle 5s ease-in-out infinite alternate}.staged:not(.sing) .sea[data-mode=night] .stars+.stars{animation-delay:-5s}
 @keyframes twinkle{from{opacity:.14}to{opacity:.62}}
 
 /* garis kecil di bilah lagu */
@@ -91,8 +103,8 @@
 [data-arah=alun] :is(.lib,.tracks,.mini) li{position:relative}
 [data-arah=alun] :is(.lib button:hover,.tracks li:hover,.mini button:hover){background:none}
 [data-arah=alun] .side [aria-current=page]{background:var(--fieldbox)}[data-arah=alun] .side button{border-radius:12px}
-[data-arah=alun] .tracks li{animation:rise .5s var(--ease) backwards}
-[data-arah=alun] .tracks li:nth-child(2){animation-delay:30ms}[data-arah=alun] .tracks li:nth-child(3){animation-delay:60ms}[data-arah=alun] .tracks li:nth-child(4){animation-delay:90ms}[data-arah=alun] .tracks li:nth-child(5){animation-delay:.12s}[data-arah=alun] .tracks li:nth-child(6){animation-delay:.15s}[data-arah=alun] .tracks li:nth-child(n+7){animation-delay:.18s}
+[data-arah=alun] .enter .tracks li{animation:rise .5s var(--ease) backwards}
+[data-arah=alun] .enter .tracks li:nth-child(2){animation-delay:30ms}[data-arah=alun] .enter .tracks li:nth-child(3){animation-delay:60ms}[data-arah=alun] .enter .tracks li:nth-child(4){animation-delay:90ms}[data-arah=alun] .enter .tracks li:nth-child(5){animation-delay:.12s}[data-arah=alun] .enter .tracks li:nth-child(6){animation-delay:.15s}[data-arah=alun] .enter .tracks li:nth-child(n+7){animation-delay:.18s}
 @keyframes rise{from{opacity:0;transform:translateY(16px)}}
 
 /* ---------- pemutar melayang ---------- */
@@ -176,11 +188,50 @@ button.ln:hover{opacity:.85;filter:blur(0)}button.ln.on:hover{opacity:1}
 [data-arah=alun] .player [data-act=repeat]:hover svg{transform:rotate(40deg)}[data-arah=alun] [data-act^=like]:hover svg{transform:scale(1.14)}[data-arah=alun] #mode:hover svg{transform:rotate(60deg)}
 [data-arah=alun] .find{transition:transform .35s var(--ease)}[data-arah=alun] .find:focus-within{transform:scale(1.03)}
 
-/* ---------- ombak yang lewat saat lagu berganti ---------- */
-.surge{position:fixed;inset:0;z-index:20;pointer-events:none;will-change:transform}
-.surge .deep{position:absolute;inset:-2px 0}
-.surge :is(.head,.tail){position:absolute;left:0;right:0;height:130px}.surge .head{bottom:100%}.surge .tail{top:100%;transform:scaleY(-1)}
-.surge :is(.r1,.r2){position:absolute;left:0;top:0;width:0;height:130px;will-change:transform}
-.surge svg{position:absolute;top:0;width:901px;height:131px;will-change:transform}
-.surge .tail .r1{z-index:-1}
-.surge i{position:absolute;top:-70px;aspect-ratio:1;border-radius:50%}
+[data-arah=alun] .lead{min-height:326px}.peek.mute{visibility:hidden}
+
+/* ---------- koleksi, daftar, pencarian ---------- */
+.lnk{cursor:pointer;border-radius:3px}.lnk:hover{text-decoration:underline;text-underline-offset:.16em;text-decoration-thickness:1px}button.lnk{display:inline;font:inherit;color:inherit;letter-spacing:inherit;max-width:100%;white-space:inherit;overflow:inherit;text-overflow:inherit;vertical-align:bottom}
+.sub .lnk:hover,.al .lnk:hover{color:var(--ink)}
+.libtools{display:flex;align-items:center;justify-content:space-between;padding-right:2px}.libtools h2{padding-bottom:0!important}.libtools span{display:flex}.libtools .ib{width:30px;height:30px}.libtools svg{width:18px;height:18px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.side .chips{padding:8px 6px 10px}.sec.chips{margin:14px 0 22px}section>.chips.sec{margin:0 0 18px}
+.chip{padding:6px 13px;border-radius:16px;background:var(--fieldbox);font-weight:600;font-size:13px;white-space:nowrap;transition:transform .2s var(--ease)}.chip:hover{background:var(--hover)}.chip:active{transform:scale(.94)}.chip[aria-pressed=true]{background:var(--ink);color:var(--field)}
+.side .chips{flex-wrap:nowrap;gap:3px;padding-inline:3px;overflow-x:auto;scrollbar-width:none}.side .chip{padding:5px 8px;font-size:11.5px}
+.libfind{padding:0 6px 10px}.libfind input,.lfind,.mfind{width:100%;padding:8px 12px;border-radius:12px;background:var(--fieldbox);outline:0}.libfind input:focus,.lfind:focus-within,.mfind:focus{box-shadow:0 0 0 2px var(--acc)}
+.lib li,.pick li{content-visibility:auto;contain-intrinsic-size:auto 58px}
+.here svg{width:14px;height:14px;display:inline-block;vertical-align:-2px;margin-right:5px;color:var(--acc)}
+.hd{display:flex;align-items:baseline;justify-content:space-between}
+.morebtn{padding:8px 2px;font-weight:600;color:var(--soft)}.morebtn:hover{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+.ex{display:inline-block;margin-right:6px;padding:0 4px;border-radius:3px;background:color-mix(in oklab,var(--ink) 16%,transparent);font:700 10px/15px var(--font);vertical-align:1px}
+.tracks .hov{opacity:0}.tracks li:is(:hover,:focus-within,.sel) .hov{opacity:1}@media(hover:none){.tracks .hov{opacity:1}}
+.tracks li.sel,[data-arah=alun] .tracks li.sel:hover{background:color-mix(in oklab,var(--acc) 20%,transparent);border-radius:12px}
+.tracks .gone .tr{opacity:.45}
+.plainrows .tr{grid-template-columns:24px minmax(0,1fr) 46px;min-height:58px}.dated .tr{grid-template-columns:24px 44px minmax(0,1.6fr) minmax(0,1fr) 100px 46px}.da{font-size:13px}
+@media (max-width:1379px){.da{display:none}.dated .tr{grid-template-columns:24px 44px minmax(0,1.5fr) minmax(0,1fr) 46px}}
+.tracks .above::after,.tracks .below::after{content:"";position:absolute;left:8px;right:8px;top:-1px;height:3px;border-radius:2px;background:var(--acc)}.tracks .below::after{top:auto;bottom:-2px}
+.note{margin:12px 0 -4px!important;max-width:62ch;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.ltools{display:flex;gap:10px;align-items:center;margin-bottom:12px}.lfind{display:flex;gap:9px;align-items:center;max-width:300px;color:var(--soft)}.lfind svg{width:17px;height:17px}.lfind input{flex:1;min-width:0;outline:0;color:var(--ink);text-overflow:ellipsis}
+.sortb{display:flex;align-items:center;gap:7px;margin-left:auto;padding:8px 10px;border-radius:12px;color:var(--soft);font-weight:600}.sortb:hover{color:var(--ink);background:var(--hover)}
+.empty.more{margin:16px 10px}.copy{margin-top:26px;font-size:12.5px;line-height:1.6;color:var(--soft)}
+.card{position:relative}.card .open .nm{padding-right:0}.card .go{position:absolute;right:0;bottom:3px;width:36px;height:36px;border-radius:50%;background:var(--acc);color:var(--onacc)!important;opacity:0;transform:translateY(6px) scale(.9);transition:opacity .18s,transform .3s var(--ease)}.card:is(:hover,:focus-within) .go{opacity:1;transform:none}.card:is(:hover,:focus-within) .open :is(.nm,.sub){padding-right:42px}.recent .card:nth-child(n+5) .go{display:none}.recent .card:nth-child(n+5) .open :is(.nm,.sub){padding-right:0!important}
+.pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:4px 14px}.pick button{width:100%;display:flex;gap:12px;align-items:center;padding:6px;border-radius:12px}.pick button:hover{background:var(--hover)}
+.found{display:grid;grid-template-columns:minmax(200px,250px) minmax(0,1fr);gap:0 40px}.found>:only-child{grid-column:1/-1}.found section{margin-top:0}
+.best .open{display:block;width:100%}.best .rec{width:min(100%,200px)}.best .nm{margin-top:16px;font:760 24px/1.1 var(--font);letter-spacing:-.03em;white-space:normal;text-wrap:balance}.best .sub{margin-top:5px}.best .open:hover .disc{transform:translateX(24%)}
+@media (max-width:1240px){.found{grid-template-columns:1fr;gap:30px}.best .rec{width:130px}}
+.skel li{display:grid;grid-template-columns:24px 44px minmax(0,1fr);gap:7px 14px;height:58px;align-content:center;padding:0 10px;animation:wait 1.3s ease-in-out infinite alternate}.skel :is(i,b,s){border-radius:4px;background:var(--fieldbox);grid-column:3}.skel i{grid-column:2;grid-row:1/3;height:44px}.skel b{height:11px;width:44%;align-self:end}.skel s{height:9px;width:27%}.skel li:nth-child(2n) b{width:33%}.skel li:nth-child(3n) b{width:56%}
+@keyframes wait{from{opacity:.55}to{opacity:1}}
+/* menu dan jendela kecil */
+.pop hr{border:0;height:1px;margin:6px 10px;background:color-mix(in oklab,var(--ink) 13%,transparent)}#ctx{max-height:min(480px,80vh);overflow:auto;max-width:300px;scrollbar-width:thin}#ctx button span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#ctx svg{width:18px;height:18px}#ctx .cov{width:28px;height:28px}.mfind{margin-bottom:6px}
+:is(#edit,#sure){width:min(430px,92vw);margin:auto;border:0;border-radius:18px;padding:24px 26px;background:var(--pop);color:var(--ink);font:500 15px/1.5 var(--font);box-shadow:0 30px 90px #0009}:is(#edit,#sure)::backdrop{background:#0006}
+:is(#edit,#sure) h2{font-size:24px;margin-bottom:14px;overflow-wrap:anywhere}#edit label{display:block;font-weight:600;margin-bottom:6px}#edit :is(#en,#ed){width:100%;padding:11px 13px;border:0;border-radius:11px;background:color-mix(in oklab,var(--ink) 10%,transparent);color:inherit;font:inherit;margin-bottom:14px;resize:none}#edit .tick{display:flex;gap:9px;align-items:center;font-weight:500}#ep{width:17px;height:17px;accent-color:var(--acc)}
+.dacts{display:flex;justify-content:flex-end;align-items:center;gap:8px;margin-top:20px}.quiet{padding:11px 16px;border-radius:20px;font-weight:600;color:var(--soft)}.quiet:hover{color:var(--ink);background:var(--hover)}.dacts .main-play{padding-inline:22px!important}
+dialog[open]{animation:pop .24s var(--ease)}
+/* pilihan banyak lagu */
+.selbar{position:fixed;left:50%;bottom:122px;z-index:6;display:flex;align-items:center;gap:2px;padding:6px 8px 6px 18px;border-radius:24px;background:var(--pop);color:var(--ink);box-shadow:0 16px 44px -10px var(--shade);opacity:0;visibility:hidden;transform:translate(-50%,16px);transition:transform .35s var(--ease),opacity .2s,visibility .3s}.selbar.on{opacity:1;visibility:visible;transform:translate(-50%,0)}.selbar b{margin-right:8px;font-weight:650;white-space:nowrap}.staged .selbar{display:none}
+.dragchip{position:fixed;left:-999px;top:0;padding:9px 15px;border-radius:18px;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:var(--ink);color:var(--field);font-weight:600}
+.toast{z-index:7;display:flex;align-items:center;gap:14px}.toast button{font-weight:750;text-decoration:underline;text-underline-offset:3px}.toast.ask.show{pointer-events:auto}.selbar.on~.toast{bottom:178px}
+.vol .ib{width:30px}.vol input{flex:none;width:58px}.dev{min-width:0;flex:0 1 auto}.dev span{overflow:hidden;text-overflow:ellipsis}.vol.off{opacity:.4}
+@media (max-width:1300px){.ext2 .dev span{max-width:110px;overflow:hidden;text-overflow:ellipsis}}
+@media (max-width:820px){.libtools,.side .chips,.libfind{display:none!important}.found{grid-template-columns:1fr}}
+
+.lx.set .ln{transition:none!important}.lold{position:absolute;top:0;left:clamp(20px,3vw,54px);right:clamp(24px,5vw,90px);pointer-events:none}
