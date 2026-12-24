@@ -1,6 +1,3 @@
-//! Alun di luar jendela utamanya: launcher, mini player, menu bar, dan tombol media.
-//! Semua isi dan aksinya tetap dimiliki jendela utama. Dari sini hanya dikirim kejadian `float-do`.
-
 use crate::smooth;
 use serde::Deserialize;
 use std::{cell::RefCell, sync::Mutex, time::Duration};
@@ -13,7 +10,6 @@ use tauri::{
 use tauri::image::Image;
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 
-/// `Alt+Space` di Windows milik menu jendela sistem
 const SHORTCUT: &str = if cfg!(windows) { "Alt+Shift+Space" } else { "Alt+Space" };
 
 #[derive(Default)]
@@ -44,7 +40,6 @@ pub fn show_main(app: &AppHandle) {
     }
 }
 
-/// Jendela melayang dibuat saat pertama dipakai, supaya Alun tetap ringan untuk yang tidak memakainya.
 fn floating(app: &AppHandle, name: &str, width: f64, height: f64) -> tauri::Result<WebviewWindow> {
     if let Some(w) = app.get_webview_window(name) {
         return Ok(w);
@@ -82,7 +77,6 @@ pub fn toggle_launcher(app: &AppHandle) -> tauri::Result<()> {
         return w.hide();
     }
     let w = floating(app, "launcher", 700.0, 680.0)?;
-    // Muncul di layar tempat kursor berada
     let screen = app.cursor_position().ok().and_then(|p| app.monitor_from_point(p.x, p.y).ok().flatten()).or(app.primary_monitor()?);
     if let Some(m) = screen {
         let (size, at, scale) = (m.size(), m.position(), m.scale_factor());
@@ -99,7 +93,6 @@ pub async fn launcher(app: AppHandle) -> Result<(), String> {
     toggle_launcher(&app).map_err(|e| e.to_string())
 }
 
-/// `at` adalah tempat terakhir mini player. Dipakai hanya kalau layarnya masih ada.
 #[tauri::command]
 pub async fn mini(app: AppHandle, on: bool, at: Option<(i32, i32)>) -> Result<(), String> {
     let run = || -> tauri::Result<()> {
@@ -132,13 +125,11 @@ pub fn show(app: AppHandle) {
     show_main(&app);
 }
 
-/// Pintasan yang benar-benar terpasang, atau kosong kalau sudah dipakai aplikasi lain.
 #[tauri::command]
 pub fn shortcut(shell: State<'_, Shell>) -> Option<&'static str> {
     shell.shortcut.lock().unwrap().then_some(if cfg!(windows) { "Alt Shift Space" } else { "⌥Space" })
 }
 
-/// Lagu dan posisinya, untuk menu bar dan panel media sistem.
 #[tauri::command]
 pub fn now(app: AppHandle, now: Now) {
     let _ = app.clone().run_on_main_thread(move || {
@@ -179,11 +170,10 @@ pub fn setup(app: &AppHandle) -> tauri::Result<()> {
     )?;
     *app.state::<Shell>().items.lock().unwrap() = Some((title, toggle));
     let tray = TrayIconBuilder::with_id("alun");
-    // Di macOS warnanya mengikuti menu bar
     #[cfg(target_os = "macos")]
     let tray = tray.icon_templated(Image::from_bytes(include_bytes!("../icons/tray.png"))?);
     #[cfg(not(target_os = "macos"))]
-    let tray = tray.icon(app.default_window_icon().cloned().expect("ikon aplikasi"));
+    let tray = tray.icon(app.default_window_icon().cloned().expect("app icon"));
     tray
         .tooltip("Alun")
         .menu(&menu)
@@ -216,7 +206,6 @@ pub fn setup(app: &AppHandle) -> tauri::Result<()> {
     Ok(())
 }
 
-/// Tombol media keyboard, Control Center, dan panel media Windows
 #[cfg(any(target_os = "macos", windows))]
 mod media {
     use super::*;
@@ -279,7 +268,7 @@ mod tests {
     use super::clip;
 
     #[test]
-    fn judul_panjang_dipotong_rapi() {
+    fn shortens_long_titles() {
         assert_eq!(clip("Amber, Juno"), "Amber, Juno");
         assert_eq!(clip(&"é".repeat(60)), format!("{}…", "é".repeat(42)));
     }

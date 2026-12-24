@@ -1,5 +1,3 @@
-// Login Spotify (PKCE, tanpa Client Secret) dan data asli untuk mockup.
-// Izin membaca dan mengubah koleksi serta mengendalikan pemutaran. Koleksi hanya diubah kalau pengguna menekan tombolnya. Token hanya ada di tab ini (sessionStorage) dan hilang saat tab ditutup.
 const SCOPES = 'streaming user-read-email user-read-private user-library-read playlist-read-private playlist-read-collaborative user-top-read user-read-recently-played user-read-playback-state user-read-currently-playing user-modify-playback-state user-library-modify playlist-modify-private playlist-modify-public user-follow-read user-follow-modify user-read-playback-position';
 const REDIRECT = 'http://127.0.0.1:4173/callback';
 const b64 = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -25,7 +23,6 @@ async function finishLogin() {
 }
 const stored = () => JSON.parse(sessionStorage.getItem('token') || 'null');
 const keep = (t, id, old) => sessionStorage.setItem('token', JSON.stringify({ t: t.access_token, scope: t.scope || old?.scope || '', r: t.refresh_token || old?.r, id, until: Date.now() + t.expires_in * 1000 - 60000 }));
-// Login Spotify berlaku satu jam, jadi diperpanjang diam-diam selama tab terbuka
 let renewing = null;
 const renew = () => renewing ||= (async () => {
   const x = stored(); if (!x?.r || !x.id || x.until - Date.now() > 240000) return;
@@ -34,7 +31,6 @@ const renew = () => renewing ||= (async () => {
 })().catch(() => {}).finally(() => { renewing = null; });
 const token = () => { const x = JSON.parse(sessionStorage.getItem('token') || 'null'); return x && x.until > Date.now() ? x.t : null; };
 
-// Jalur ke Spotify. Di aplikasi, login dan token diurus Rust (native.js). Di browser, diurus di sini.
 const webNet = {
   start: async () => { await finishLogin(); await renew(); return token() ? stored() : null; },
   session: stored, login, leave: async () => { sessionStorage.clear(); location.replace('/' + location.hash); },
@@ -48,11 +44,10 @@ async function api(path) {
   const { status, body } = await net.request('GET', path);
   if (status >= 200 && status < 300) return status === 204 ? null : body;
   throw Object.assign(Error(status === 0 ? 'You’re offline. Alun will catch up when you’re back.' : status === 401 ? 'Your Spotify session ended. Connect again.' : status === 404 ? 'Spotify doesn’t share this one.'
-    : status === 403 ? path.startsWith('/playlists/') ? 'Spotify doesn’t share this playlist’s songs. You can still play it.' : 'Spotify blocked this account. It needs Premium and must be added to your app in the dashboard.'
+    : status === 403 ? path.startsWith('/playlists/') ? 'Spotify doesn’t share this playlist’s songs. You can still play it.' : 'Spotify blocked this account. Ask the person who shared Alun with you to add your account’s email in the Spotify dashboard.'
     : status === 429 ? 'Spotify is limiting requests. Try again in a minute.' : `Spotify returned an error (${status}).`), { status });
 }
 
-/* ---------- warna dari cover asli ---------- */
 function toLch(r, g, b) {
   const f = v => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; r = f(r); g = f(g); b = f(b);
   const l = Math.cbrt(.4122 * r + .5363 * g + .0815 * b), m = Math.cbrt(.2119 * r + .6807 * g + .1074 * b), s = Math.cbrt(.0883 * r + .2817 * g + .63 * b);
@@ -67,18 +62,16 @@ async function colour(c) {
     for (let i = 0; i < d.length; i += 4) { const [L, C, H] = toLch(d[i], d[i + 1], d[i + 2]), b = bins[Math.floor(H / 20) % 18], w = C * (L > .12 && L < .97 ? 1 : .2); b[0] += w; b[1] += w * H; b[2] += w * C; all += C; light += L; }
     c.l = light / (n * n);
     const top = bins.filter(b => b[0] > 0).sort((a, b) => b[0] - a[0]), hue = b => b[1] / b[0], mean = all / (n * n);
-    if (!top.length || mean < .012) return Object.assign(c, { h: 80, c: .012, h2: 80 }); // cover hitam putih
+    if (!top.length || mean < .012) return Object.assign(c, { h: 80, c: .012, h2: 80 });
     const far = top.find(b => Math.abs(((hue(b) - hue(top[0]) + 540) % 360) - 180) > 40 && b[0] > top[0][0] * .12);
     Object.assign(c, { h: hue(top[0]), c: Math.min(.12, Math.max(.03, top[0][2] / top[0][0])), h2: hue(far || top[0]) });
-  } catch { /* tanpa izin baca piksel: tetap warna netral */ }
+  } catch {  }
 }
 
-/* ---------- ubah data Spotify ke bentuk mockup ---------- */
 function cover(id, images) {
   if (COVERS[id]) return id;
   if (!images?.length) return 'none';
   const by = [...images].sort((a, b) => (a.width || 300) - (b.width || 300));
-  // Warnanya baru dihitung saat cover ini akan dipakai (lihat prep)
   COVERS[id] = { src: (by.find(i => (i.width || 300) >= 300) || by.at(-1)).url, tiny: by[0].url, hd: by.at(-1).url, h: 80, c: .012, h2: 80, get job() { return this.did ||= colour(this); } }; return id;
 }
 let blanks = 0;
@@ -95,7 +88,6 @@ function episode(e, show) {
 }
 const uniq = a => [...new Set(a.filter(Boolean))];
 const plain = s => new DOMParser().parseFromString(s || '', 'text/html').body.textContent.trim();
-// Data yang sama bisa datang beberapa kali. Yang lebih lengkap melengkapi yang lama.
 const list0 = o => { const p = LISTS[o.id]; if (p) { for (const k in o) if (p[k] == null || p[k] === '' || (k === 'cover' && p.cover === 'none')) p[k] = o[k]; } else LISTS[o.id] = { tracks: [], own: true, ...o }; return o.id; };
 const artistOf = a => list0({ id: a.id, kind: 'Artist', name: a.name, by: 'Artist', cover: cover(a.id, a.images), get: async () => {
   loadDisco(a.id, 'album'); const [full, r] = await Promise.all([a.images ? null : api('/artists/' + a.id).catch(() => null), api('/search?' + new URLSearchParams({ q: `artist:"${LISTS[a.id].name}"`, type: 'track', limit: 10 }))]);
@@ -125,7 +117,7 @@ async function loadTop(r) {
 
 async function loadSpotify() {
   say('Loading your library…');
-  const soft = p => api(p).catch(e => { if (!net.session() || e.status === 0) throw e; return null; }); // satu bagian gagal, sisanya tetap jalan
+  const soft = p => api(p).catch(e => { if (!net.session() || e.status === 0) throw e; return null; });
   const me = ME = await api('/me');
   const [saved, lists, albums, artists, tops, recent, queue, follows, shows] = await Promise.all(['/me/tracks?limit=50', '/me/playlists?limit=50', '/me/albums?limit=50', '/me/top/artists?limit=20&time_range=short_term', '/me/top/tracks?limit=50&time_range=short_term', '/me/player/recently-played?limit=50', '/me/player/queue', '/me/following?type=artist&limit=50', '/me/shows?limit=50'].map(soft));
   if (!saved && !lists && !recent) throw Error('Couldn’t load your library. Try again in a minute.');
@@ -147,21 +139,18 @@ async function loadSpotify() {
   HOME.rows = [['', '', uniq([...ctx, ...pl]).slice(0, 6)], ['', '', ar.slice(0, 7)], ['', '', al.slice(0, 12)]];
   Object.assign(S, { live: true, now, playing: false, pos: 0, queue: q.length ? q.slice(0, 20) : LISTS.liked.tracks.filter(x => x !== now).slice(0, 20), recent: rec.filter(x => x !== now), hist: [{ v: 'home' }], hi: 0, ctx: null, res: null });
   await prep(nowCover()); sizes.clear(); lastView = ''; lastV = null; render(); follow(); know([now, ...rec, ...top]);
-  // Sisa koleksi yang panjang menyusul di belakang layar
   for (const [r, path, make] of [[lists, '/me/playlists', playlistOf], [albums, '/me/albums', i => albumOf(i.album)], [shows, '/me/shows', i => showOf(i.show)]])
     for (let x = r, off = 50; x?.next && off < 1000; off += 50) { x = await soft(`${path}?limit=50&offset=${off}`); const ids = (x?.items || []).filter(Boolean).map(make).filter(id => !SIDE.includes(id)); SIDE.push(...ids); ids.forEach(id => S.have.add(id)); render(); }
   for (let x = follows?.artists, n = 0; x?.next && x.cursors?.after && n < 10; n++) { x = (await soft('/me/following?type=artist&limit=50&after=' + x.cursors.after))?.artists; const ids = (x?.items || []).map(artistOf).filter(id => !SIDE.includes(id)); SIDE.push(...ids); ids.forEach(id => S.have.add(id)); render(); }
 }
 const ctxOf = c => c?.uri ? c.uri.endsWith(':collection') ? 'liked' : c.uri.split(':').pop() : null;
 
-// Tanyakan ke Spotify lagu mana yang sudah disukai, supaya tanda hatinya benar
 async function know(ids) {
   ids = uniq(ids).filter(id => !S.asked.has(id) && TRACKS[id]?.uri); if (!ids.length || !S.live) return; ids.forEach(id => S.asked.add(id));
   let dirty = false; for (const c of chunk(ids, 40)) try { (await api('/me/library/contains?' + new URLSearchParams({ uris: c.map(uriOf).join(',') })))?.forEach((yes, i) => { if (yes) { S.liked.add(c[i]); dirty = true; } }); } catch { c.forEach(id => S.asked.delete(id)); }
   if (dirty) settle();
 }
 
-// Isi playlist, album, dan artis diambil saat dibuka, per 50 lagu. `all` mengambil semuanya, `more` hanya halaman berikutnya.
 async function fill(id, all, more) {
   const p = LISTS[id]; if (!S.live || !p?.get) return; if (p.busy) { await p.busy; if (!all) return; }
   if (p.done || (p.tracks.length && !all && !more)) return;
@@ -173,7 +162,7 @@ async function fill(id, all, more) {
     if (first && view().id === id) enter(); if (view().id === id || !first) render();
   } while (all && need()); })(); await p.busy; p.busy = null;
   if (view().id === id) rewin();
-  const uri = KIND[p.kind] && id !== 'liked' && !mine(p) && !S.have.has(id) && !p.asked && uriList(p); // sudah disimpan atau belum?
+  const uri = KIND[p.kind] && id !== 'liked' && !mine(p) && !S.have.has(id) && !p.asked && uriList(p);
   if (uri) { p.asked = true; api('/me/library/contains?' + new URLSearchParams({ uris: uri })).then(([yes]) => { if (yes) { S.have.add(id); render(); } }).catch(() => {}); }
 }
 let searchT, seq = 0;
@@ -181,7 +170,7 @@ const TYPES = { tracks: 'track', artists: 'artist', albums: 'album', playlists: 
 function remote(q) {
   clearTimeout(searchT); q = q.trim(); const n = ++seq; if (!S.live || !q) return;
   searchT = setTimeout(async () => {
-    try { const r = await api('/search?' + new URLSearchParams({ q, type: Object.values(TYPES).join(','), limit: 10, best_match: true })); if (n !== seq) return; // jawaban lama jangan menimpa yang baru
+    try { const r = await api('/search?' + new URLSearchParams({ q, type: Object.values(TYPES).join(','), limit: 10, best_match: true })); if (n !== seq) return;
       const res = { q: q.toLowerCase(), more: {} }; for (const k in TYPES) { res[k] = uniq((r[k]?.items || []).filter(Boolean).map(MAKE[k])); res.more[k] = r[k]?.next ? 10 : 0; }
       const b = r.best_match?.items?.[0], kind = b && Object.keys(TYPES).find(k => TYPES[k] === b.type); res.best = kind ? [kind === 'tracks' ? 'song' : 'list', MAKE[kind](b)] : res.artists[0] ? ['list', res.artists[0]] : res.tracks[0] ? ['song', res.tracks[0]] : null;
       res.lists = [...res.artists.slice(0, 3), ...res.albums.slice(0, 4), ...res.playlists.slice(0, 3)]; S.res = res; know(res.tracks);
@@ -195,8 +184,7 @@ async function moreFound() {
   r.busy = false; if (view().v === 'search') { render(); rewin(); }
 }
 
-/* ---------- jendela "Connect Spotify" ---------- */
-$('#cid').value = window.CLIENT_ID || localStorage.getItem('clientId') || ''; // local.js tidak ikut ke git
+$('#cid').value = window.CLIENT_ID || localStorage.getItem('clientId') || '';
 $('#setup').hidden = !!window.CLIENT_ID;
 const enterSpotify = async () => { const load = loadSpotify(); load.then(() => window.nativeNet && speakUp(), () => {}); await load; say(''); $('#connect').close(); };
 $('#cform').addEventListener('submit', async e => {
@@ -206,31 +194,28 @@ $('#cform').addEventListener('submit', async e => {
   try { if (await net.login(id)) await enterSpotify(); } catch (x) { if (x.message) say(x.message); }
 });
 (async () => {
-  if (location.hostname === 'localhost' && !window.nativeNet) return location.replace(location.href.replace('localhost', '127.0.0.1')); // Spotify menolak "localhost"
+  if (location.hostname === 'localhost' && !window.nativeNet) return location.replace(location.href.replace('localhost', '127.0.0.1'));
   try { if (await net.start()) await enterSpotify(); }
   catch (e) { if (e.status === 0) return offline(); $('#connect').showModal(); say(e.message); }
 })();
-// Aplikasi dibuka tanpa internet: coba lagi sendiri sampai tersambung
 function offline() { toast('You’re offline. Alun will load your library when you’re back.'); const again = async () => { removeEventListener('online', again); clearTimeout(t); try { await enterSpotify(); } catch (e) { if (e.status === 0) offline(); else { $('#connect').showModal(); say(e.message); } } }; const t = setTimeout(again, 8000); addEventListener('online', again); }
 
-/* ---------- ikut dan kendalikan pemutaran Spotify yang asli ---------- */
 let hush = 0, polling = 0, heardAt = -1e9, stale = null, qFor = null;
 async function follow() {
   clearTimeout(polling); if (!S.live || !net.session() || S.free) return;
   let wait = 4000;
-  if (window.speaker?.active && performance.now() - heardAt < 20000) wait = 12000; // Soloist sudah memberi kabar sendiri
+  if (window.speaker?.active && performance.now() - heardAt < 20000) wait = 12000;
   else if ((!document.hidden || window.afloat) && performance.now() > hush) try {
     const sent = performance.now(), p = await api('/me/player?additional_types=track,episode');
-    if (performance.now() > hush && !clock.held && !(window.speaker?.active && p?.device?.name !== 'Alun')) if (adopt(p, (performance.now() - sent) / 2000) === 'lagi') wait = 700;
+    if (performance.now() > hush && !clock.held && !(window.speaker?.active && !isAlun(p?.device?.name))) if (adopt(p, (performance.now() - sent) / 2000) === 'again') wait = 700;
   } catch (e) { if (!net.session()) { S.remote = false; return toast(e.message); } wait = 15000; }
   const left = TRACKS[S.now].sec - S.pos; if (S.remote && S.playing && left < 4) wait = Math.max(500, left * 1000 + 350);
   polling = setTimeout(follow, wait);
 }
 function adopt(p, lag) {
   if (S.free) return; const id = p?.known || track(p?.item); if (!id) { S.remote = false; return; }
-  // Sesaat setelah tombol ditekan, Spotify masih melaporkan lagu lama. Abaikan supaya tema tidak bolak-balik.
   if (stale && id !== stale.id) stale = null;
-  if (stale && id !== S.now && performance.now() < stale.until) { hush = 0; return 'lagi'; }
+  if (stale && id !== S.now && performance.now() < stale.until) { hush = 0; return 'again'; }
   S.wasOn = p.is_playing; const pos = (p.progress_ms || 0) / 1000 + (p.is_playing ? lag : 0), fresh = id !== S.now;
   let dirty = fresh || p.is_playing !== S.playing || (p.device?.name && p.device.name !== S.device) || p.shuffle_state !== S.shuffle || p.repeat_state !== S.repeat || (p.device?.supports_volume === false) !== !!S.novol || ctxOf(p.context) !== S.ctx;
   if (fresh) { S.recent = [S.now, ...S.recent.filter(x => x !== S.now && x !== id)].slice(0, 50); S.queue = S.queue.filter(x => x !== id); way = 1; S.now = id; know([id]); }
@@ -249,14 +234,13 @@ const uriOf = id => TRACKS[id]?.uri || `spotify:track:${id}`;
 let told = false;
 async function sendCmd(what, a, ctx) {
   if (S.free) return window.freeNet.send(what, a);
-  const quick = window.speaker?.active && S.remote; // suara keluar dari Alun sendiri: perintahnya langsung, tidak lewat internet
+  const quick = window.speaker?.active && S.remote;
   if (!quick && !net.session()?.scope?.includes('user-modify-playback-state')) { if (!told) { told = true; toast('Disconnect and log in again to control playback'); } return; }
   hush = performance.now() + 1500; clearTimeout(polling);
   if (what === 'add') hush = 0; if (['play', 'next', 'prev'].includes(what) && S.recent[0] !== S.now) stale = { id: what === 'prev' ? S.queue[0] : S.recent[0], until: performance.now() + 6000 };
   if (quick && await window.speaker.send(what, what === 'seek' ? Math.round(a * 1000) : a)) { hush = 0; polling = setTimeout(follow, 4000); return; }
   const q = o => '?' + new URLSearchParams(o);
-  // Tidak ada yang sedang berbunyi di tempat lain dan pengguna tidak memilih perangkat lain: suaranya keluar dari Alun
-  const here = window.speaker?.ready && !window.speaker.active && (!S.remote || !S.wasOn) && (!S.chosen || S.chosen === 'Alun') ? window.speaker.id : null;
+  const here = window.speaker?.ready && !window.speaker.active && (!S.remote || !S.wasOn) && (!S.chosen || isAlun(S.chosen)) ? window.speaker.id : null;
   const run = async (dev = {}) => {
     const l = LISTS[ctx];
     if (what === 'play') return command('PUT', '/me/player/play' + (dev.device_id ? q(dev) : ''), KIND[l?.kind] && ctx !== 'liked' && l.kind !== 'Artist' && !l.q && !l.sort ? { context_uri: uriList(l), offset: { uri: uriOf(a) } } : { uris: [a, ...S.queue].slice(0, 100).map(uriOf) });
@@ -275,8 +259,8 @@ async function sendCmd(what, a, ctx) {
   catch (e) {
     try {
       if (e.status !== 404 || !['play', 'resume', 'context'].includes(what)) throw e;
-      const d = (await api('/me/player/devices'))?.devices?.filter(x => !x.is_restricted).sort((x, y) => (y.name === 'Alun') - (x.name === 'Alun'))[0]; if (!d) throw e; await run({ device_id: d.id });
-    } catch (x) { if (x.status === 404 && window.speaker?.blocked && !window.speaker.ready) toast('Nothing to play on yet', 'Set up sound', ACT.sound); else toast(x.status === 404 ? 'Open Spotify on your phone or computer, then press play' : x.why === 'PREMIUM_REQUIRED' ? 'Spotify needs Premium for this' : 'Spotify didn’t accept that. Try again.'); }
+      const d = (await api('/me/player/devices'))?.devices?.filter(x => !x.is_restricted).sort((x, y) => isAlun(y.name) - isAlun(x.name))[0]; if (!d) throw e; await run({ device_id: d.id });
+    } catch (x) { if (x.status === 404 && window.speaker?.blocked && !window.speaker.ready) toast('Nothing to play on yet', 'Set up the player', ACT.sound); else toast(x.status === 404 ? 'Open Spotify on your phone or computer, then press play' : x.why === 'PREMIUM_REQUIRED' ? 'Spotify needs Premium for this' : 'Spotify didn’t accept that. Try again.'); }
   }
   polling = setTimeout(follow, 1600);
 }

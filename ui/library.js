@@ -1,4 +1,3 @@
-// Koleksi, daftar lagu, pencarian, menu, dan perubahan yang disimpan ke Spotify.
 const KIND = { Playlist: 'playlist', Album: 'album', Artist: 'artist', Podcast: 'show' };
 const uriList = p => `spotify:${KIND[p.kind]}:${p.id}`;
 const linkOf = (type, id) => id === 'liked' ? 'https://open.spotify.com/collection/tracks' : `https://open.spotify.com/${type}/${encodeURIComponent(id)}`;
@@ -19,18 +18,14 @@ Object.assign(I, {
   mute: '<path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z"/><path class="l" d="m15.500 9.500 5 5M20.500 9.500l-5 5"/>', once: '<path class="l" d="M4 11V9.500A3.500 3.500 0 0 1 7.500 6H19M16 3l3 3-3 3M20 13v1.500a3.500 3.500 0 0 1-3.500 3.500H5M8 21l-3-3 3-3M11 10.500l1.500-1v5"/>',
 });
 
-// Untuk playlist yang belum punya cover
 const NOART = COVERS.none = { src: 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" fill="#77736d"/><g fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="1.200"><path d="M10 15.500V7.500l5.500-1v8"/><circle cx="8.500" cy="15.500" r="1.500"/><circle cx="14" cy="14.500" r="1.500"/></g></svg>'), h: 80, c: .012, h2: 80 };
 
-/* ---------- nama yang bisa diklik ---------- */
 const artId = n => Object.values(LISTS).find(p => p.kind === 'Artist' && p.name === n)?.id;
 const albId = t => t.al || Object.values(LISTS).find(p => p.kind === 'Album' && p.name === t.album)?.id;
 const people = t => t.ep ? [{ id: t.al, name: t.artist, show: true }] : t.ars || t.artist.split(', ').map(name => ({ id: artId(name), name }));
-// Di dalam baris lagu (sebuah tombol) dipakai span. Dari keyboard, tujuan yang sama ada di menu lagu.
 const who = (t, tag = 'span') => people(t).map(a => a.id ? `<${tag} class="lnk" data-act="${a.show ? 'show' : 'artist'}:${a.id}">${esc(a.name)}</${tag}>` : esc(a.name)).join(', ');
 const where = t => albId(t) ? `<span class="lnk" data-act="${t.ep ? 'show' : 'album'}:${albId(t)}">${esc(t.album)}</span>` : esc(t.album);
 
-/* ---------- kiri ---------- */
 const songs = n => many(n, 'song');
 const sub = p => p.kind === 'Artist' ? 'Artist' : p.kind === 'Album' ? `${kindOf(p)} by ${esc(p.by)}` : p.kind === 'Podcast' ? `Podcast by ${esc(p.by)}` : p.own ? songs(p.total ?? p.tracks.length) : `By ${esc(p.by)}`;
 function shelf() {
@@ -48,7 +43,6 @@ function side() {
   ${l.length ? `<ul class="lib">${l.map(id => { const p = LISTS[id]; return `<li data-id="${id}"><button data-act="open:${id}" data-k="s-${id}" title="${esc(p.name)}" ${cur.id === id ? 'aria-current="page"' : ''}>${cov(p.cover)}<span class="nm">${S.ctx === id ? `<i class="here">${ic('vol')}</i>` : ''}${esc(p.name)}</span><span class="sub">${sub(p)}</span></button></li>`; }).join('')}</ul>` : `<p class="empty">Nothing in your library matches “${esc(S.lq)}”.</p>`}`;
 }
 
-/* ---------- baris lagu. Daftar panjang hanya menggambar baris yang terlihat ---------- */
 const ROW = 58; let win = [0, 44], rowsNow = null;
 const when = d => { const n = (Date.now() - new Date(d)) / 864e5; return n < 1 ? 'Today' : n < 2 ? 'Yesterday' : n < 7 ? `${Math.floor(n)} days ago` : new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }); };
 function row(id, i, ctx, o) {
@@ -59,7 +53,6 @@ function rowsOf(ids, ctx, o = {}) {
   const long = ids.length > 60, a = long ? clamp(win[0], 0, ids.length - 30) : 0, b = long ? clamp(win[1], a + 30, ids.length) : ids.length; rowsNow = { ids, ctx, o };
   return `<ol class="tracks${o.album ? ' plainrows' : ''}${o.at ? ' dated' : ''}" style="padding:${a * ROW}px 0px ${(ids.length - b) * ROW}px">${ids.slice(a, b).map((id, i) => row(id, a + i, ctx, o)).join('')}</ol>`;
 }
-// Hitung baris yang perlu ada untuk posisi gulir sekarang, dan ambil halaman berikutnya kalau hampir habis
 function rewin(force) {
   const ol = $('.view .tracks'), m = $('.main'), h = m.clientHeight;
   if (ol && rowsNow && rowsNow.ids.length > 60) {
@@ -71,7 +64,6 @@ function rewin(force) {
 }
 let winRaf = 0; $('.main').addEventListener('scroll', () => { winRaf ||= requestAnimationFrame(() => { winRaf = 0; rewin(); }); }, { passive: true });
 
-/* ---------- playlist, album, artis, podcast ---------- */
 const SORTS = { '': 'Playlist order', title: 'Title', artist: 'Artist', album: 'Album', added: 'Recently added', time: 'Length' };
 function shownOf(p) {
   let l = p.tracks; const q = (p.q || '').trim().toLowerCase();
@@ -109,7 +101,6 @@ function list(id) {
 const card = id => { const p = LISTS[id]; return `<li class="card" data-id="${id}"><button class="open" data-act="open:${id}" data-k="c-${id}">${cov(p.cover, 'big')}<span class="nm">${esc(p.name)}</span><span class="sub">${p.kind === 'Album' ? [p.date?.slice(0, 4), esc(p.by)].filter(Boolean).join(', ') : sub(p)}</span></button>${btn(`playlist:${id}`, 'play', `Play ${p.name}`, { cls: 'go', k: `cp-${id}` })}</li>`; };
 const pick = (id, ctx) => { const t = TRACKS[id]; return `<li class="${id === S.now ? 'on' : ''}" data-id="${id}"><button data-act="play:${id}:${ctx}" data-k="k-${ctx}-${id}">${cov(t.cover)}<span class="ti"><span class="nm">${esc(t.title)}</span><span class="sub">${who(t)}</span></span></button></li>`; };
 
-/* ---------- yang paling sering diputar ---------- */
 const RANGES = { short_term: 'Last 4 weeks', medium_term: 'Last 6 months', long_term: 'Last year' }, TOPS = {};
 const topOf = r => S.live ? TOPS[r] : { tracks: LISTS.liked.tracks, artists: HOME.rows[1][2] };
 function topPage() {
@@ -118,7 +109,6 @@ function topPage() {
   ${!t ? skeleton : `${t.artists.length ? `<section><h2>Artists</h2><ul class="row">${t.artists.map(card).join('')}</ul></section>` : ''}<section><h2>Songs</h2>${t.tracks.length ? rowsOf(t.tracks, 'top-' + S.range) : '<p class="empty">Spotify has nothing for this period yet.</p>'}</section>`}`;
 }
 
-/* ---------- pencarian ---------- */
 const TABS = { all: 'All', tracks: 'Songs', artists: 'Artists', albums: 'Albums', playlists: 'Playlists', shows: 'Podcasts' };
 function find(q) {
   q = q.trim().toLowerCase(); if (S.res?.q === q) return S.res; if (!q) return { tracks: [], lists: [] };
@@ -127,7 +117,7 @@ function find(q) {
 }
 function best([what, id]) {
   const song = what === 'song', o = song ? TRACKS[id] : LISTS[id];
-  return `<div class="best"><button class="open" data-act="${song ? `play:${id}:cari` : `open:${id}`}" data-k="best">${rec(o.cover, song && id === S.now && S.playing)}<span class="nm">${esc(song ? o.title : o.name)}</span><span class="sub">${song ? `Song by ${esc(o.artist)}` : sub(o)}</span></button></div>`;
+  return `<div class="best"><button class="open" data-act="${song ? `play:${id}:search` : `open:${id}`}" data-k="best">${rec(o.cover, song && id === S.now && S.playing)}<span class="nm">${esc(song ? o.title : o.name)}</span><span class="sub">${song ? `Song by ${esc(o.artist)}` : sub(o)}</span></button></div>`;
 }
 function search(q) {
   const past = store.get('past', []);
@@ -135,19 +125,17 @@ function search(q) {
   const r = find(q), any = r.tracks.length || r.lists.length, t = S.stab;
   if (!any) return S.live && r.local ? `<h1>${esc(q)}</h1>${skeleton}` : `<h1>Nothing for “${esc(q)}”</h1><p class="empty">Check the spelling, or try just the artist’s name.</p>`;
   const tabs = `<div class="chips sec" role="group" aria-label="Show">${Object.entries(TABS).filter(([k]) => k === 'all' || r[k].length).map(([k, v]) => chip('stab:' + k, v, t === k)).join('')}</div>`, sect = (k, ul = 'row') => r[k].length ? `<section><h2>${TABS[k]}</h2><ul class="${ul}">${r[k].slice(0, 10).map(card).join('')}</ul></section>` : '';
-  if (t !== 'all' && r[t]) return `<h1>${esc(q)}</h1>${tabs}${t === 'tracks' ? rowsOf(r.tracks, 'cari') : `<ul class="row wrap">${r[t].map(card).join('')}</ul>`}${r.busy ? '<p class="empty more">Loading more…</p>' : ''}`;
-  return `<h1>${esc(q)}</h1>${tabs}<div class="found">${r.best ? `<section><h2>Top result</h2>${best(r.best)}</section>` : ''}${r.tracks.length ? `<section><h2>Songs</h2>${rowsOf(r.tracks.slice(0, 5), 'cari', { album: false })}</section>` : ''}</div>${sect('artists')}${sect('albums')}${sect('playlists')}${sect('shows')}`;
+  if (t !== 'all' && r[t]) return `<h1>${esc(q)}</h1>${tabs}${t === 'tracks' ? rowsOf(r.tracks, 'search') : `<ul class="row wrap">${r[t].map(card).join('')}</ul>`}${r.busy ? '<p class="empty more">Loading more…</p>' : ''}`;
+  return `<h1>${esc(q)}</h1>${tabs}<div class="found">${r.best ? `<section><h2>Top result</h2>${best(r.best)}</section>` : ''}${r.tracks.length ? `<section><h2>Songs</h2>${rowsOf(r.tracks.slice(0, 5), 'search', { album: false })}</section>` : ''}</div>${sect('artists')}${sect('albums')}${sect('playlists')}${sect('shows')}`;
 }
 const remember = () => { const q = view().v === 'search' ? view().q.trim() : $('#launch').open ? $('#lq').value.trim() : ''; if (q.length > 1) store.set('past', [q, ...store.get('past', []).filter(x => x.toLowerCase() !== q.toLowerCase())].slice(0, 8)); };
 
-/* ---------- baris meluncur ke tempat barunya ---------- */
 function flip(sel, fn) {
   const m = new Map(); document.querySelectorAll(sel).forEach(el => m.set(el.dataset.id, el.getBoundingClientRect().top)); fn();
   document.querySelectorAll(sel).forEach(el => { const y = m.get(el.dataset.id); if (y == null) return void move(el, [{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 360 }); const d = y - el.getBoundingClientRect().top; if (Math.abs(d) > 1) move(el, [{ transform: `translateY(${clamp(d, -700, 700)}px)` }, { transform: 'none' }], { duration: 440 }); });
 }
 let enterT; const enter = () => { const v = $('.view'); v.classList.add('enter'); clearTimeout(enterT); enterT = setTimeout(() => v.classList.remove('enter'), 950); };
 
-/* ---------- menyimpan perubahan. Tampil dulu, dibatalkan kalau Spotify menolak ---------- */
 const NEED = { lib: 'user-library-modify', pl: 'playlist-modify-private', follow: 'user-follow-modify' };
 function may(what) {
   if (!S.live || net.session()?.scope?.includes(NEED[what])) return true;
@@ -194,7 +182,6 @@ async function moveIn(pid, from, to) {
   await commit(() => { p.tracks = was; }, ['PUT', `/playlists/${pid}/items`, { range_start: from, insert_before: to }]);
 }
 
-/* ---------- jendela kecil: buat, ubah, hapus playlist ---------- */
 let editing = null;
 function edit(id, ids) {
   if (!may('pl')) return; const p = LISTS[id]; editing = { id, ids };
@@ -215,7 +202,6 @@ function erase(id) {
     if (await commit(() => { SIDE.splice(0, SIDE.length, ...was); S.have.add(id); }, ...byUris('DELETE', [uriList(p)]))) { S.hist = S.hist.filter((h, i) => h.id !== id || i === S.hi); S.hi = S.hist.length - 1; render(); toast(`${p.name} deleted`); } });
 }
 
-/* ---------- menu ---------- */
 let items = [];
 function menu(list, at, title) {
   const m = $('#ctx'); items = list.filter(Boolean);
@@ -236,7 +222,7 @@ const share = (type, id) => S.live ? [{ icon: 'link', label: 'Copy link', do: ()
 function songMenu(ids, at) {
   const one = ids.length === 1, id = ids[0], t = TRACKS[id], v = view(), p = v.v === 'list' && LISTS[v.id], inside = p && (mine(p) || p.id === 'liked') && ids.every(x => p.tracks.includes(x)), all = ids.every(x => S.liked.has(x)), ppl = t.ep ? [] : people(t).filter(a => a.id);
   menu([
-    one && id !== S.now && { icon: 'play', label: 'Play', do: () => ACT.play(id, 'cari') }, { icon: 'queue', label: 'Add to queue', do: () => queueUp(ids) },
+    one && id !== S.now && { icon: 'play', label: 'Play', do: () => ACT.play(id, 'search') }, { icon: 'queue', label: 'Add to queue', do: () => queueUp(ids) },
     { icon: 'plus', label: 'Add to playlist', sub: () => pickList(ids) }, { icon: 'heart', label: all ? 'Remove from Liked songs' : 'Add to Liked songs', do: () => setLiked(ids, !all) },
     inside && mine(p) && { icon: 'trash', label: 'Remove from this playlist', do: () => dropFrom(p.id, ids) }, '-',
     one && ppl.length === 1 && { icon: 'person', label: 'Go to artist', do: () => visit('Artist', ppl[0].id, ppl[0].name) }, one && ppl.length > 1 && { icon: 'person', label: 'Go to artist', sub: () => menu(ppl.map(a => ({ icon: 'person', label: a.name, do: () => visit('Artist', a.id, a.name) })), null, 'Go to artist') },
@@ -257,7 +243,6 @@ document.addEventListener('contextmenu', e => {
   if (s) { const id = s.dataset.id || S.now; songMenu(S.sel.has(id) ? [...S.sel] : [id], at); } else listMenu(l.dataset.id, at);
 });
 
-/* ---------- waktu tidur ---------- */
 const sleepMenu = () => menu([...[15, 30, 45, 60].map(m => ({ icon: 'timer', label: `${m} minutes`, do: () => { S.sleep = Date.now() + m * 6e4; render(); toast(`Music stops in ${m} minutes`); } })), { icon: 'disc', label: 'End of this song', do: () => { S.sleep = 'song'; render(); toast('Music stops after this song'); } }, S.sleep && { icon: 'close', label: 'Turn off', do: () => { S.sleep = null; render(); } }], null, 'Sleep timer');
 function drowsy() {
   if (!S.sleep) return; const due = S.sleep === 'song' ? S.pos >= TRACKS[S.now].sec - 1 : Date.now() >= S.sleep;
@@ -265,7 +250,6 @@ function drowsy() {
 }
 const sleepLeft = () => S.sleep === 'song' ? 'After this song' : `${Math.ceil((S.sleep - Date.now()) / 6e4)} min`;
 
-/* ---------- pilih banyak lagu: ⌘ klik, ⇧ klik, ⌘A ---------- */
 let anchor = null;
 document.addEventListener('click', e => {
   const li = (e.metaKey || e.ctrlKey || e.shiftKey) && e.target.closest('.tracks li'); if (!li) return; e.preventDefault(); e.stopPropagation(); const id = li.dataset.id, ids = rowsNow.ids;
@@ -277,7 +261,6 @@ function selbar() {
   paint('.selbar', `<b>${songs(n)}</b>${btn('selpl', 'plus', 'Add to playlist')}${btn('selq', 'queue', 'Add to queue')}${btn('sellike', 'heart', 'Add to Liked songs')}${mine(p) || p?.id === 'liked' ? btn('seldrop', 'trash', `Remove from ${p.name}`) : ''}${btn('selx', 'close', 'Clear selection')}`);
 }
 
-/* ---------- seret lagu ke playlist, atau ke urutan baru ---------- */
 let dt = null, dtTo = null;
 const target = e => { const b = e.target.closest?.('.lib li'), p = LISTS[b?.dataset.id]; return dt && (mine(p) || p?.id === 'liked') ? [b.firstElementChild, p.id] : null; };
 const undrop = () => document.querySelectorAll('.drop,.above,.below').forEach(x => x.classList.remove('drop', 'above', 'below'));
@@ -291,7 +274,6 @@ document.addEventListener('dragover', e => {
 document.addEventListener('drop', e => { if (!dt) return; const t = target(e); if (t) { e.preventDefault(); addTo(t[1], dt); S.sel.clear(); } else if (dtTo != null) { e.preventDefault(); moveIn(view().id, dt.from, dtTo); } });
 document.addEventListener('dragend', () => { dt = dtTo = null; document.body.classList.remove('dragging'); undrop(); });
 
-/* ---------- aksi ---------- */
 function visit(kind, id, name) { LISTS[id] ||= S.live ? { Artist: artistOf, Album: albumOf, Podcast: showOf }[kind]({ id, name }) && LISTS[id] : null; if (LISTS[id]) ACT.open(id); }
 async function queueUp(ids, el) {
   ids = ids.filter(id => !TRACKS[id].gone); if (!ids.length) return; if (el) fly(el, ids[0]); S.qn ??= 0; S.queue.splice(S.qn, 0, ...ids); S.qn += ids.length; S.sel.clear(); render(); toast(`${ids.length === 1 ? TRACKS[ids[0]].title : songs(ids.length)} added to queue`);
@@ -317,5 +299,4 @@ document.addEventListener('input', e => {
   const t = e.target; if (t.id === 'lf') { S.lq = t.value; render(); }
   if (t.id === 'pq') { const id = view().id, p = LISTS[id]; p.q = t.value; win = [0, 44]; render(); if (p.q.trim() && p.get && !p.done) { clearTimeout(t.w); t.w = setTimeout(() => fill(id, true), 300); } }
 });
-// Sebelum pindah dari hasil pencarian, kata yang dicari diingat
 document.addEventListener('click', e => { if (e.target.closest('.view [data-act^=play],.view [data-act^=open],#ll [data-act]')) remember(); }, true);

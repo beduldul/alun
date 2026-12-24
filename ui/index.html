@@ -1,11 +1,11 @@
 <!DOCTYPE html>
-<html lang="en" data-arah="alun">
+<html lang="en" data-look="alun">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Alun</title>
-<link rel="stylesheet" href="style.css?v=16">
-<link rel="stylesheet" href="alun.css?v=16">
+<link rel="stylesheet" href="style.css?v=18">
+<link rel="stylesheet" href="alun.css?v=18">
 </head>
 <body>
 <div class="app">
@@ -57,24 +57,25 @@
 </form></dialog>
 <dialog id="sure" aria-labelledby="stitle"><h2 id="stitle"></h2><p id="stext"></p><div class="dacts"><button class="quiet" data-act="shut">Cancel</button><button class="main-play">Delete</button></div></dialog>
 <dialog id="sound" aria-labelledby="sotitle">
-  <h2 id="sotitle">Play sound in Alun</h2>
+  <h2 id="sotitle">Get lossless sound</h2>
+  <p class="fine">Alun already plays without this. Lossless uses Soloist, Spotify’s own player, and works with Premium.</p>
   <ol class="steps">
-    <li><h3>Get the player</h3><p id="s1t">It’s called Soloist and it’s made by Spotify. Alun downloads it straight from them.</p><button class="main-play" id="s1b">Download</button><i class="meter" hidden><b></b></i></li>
+    <li><h3>Get the player</h3><p id="s1t">Alun downloads Soloist straight from Spotify.</p><button class="main-play" id="s1b">Download</button><i class="meter" hidden><b></b></i></li>
     <li><h3>Add your key</h3><p>Create a Soloist key on <a href="https://developer.spotify.com/dashboard/soloist">Spotify’s page</a> and paste it here. Alun passes it to the player and never shows it again.</p><form id="s2f"><input id="s2k" type="password" placeholder="Soloist key" aria-label="Soloist key" autocomplete="off" spellcheck="false"><button class="main-play">Save</button></form></li>
-    <li><h3>Pick Alun once</h3><p id="s3t">Open Spotify on your phone or computer, on the same Wi-Fi. Play any song, open the device list and choose Alun.</p></li>
+    <li><h3>Pick Alun Lossless once</h3><p id="s3t">Open Spotify on your phone or computer, on the same Wi-Fi. Play any song, open the device list and choose Alun Lossless.</p></li>
   </ol>
   <p id="somsg" role="status"></p>
   <div class="dacts"><button class="quiet" data-act="shut">Close</button></div>
 </dialog>
 <div class="selbar" role="toolbar" aria-label="Selected songs" inert></div>
 <div class="toast" role="status"></div>
-<script src="data.js?v=16"></script>
-<script src="app.js?v=16"></script>
-<script src="alun.js?v=16"></script>
-<script src="library.js?v=16"></script>
-<script src="lyrics.js?v=16"></script>
-<script src="local.js?v=16"></script>
-<script src="native.js?v=16"></script>
-<script src="spotify.js?v=16"></script>
+<script src="data.js?v=18"></script>
+<script src="app.js?v=18"></script>
+<script src="alun.js?v=18"></script>
+<script src="library.js?v=18"></script>
+<script src="lyrics.js?v=18"></script>
+<script src="local.js?v=18"></script>
+<script src="native.js?v=18"></script>
+<script src="spotify.js?v=18"></script>
 </body>
 </html>

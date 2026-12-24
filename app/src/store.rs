@@ -1,5 +1,3 @@
-//! Sesi login disimpan di Keychain (macOS) atau Credential Manager (Windows), tidak pernah di file biasa.
-
 use serde::{Deserialize, Serialize};
 use std::sync::Mutex;
 
@@ -12,7 +10,6 @@ pub struct Saved {
 
 pub enum Store {
     System,
-    /// Untuk uji
     #[cfg_attr(not(debug_assertions), allow(dead_code))]
     Memory(Mutex<Option<Saved>>),
 }

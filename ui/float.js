@@ -1,4 +1,3 @@
-// Jendela melayang. Isinya datang dari jendela utama, aksinya dikirim balik ke sana.
 const { event: { listen, emitTo }, window: W } = window.__TAURI__, win = W.getCurrentWindow(), name = win.label, card = document.getElementById('card'), root = document.documentElement;
 const act = a => emitTo('main', 'float-do', { act: a }), esc = s => String(s).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`), svg = d => `<svg viewBox="0 0 24 24">${d}</svg>`;
 root.classList.add(name); document.addEventListener('contextmenu', e => e.preventDefault());
@@ -36,7 +35,6 @@ if (name === 'launcher') {
         t.animate([{ opacity: 0, transform: `translateX(${w * 26}px)` }, { opacity: 1, transform: 'none' }], o); gone?.animate([{ opacity: 1 }, { opacity: 0, transform: `translateX(${-w * 26}px)` }], { ...o, duration: 260 }).finished.then(() => gone.remove()); }
     }
     if (was?.playing !== n.playing) { const b = $('.go'); b.innerHTML = svg(n.playing ? '<rect x="6.500" y="5.500" width="4" height="13" rx="1.300"/><rect x="13.500" y="5.500" width="4" height="13" rx="1.300"/>' : '<path d="M8.500 5.800v12.400c0 .8.900 1.300 1.600.800l9-6.200c.600-.400.600-1.200 0-1.600l-9-6.200c-.700-.500-1.600 0-1.600.800z"/>'); b.setAttribute('aria-label', n.playing ? 'Pause' : 'Play'); }
-    // Garis waktu digerakkan kartu grafis, tanpa skrip yang terus berjalan
     bar?.cancel(); const pos = n.pos + (n.playing ? (Date.now() - n.at) / 1000 : 0); bar = $('.time i').animate([{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { duration: n.sec * 1000, fill: 'both' }); bar.currentTime = Math.min(pos, n.sec) * 1000; if (!n.playing) bar.pause();
   });
   card.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b) act(b.dataset.act); });

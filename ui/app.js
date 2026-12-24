@@ -1,4 +1,3 @@
-// Mockup Alun: keadaan, tampilan, dan kejadian dasar. Gerak ada di alun.js, lirik di lyrics.js, Spotify di spotify.js.
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -7,15 +6,14 @@ const wide = () => innerWidth >= 1120;
 const S = {
   now: 't1', playing: true, pos: 42, queue: ['t2', 't3', 't4', 't5', 't6', 't7'], recent: ['t9', 't8', 't10'],
   liked: new Set(LISTS.liked.tracks), hist: [{ v: 'home' }], hi: 0,
-  tab: 'queue', panel: wide(), mode: 'auto', sing: true, lsize: 1, loff: 0, shuffle: false, repeat: 'off', ctx: null, vol: 70, device: 'This Mac',
+  tab: 'queue', panel: wide(), mode: 'auto', sing: true, lsize: 1, loff: 0, shuffle: false, repeat: 'off', ctx: null, vol: 70, device: HERE,
 };
-// Posisi lagu dihitung dari jam, bukan ditambah tiap detik, supaya lirik tepat waktu
 const clock = { b: S.pos, at: performance.now(), on: S.playing };
 Object.defineProperties(S, {
   pos: { get: () => clock.on ? clock.b + (performance.now() - clock.at) / 1000 : clock.b, set: v => { clock.b = v; clock.at = performance.now(); } },
   playing: { get: () => clock.on, set: v => { clock.b = S.pos; clock.at = performance.now(); clock.on = !!v; } },
 });
-const out = (...a) => S.live && typeof sendCmd === 'function' ? sendCmd(...a) : null; // teruskan ke Spotify kalau terhubung
+const out = (...a) => S.live && typeof sendCmd === 'function' ? sendCmd(...a) : null;
 const view = () => S.hist[S.hi];
 
 const I = {
@@ -35,22 +33,18 @@ const I = {
   mini: '<rect class="l" x="3" y="5" width="18" height="14" rx="2.500"/><rect x="12" y="11.500" width="6.500" height="5" rx="1"/>',
   close: '<path class="l" d="m6 6 12 12M18 6 6 18"/>',
 };
-const dev = d => d === 'This Mac' || S.types?.[d] === 'Computer' ? 'mac' : S.types?.[d] === 'Speaker' ? 'vol' : 'device';
+const isAlun = d => d === 'Alun' || d === 'Alun Lossless';
+const dev = d => d === HERE || S.types?.[d] === 'Computer' ? 'mac' : S.types?.[d] === 'Speaker' ? 'vol' : 'device';
 const ic = n => `<svg viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
 const btn = (act, icon, label, o = {}) => `<button class="ib ${o.cls || ''}" data-act="${act}" data-k="${o.k || act}" aria-label="${esc(label)}" title="${esc(label)}"${o.on == null ? '' : ` aria-pressed="${o.on}"`}${o.off ? ' disabled' : ''}>${ic(icon)}</button>`;
-// Gambar besar memakai versi terbesar dari Spotify. Ditampilkan setelah siap supaya tidak berkedip.
 const load = u => { const i = new Image(); i.src = u; return i.decode().catch(() => {}); };
 const hd = c => COVERS[c].ready ? COVERS[c].hd || COVERS[c].src : COVERS[c].src;
-// Siapkan warna dan gambar sebuah cover sebelum ditampilkan, supaya tidak ada yang muncul belakangan
 const prep = c => c.prep ||= (c.hd && load(c.hd).then(() => { c.ready = true; if (c === nowCover()) hdSoon(); }), Promise.race([Promise.all([c.job, load(c.src)]), new Promise(r => setTimeout(r, 450))]).then(() => { c.ok = true; }));
 let hdT; const hdSoon = () => { clearTimeout(hdT); hdT = setTimeout(() => shifting || vt || preparing ? hdSoon() : paintAll(), 90); };
 const cov = (c, cls = '') => `<img class="cov ${cls}" src="${esc(cls.includes('big') ? hd(c) : COVERS[c].src)}" alt="" decoding="sync" draggable="false">`;
 
-// Piringan digambar sendiri dan keluar dari balik cover. Covernya tidak disentuh.
 const rec = (c, on) => `<div class="rec ${on ? 'out' : ''}"><i class="disc"><b></b></i>${cov(c, 'big')}</div>`;
 
-/* ---------- bagian jendela (daftar dan pencarian ada di library.js) ---------- */
-// "Song (feat. X)" -> judul besar + keterangan kecil
 const parts = t => { const m = t.match(/^(.+?)\s*[([]((?:feat|ft|with)\b.*?)[)\]]/i) || t.match(/^(.+?) - (.+)$/); return m ? [m[1], m[2]] : [t, '']; };
 const big = (t, tag = 'h1') => { const [a, f] = parts(t); return `<${tag} class="fit" data-fit="${esc(a)}" aria-label="${esc(t)}">${esc(a)}</${tag}>${f ? `<p class="feat">${esc(f)}</p>` : ''}`; };
 function panel() {
@@ -67,15 +61,13 @@ function player() {
   return `<div class="cur"><button class="up" data-act="stage" data-k="stage" aria-label="Expand" title="Expand" aria-expanded="${!!S.stage}">${cov(t.cover)}</button><div class="ti"><span class="nm">${albId(t) ? `<button class="lnk" data-act="${t.ep ? 'show' : 'album'}:${albId(t)}" title="Go to ${esc(t.album)}">${esc(t.title)}</button>` : esc(t.title)}</span><span class="sub">${who(t, 'button')}</span></div>${btn(`like:${S.now}`, 'heart', S.liked.has(S.now) ? 'Remove from Liked songs' : 'Add to Liked songs', { on: S.liked.has(S.now), k: 'like-now' })}${btn(`song:${S.now}`, 'more', 'More', { k: 'more-now' })}</div>
   <div class="ctl"><div class="bs">${btn('shuffle', 'shuffle', 'Shuffle', { on: S.shuffle })}${btn('prev', 'prev', 'Previous')}${btn('toggle', S.playing ? 'pause' : 'play', S.playing ? 'Pause' : 'Play', { cls: 'pp' })}${btn('next', 'next', 'Next')}${btn('repeat', S.repeat === 'track' ? 'once' : 'repeat', { off: 'Repeat', context: 'Repeating this list', track: 'Repeating this song' }[S.repeat], { on: S.repeat !== 'off' })}</div>
   <div class="seek"><span id="pos">${mmss(S.pos)}</span><div class="track" style="--p:${S.pos / t.sec * 100}%"><span class="wv"><i class="wave"></i></span><input id="seek" type="range" min="0" max="${t.sec}" value="${S.pos}" aria-label="Seek" data-k="seek"></div><span>${mmss(t.sec)}</span></div></div>
-  <div class="ext2">${S.sleep ? `<button class="dev" data-act="sleep" data-k="sleep" title="Sleep timer">${ic('timer')}<span>${sleepLeft()}</span></button>` : ''}<button class="dev" data-act="devices" data-k="devices" aria-haspopup="true">${ic(dev(S.device))}<span>${esc(S.device)}</span></button>${btn('mini', 'mini', 'Mini player', { on: !!S.mini, k: 'mini-btn' })}${btn('panel', 'queue', 'Queue', { on: S.panel, k: 'panel-btn' })}<span class="vol ${S.novol ? 'off' : ''}">${btn('mute', S.vol ? 'vol' : 'mute', S.vol ? 'Mute' : 'Unmute')}<input id="vol" type="range" min="0" max="100" value="${S.vol}" ${S.novol ? 'disabled title="This device sets its own volume"' : ''} aria-label="Volume" data-k="vol" style="--p:${S.vol}%"></span></div>`;
+  <div class="ext2">${S.sleep ? `<button class="dev" data-act="sleep" data-k="sleep" title="Sleep timer">${ic('timer')}<span>${sleepLeft()}</span></button>` : ''}<button class="dev" data-act="devices" data-k="devices" aria-haspopup="true">${ic(dev(S.device))}<span class="${S.hifi && isAlun(S.device) ? 'hifi' : ''}" title="${esc(S.hifi || '')}">${S.hifi && isAlun(S.device) ? 'Lossless' : esc(S.device)}</span></button>${btn('mini', 'mini', 'Mini player', { on: !!S.mini, k: 'mini-btn' })}${btn('panel', 'queue', 'Queue', { on: S.panel, k: 'panel-btn' })}<span class="vol ${S.novol ? 'off' : ''}">${btn('mute', S.vol ? 'vol' : 'mute', S.vol ? 'Mute' : 'Unmute')}<input id="vol" type="range" min="0" max="100" value="${S.vol}" ${S.novol ? 'disabled title="This device sets its own volume"' : ''} aria-label="Volume" data-k="vol" style="--p:${S.vol}%"></span></div>`;
 }
 
-/* ---------- gambar ulang ---------- */
-// Ubah hanya bagian yang berbeda, supaya animasi dan fokus tidak terputus.
 function morph(a, b) {
   if (a.nodeType !== b.nodeType || a.nodeName !== b.nodeName) return a.replaceWith(b);
   if (a.nodeType !== 1) { if (a.data !== b.data) a.data = b.data; return; }
-  const same = a.dataset.fit != null && a.dataset.fit === b.dataset.fit; // judul yang sama sudah diukur, jangan disusun ulang
+  const same = a.dataset.fit != null && a.dataset.fit === b.dataset.fit;
   const own = a.matches('.lib,.tracks,.mini'); if (own && a.style.padding !== b.style?.padding) a.style.padding = b.style.padding;
   for (const { name } of [...a.attributes]) if (!b.hasAttribute(name) && name !== 'data-dry' && !((same || own) && name === 'style')) a.removeAttribute(name);
   for (const { name, value } of [...b.attributes]) if (a.getAttribute(name) !== value && !(own && name === 'style')) a.setAttribute(name, value);
@@ -84,7 +76,6 @@ function morph(a, b) {
 }
 function kids(a, b) {
   let x = [...a.childNodes].filter(n => !n.classList?.contains('going')); const y = [...b.childNodes];
-  // Baris lagu dikenali dari id-nya, jadi baris ikut pindah dan gambarnya tidak dimuat ulang
   if (y.length && y.every(n => n.dataset?.id) && x.some(n => n.dataset?.id)) {
     const have = new Map(); x.forEach(n => { const k = n.dataset?.id; have.has(k) ? have.get(k).push(n) : have.set(k, [n]); });
     const now = y.map(n => { const old = have.get(n.dataset.id)?.shift(); if (old) { morph(old, n); return old; } n.fresh = true; return n; });
@@ -101,10 +92,8 @@ const calm = matchMedia('(prefers-reduced-motion:reduce)');
 const EASE = 'cubic-bezier(.23,1,.32,1)';
 const move = (el, frames, o) => calm.matches || !el ? null : el.animate(frames, { duration: 260, easing: EASE, ...o });
 
-// Antrean: baris meluncur dari posisi lama ke posisi baru
 const places = () => { const seen = {}, m = new Map(); document.querySelectorAll('.mini.q li').forEach(li => { const k = li.dataset.id + '#' + (seen[li.dataset.id] = (seen[li.dataset.id] || 0) + 1); m.set(k, [li, li.getBoundingClientRect().top]); }); return m; };
 
-// Judul mengisi lebar yang ada, satu atau dua baris, mana yang lebih besar
 const ruler = document.createElement('span'); ruler.className = 'ruler'; document.body.append(ruler);
 const sizes = new Map();
 function measure(txt) { if (!sizes.has(txt)) { ruler.textContent = txt; sizes.set(txt, ruler.offsetWidth / 100); } return sizes.get(txt); }
@@ -124,7 +113,7 @@ let lastView = '', lastNow = S.now, lastHi = 0, way = 1, lastV = null;
 let shade = '';
 const nowCover = () => COVERS[TRACKS[S.now].cover], theme = () => { const c = nowCover(); return [S.now, isDay(), c.h, c.c].join(); };
 function render() {
-  if (shifting || waiting.length || preparing) return; // yang sedang disiapkan akan menggambar keadaan terbaru
+  if (shifting || waiting.length || preparing) return;
   if (theme() === shade) return paintAll();
   if (!shade) { prep(nowCover()); shade = theme(); return paintAll(); }
   surge();
@@ -132,13 +121,12 @@ function render() {
 let later = false; const settle = () => { if (waves.length) later = true; else render(); };
 function paintAll() {
   later = false;
-  // Cover besar yang tampil dan lagu-lagu berikutnya diambil dalam resolusi penuh lebih dulu
   for (const id of [S.now, S.queue[0], S.queue[1], S.recent[0]]) if (TRACKS[id]) prep(COVERS[TRACKS[id].cover]);
   const key = document.activeElement?.dataset?.k, v = view(), sig = JSON.stringify([v.v, v.id]), app = $('.app'), before = places();
   const changed = S.now !== lastNow, old = changed && !still() ? capture() : null, kept = old && [...document.querySelectorAll('.view>*')].slice(1).map(el => [el, el.getBoundingClientRect().top]);
   tint(nowCover());
   app.classList.toggle('has-panel', S.panel); app.classList.toggle('staged', !!S.stage); app.classList.toggle('playing', S.playing);
-  app.dataset.view = v.v; 
+  app.dataset.view = v.v;
   paint('.side', side());
   if (sig !== lastView) { if (lastV) { lastV.top = $('.main').scrollTop; lastV.win = win; } win = v.win || [0, 44]; lastV = v; }
   const html = v.v === 'home' ? alunHome() : v.v === 'search' ? search(v.q) : v.v === 'top' ? topPage() : list(v.id);
@@ -155,7 +143,6 @@ function paintAll() {
   for (const [id, [li, top]] of places()) if (before.has(id)) { const d = before.get(id)[1] - top; if (Math.abs(d) > 1) move(li, [{ transform: `translateY(${d}px)` }, { transform: 'none' }], { duration: 520 }); }
   document.querySelectorAll('.mini.q li').forEach(li => { if (li.fresh) { li.fresh = false; if (before.size) move(li, [{ opacity: 0, transform: 'translateY(18px)' }, { opacity: 1, transform: 'none' }], { duration: 420 }); } });
   if (changed) { lastNow = S.now; release(old); }
-  // Kalau tinggi judul berubah, bagian di bawahnya meluncur ke tempat barunya
   if (kept) for (const [el, y] of kept) { const d = y - el.getBoundingClientRect().top; if (el.isConnected && Math.abs(d) > 1) move(el, [{ transform: `translateY(${d}px)` }, { transform: 'none' }], { duration: 620 }); }
   const me = $('.me'); me.className = S.live ? 'me' : 'me join'; me.textContent = S.live ? S.me[0].toUpperCase() : 'Connect Spotify'; me.title = S.live ? S.me : 'Connect Spotify';
   $('.src').textContent = S.live ? 'Music data from Spotify.' : 'Sample library. Connect Spotify to see your own music and covers.';
@@ -193,21 +180,20 @@ const ACT = {
   back: () => { S.hi--; render(); }, fwd: () => { S.hi++; render(); },
   'focus-search': () => { if (view().v !== 'search') go({ v: 'search', q: '' }); $('#q').focus(); },
   devices: () => { const d = $('#devices'); if (d.matches(':popover-open')) return d.hidePopover();
-    d.innerHTML = `<h3>Play on</h3>${(S.devs?.map(d => d.name) || DEVICES).map(x => `<button data-act="device:${encodeURIComponent(x)}" aria-pressed="${x === S.device}">${ic(dev(x))}${esc(x)}</button>`).join('')}${window.speaker?.blocked && !window.speaker.ready ? `<button data-act="sound">${ic('vol')}Set up sound in Alun</button>` : ''}`;
+    d.innerHTML = `<h3>Play on</h3>${(S.devs?.map(d => d.name) || DEVICES).map(x => `<button data-act="device:${encodeURIComponent(x)}" aria-pressed="${x === S.device}">${ic(dev(x))}${esc(x)}</button>`).join('')}${window.speaker && S.live && !S.free && !window.speaker.lossless ? `<button data-act="sound">${ic('vol')}Get lossless sound</button>` : ''}`;
     const r = $('.dev').getBoundingClientRect(); d.showPopover(); d.style.left = `${Math.max(8, Math.min(innerWidth - d.offsetWidth - 8, r.left))}px`; d.style.top = `${r.top - d.offsetHeight - 10}px`; d.querySelector('button').focus(); },
   device: d => { d = decodeURIComponent(d); S.device = S.chosen = d; $('#devices').hidePopover(); render(); $('.dev').focus(); toast(`Playing on ${d}`); out('device', d); },
   launch: () => openLaunch(),
 };
 
-/* ---------- launcher ---------- */
 let sel = 0;
 ACT.connect = () => { $('#connect').showModal(); };
 ACT.leave = () => { store.set('past', []); net.leave(); };
 function openLaunch() { $('#lq').value = ''; sel = 0; launchList(); $('#launch').showModal(); $('#lq').focus(); }
 function launchItems(q) {
-  const key = q.trim().toLowerCase(), near = id => +!TRACKS[id].title.toLowerCase().startsWith(key); // judul yang cocok persis paling atas
+  const key = q.trim().toLowerCase(), near = id => +!TRACKS[id].title.toLowerCase().startsWith(key);
   const r = q.trim() ? find(q) : { tracks: S.recent.slice(0, 3), lists: HOME.quick.slice(0, 3) };
-  return [...(key ? [...r.tracks].sort((a, b) => near(a) - near(b)) : r.tracks).slice(0, 5).map(id => [`play:${id}:cari`, TRACKS[id].cover, TRACKS[id].title, TRACKS[id].artist]), ...r.lists.slice(0, 4).map(id => [`open:${id}`, LISTS[id].cover, LISTS[id].name, LISTS[id].kind])];
+  return [...(key ? [...r.tracks].sort((a, b) => near(a) - near(b)) : r.tracks).slice(0, 5).map(id => [`play:${id}:search`, TRACKS[id].cover, TRACKS[id].title, TRACKS[id].artist]), ...r.lists.slice(0, 4).map(id => [`open:${id}`, LISTS[id].cover, LISTS[id].name, LISTS[id].kind])];
 }
 function launchList() {
   const it = launchItems($('#lq').value);
@@ -215,7 +201,6 @@ function launchList() {
   $('#ll').innerHTML = it.map(([a, c, n, s], i) => `<li><button tabindex="-1" data-act="${a}" class="${i === sel ? 'sel' : ''}">${cov(c)}<span class="nm">${esc(n)}</span><span class="sub">${esc(s)}</span></button></li>`).join('') || '<li class="empty">No matches.</li>';
 }
 
-/* ---------- interaksi tambahan ---------- */
 let noClick = false;
 const swallow = () => { noClick = true; setTimeout(() => noClick = false); };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -225,7 +210,6 @@ function beat(el) {
   move(el.querySelector('svg'), [{ scale: .7 }, { scale: 1.32, offset: .45 }, { scale: 1 }], { duration: 420 });
 }
 
-// Seret untuk mengurutkan antrean (atau Option + panah)
 const reorder = (i, to) => { if (i !== to && S.live && !reorder.told) { reorder.told = true; toast('Spotify keeps its own queue order. This only changes the list here.'); } S.queue.splice(to, 0, ...S.queue.splice(i, 1)); render(); };
 let dq = null;
 document.addEventListener('pointerdown', e => { const li = e.target.closest('.mini.q li'); if (li && !e.button) dq = { li, y: e.clientY, all: [...li.parentElement.children], i: [...li.parentElement.children].indexOf(li), h: li.offsetHeight }; });
@@ -237,7 +221,6 @@ document.addEventListener('pointermove', e => {
 });
 for (const ev of ['pointerup', 'pointercancel']) document.addEventListener(ev, e => { const d = dq; dq = null; if (!d?.on) return; swallow(); reorder(d.i, ev === 'pointerup' ? d.to : d.i); });
 
-// Mini player: lempar, lalu menempel ke sudut terdekat dari arah lemparan
 const mp = { x: 0, y: 0, vx: 0, vy: 0, tx: 0, ty: 0, raf: 0 };
 const put = () => { $('.minip').style.transform = `translate(${mp.x}px,${mp.y}px)`; };
 function corner(cx, cy, jump) {
@@ -256,13 +239,10 @@ function corner(cx, cy, jump) {
     const px = mp.x + m.offsetWidth / 2 + mp.vx * .2, py = mp.y + m.offsetHeight / 2 + mp.vy * .2; corner(+(px > innerWidth / 2), +(py > innerHeight / 2)); };
   m.addEventListener('pointerup', end); m.addEventListener('pointercancel', end); }
 
-// Gulir di atas volume
 document.addEventListener('wheel', e => { if (!e.target.closest('.vol') || S.novol) return; e.preventDefault(); S.vol = clamp(S.vol - Math.sign(e.deltaY) * 3, 0, 100); const v = $('#vol'); clearTimeout(v.w); v.w = setTimeout(() => out('vol', S.vol), 250); v.value = S.vol; v.style.setProperty('--p', S.vol + '%'); }, { passive: false });
 
-// Ringan: semua animasi berulang berhenti saat jendela tidak terlihat
 document.addEventListener('visibilitychange', () => document.documentElement.classList.toggle('asleep', document.hidden));
 
-/* ---------- kejadian ---------- */
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b) { if (e.target.nodeName === 'DIALOG') e.target.close(); return; }
   if (noClick) return;

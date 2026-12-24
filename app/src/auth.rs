@@ -1,5 +1,3 @@
-//! Login Spotify lewat browser (PKCE, tanpa Client Secret).
-
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use rand::RngCore;
 use sha2::{Digest, Sha256};
@@ -50,12 +48,11 @@ pub fn authorize_url(accounts: &str, client_id: &str, pkce: &Pkce) -> String {
             ("code_challenge", &pkce.challenge),
         ],
     )
-    .expect("alamat login tetap")
+    .expect("valid login address")
     .into()
 }
 
 pub async fn listen(port: u16) -> Result<TcpListener, String> {
-    // Login sebelumnya mungkin baru saja dibatalkan dan sedang melepas port
     for _ in 0..10 {
         match TcpListener::bind(("127.0.0.1", port)).await {
             Ok(l) => return Ok(l),
@@ -65,11 +62,9 @@ pub async fn listen(port: u16) -> Result<TcpListener, String> {
     Err(format!("Another app is using port {port}. Close it, then try again."))
 }
 
-/// Tunggu browser kembali dengan kode login.
 pub async fn wait_code(listener: TcpListener, state: &str, limit: Duration) -> Result<String, String> {
     let (tx, mut rx) = mpsc::channel(1);
     let state = state.to_owned();
-    // Browser sering membuka sambungan kosong lebih dulu, jadi tiap sambungan dilayani sendiri-sendiri
     let server = tokio::spawn(async move {
         while let Ok((stream, _)) = listener.accept().await {
             let (tx, state) = (tx.clone(), state.clone());
@@ -130,7 +125,7 @@ mod tests {
         let l = listen(0).await.unwrap();
         let at = l.local_addr().unwrap();
         let wait = tokio::spawn(async move { wait_code(l, "abc", limit).await });
-        let _idle = TcpStream::connect(at).await.unwrap(); // sambungan kosong dari browser
+        let _idle = TcpStream::connect(at).await.unwrap();
         for p in ["/favicon.ico", path] {
             if !p.is_empty() {
                 let _ = reqwest::get(format!("http://{at}{p}")).await;
@@ -140,34 +135,34 @@ mod tests {
     }
 
     #[test]
-    fn challenge_cocok_dengan_rfc7636() {
+    fn challenge_matches_rfc7636() {
         assert_eq!(challenge("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"), "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM");
         assert_ne!(Pkce::new().verifier, Pkce::new().verifier);
     }
     #[test]
-    fn alamat_login_lengkap() {
+    fn login_address_is_complete() {
         let u = authorize_url("https://accounts.spotify.com", "id1", &Pkce::new());
         assert!(u.starts_with("https://accounts.spotify.com/authorize?client_id=id1&"));
         assert!(u.contains("redirect_uri=http%3A%2F%2F127.0.0.1%3A4173%2Fcallback") && !u.contains("secret"));
     }
     #[tokio::test]
-    async fn callback_benar() {
+    async fn accepts_callback() {
         assert_eq!(visit(Duration::from_secs(5), "/callback?code=xyz&state=abc").await, Ok("xyz".into()));
     }
     #[tokio::test]
-    async fn callback_state_salah_ditolak() {
-        assert!(visit(Duration::from_secs(5), "/callback?code=xyz&state=lain").await.unwrap_err().contains("didn’t start here"));
+    async fn rejects_wrong_state() {
+        assert!(visit(Duration::from_secs(5), "/callback?code=xyz&state=other").await.unwrap_err().contains("didn’t start here"));
     }
     #[tokio::test]
-    async fn callback_dibatalkan() {
+    async fn reports_cancelled_login() {
         assert!(visit(Duration::from_secs(5), "/callback?error=access_denied&state=abc").await.unwrap_err().contains("cancelled"));
     }
     #[tokio::test]
-    async fn callback_waktu_habis() {
+    async fn login_times_out() {
         assert!(visit(Duration::from_millis(300), "").await.unwrap_err().contains("too long"));
     }
     #[tokio::test]
-    async fn port_dipakai_memberi_pesan() {
+    async fn reports_busy_port() {
         let l = listen(0).await.unwrap();
         assert!(listen(l.local_addr().unwrap().port()).await.unwrap_err().contains("Another app is using port"));
     }

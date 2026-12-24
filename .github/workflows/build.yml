@@ -39,7 +39,7 @@ jobs:
         run: |
           cargo build
           ALUN_TEST=tests/smoke.js ALUN_DATA="$RUNNER_TEMP/alun" ./target/debug/alun > smoke.txt 2>&1 &
-          for i in $(seq 60); do grep -q "SELESAI" smoke.txt && break; sleep 1; done
+          for i in $(seq 60); do grep -q "DONE" smoke.txt && break; sleep 1; done
           sleep 1
           if [ "$RUNNER_OS" = Windows ]; then
             powershell -Command "Add-Type -AssemblyName System.Windows.Forms,System.Drawing; \$b=[System.Windows.Forms.Screen]::PrimaryScreen.Bounds; \$i=New-Object System.Drawing.Bitmap \$b.Width,\$b.Height; [System.Drawing.Graphics]::FromImage(\$i).CopyFromScreen(0,0,0,0,\$i.Size); \$i.Save('screen.png')"
@@ -48,7 +48,7 @@ jobs:
           fi
           kill %1 || true
           cat smoke.txt
-          grep -q SELESAI smoke.txt && ! grep -q GALAT smoke.txt
+          grep -q DONE smoke.txt && ! grep -q FAIL smoke.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "check-${{ runner.os }}", path: "app/s*.*", if-no-files-found: ignore }

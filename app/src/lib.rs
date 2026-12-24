@@ -1,5 +1,3 @@
-//! Alun: aplikasi musik untuk koleksi Spotify sendiri.
-
 mod api;
 mod auth;
 #[cfg(debug_assertions)]
@@ -18,7 +16,6 @@ use tauri::{AppHandle, Emitter, Manager, RunEvent, WindowEvent, State, WebviewUr
 use tauri_plugin_opener::OpenerExt;
 use tokio::sync::Notify;
 
-/// Login yang sedang menunggu browser. Menekan tombol login lagi membatalkan yang lama.
 #[derive(Default)]
 struct Waiting(Notify);
 
@@ -60,14 +57,13 @@ async fn spotify(method: String, path: String, body: Option<Value>, spotify: Sta
     Ok(spotify.request(&method, &path, body).await)
 }
 
-/// Jendela login milik Spotify, untuk pemutar akun gratis. Halaman ini tidak punya akses ke perintah Alun.
 #[tauri::command]
 async fn web_login(app: AppHandle) -> Result<(), String> {
     if let Some(w) = app.get_webview_window("signin") {
         return w.set_focus().map_err(|e| e.to_string());
     }
     let url = "https://accounts.spotify.com/login?continue=https%3A%2F%2Fopen.spotify.com%2F";
-    WebviewWindowBuilder::new(&app, "signin", WebviewUrl::External(url.parse().expect("alamat login tetap")))
+    WebviewWindowBuilder::new(&app, "signin", WebviewUrl::External(url.parse().expect("valid login address")))
         .title("Log in to Spotify")
         .inner_size(480.0, 760.0)
         .on_page_load(|w, page| {
@@ -101,7 +97,6 @@ async fn player_key(key: String, player: State<'_, Arc<Player>>) -> Result<(), S
     player.key(&key).await
 }
 
-/// `false` berarti Soloist tidak tersambung, jadi tampilan memakai Web API.
 #[tauri::command]
 fn player_send(command: String, args: Value, player: State<'_, Arc<Player>>) -> bool {
     player.send(&command, &args)
@@ -110,7 +105,6 @@ fn player_send(command: String, args: Value, player: State<'_, Arc<Player>>) -> 
 fn client() -> Spotify {
     #[cfg(debug_assertions)]
     if let Ok(url) = std::env::var("ALUN_FAKE") {
-        // Server Spotify tiruan untuk uji
         let saved = store::Saved { refresh: "fake".into(), client_id: "fake".into(), scope: std::env::var("ALUN_SCOPE").unwrap_or_default() };
         return Spotify::new(format!("{url}/v1"), url, Store::Memory(Some(saved).into()));
     }
@@ -125,7 +119,6 @@ fn testing() -> bool {
 
 pub fn run() {
     let mut builder = tauri::Builder::default();
-    // Harus paling awal: Alun kedua cukup memunculkan yang sudah terbuka. Saat uji, keduanya boleh jalan bersamaan.
     if !testing() {
         builder = builder.plugin(tauri_plugin_single_instance::init(|app, _, _| shell::show_main(app)));
     }
@@ -133,7 +126,6 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .on_window_event(|w, e| {
-            // Menutup jendela utama hanya menyembunyikannya. Musik, menu bar, dan launcher tetap jalan.
             if let ("main", WindowEvent::CloseRequested { api, .. }) = (w.label(), e) {
                 api.prevent_close();
                 let _ = if w.is_fullscreen().unwrap_or(false) { w.set_fullscreen(false) } else { w.hide() };
@@ -167,14 +159,6 @@ pub fn run() {
             #[cfg(debug_assertions)]
             if std::env::var_os("ALUN_TEST").is_some() {
                 probe::always_draw(&main);
-            }
-            #[cfg(debug_assertions)]
-            if let Ok(url) = std::env::var("ALUN_BUKA") {
-                let mut w = WebviewWindowBuilder::new(app, "spotify", WebviewUrl::External(url.parse()?)).inner_size(480.0, 720.0).focused(false).visible(false);
-                if let Ok(file) = std::env::var("ALUN_TEST") {
-                    w = w.initialization_script_for_all_frames(std::fs::read_to_string(file)?);
-                }
-                smooth::unlock(&w.build()?);
             }
             let handle = app.handle().clone();
             #[allow(unused_mut)]
@@ -211,7 +195,7 @@ pub fn run() {
             probe::snap,
         ])
         .build(tauri::generate_context!())
-        .expect("Alun tidak bisa dibuka")
+        .expect("Alun could not start")
         .run(|app, event| match event {
             RunEvent::Exit => tauri::async_runtime::block_on(app.state::<Arc<Player>>().halt()),
             #[cfg(target_os = "macos")]

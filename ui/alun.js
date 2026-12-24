@@ -1,10 +1,7 @@
-// Alun: gabungan Tide dan Daylight. Satu susunan, dua suasana, warna dari lagu.
-
-/* ---------- siang atau malam ---------- */
 const isDay = () => S.mode === 'day' || (S.mode === 'auto' && (COVERS[TRACKS[S.now].cover].l ?? .5) > .6);
 
 function palette(c, day) {
-  const mud = !day && c.h > 55 && c.h < 125, k = c.c * (mud ? .42 : 1); // kuning yang digelapkan jadi keruh, jadi dikalemkan
+  const mud = !day && c.h > 55 && c.h < 125, k = c.c * (mud ? .42 : 1);
   const o = (l, ch, h) => `oklch(${l} ${ch.toFixed(4)} ${h})`;
   return day ? {
     field: o(.925, Math.min(.05, k * .5), c.h), glow: o(.885, Math.min(.075, k * .75), c.h2), sea1: o(.87, Math.min(.075, k * .72), c.h), sea2: o(.83, Math.min(.09, k * .85), c.h),
@@ -19,23 +16,20 @@ let pics = [], sea = $('.sea');
 function tint(c) {
   const day = isDay(), root = document.documentElement, p = palette(c, day); root.dataset.mode = sea.dataset.mode = day ? 'day' : 'night';
   for (const n in p) if (root.style.getPropertyValue('--' + n) !== p[n]) root.style.setProperty('--' + n, p[n]);
-  // Ombak jadi gambar siap pakai: sekali digambar, sesudahnya GPU tinggal menggeser
   const pic = (n, w, h, body) => { const u = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${body}</svg>`)}`, v = `url("${u}")`; if (root.style.getPropertyValue(n) !== v) { root.style.setProperty(n, v); pics.push(load(u)); } };
   pic('--w1', 800, 90, `<path d="${hill(800, 45, 30, 90)}" fill="${p.sea1}"/>`);
   pic('--w2', 1200, 90, `<path d="${hill(1200, 45, 44, 90)}" fill="${p.sea2}"/>`);
   pic('--wseek', 24, 12, `<path d="M-12 6q6-7 12 0t12 0 12 0 12 0" fill="none" stroke="${p.acc}" stroke-width="3"/>`);
 }
 
-/* ---------- transisi ---------- */
 let shifting = false, vt = null, scratch = null, preparing = false;
 const waiting = [];
 const still = () => calm.matches || document.hidden;
 
-// Pindah halaman: potret lama memudar ke yang baru, cover ikut terbang
 function shift(fn) {
   if (!document.startViewTransition || still()) return fn();
   waiting.push(fn); if (!vt) return sail();
-  document.getAnimations().forEach(a => { if (a.effect?.pseudoElement?.startsWith('::view-transition')) a.updatePlaybackRate(4); }); // percepat yang lama, jangan diputus
+  document.getAnimations().forEach(a => { if (a.effect?.pseudoElement?.startsWith('::view-transition')) a.updatePlaybackRate(4); });
 }
 function sail() {
   const jobs = waiting.splice(0); shifting = true;
@@ -43,8 +37,6 @@ function sail() {
   vt.ready.catch(() => {}); vt.finished.catch(() => {}).finally(() => { shifting = false; vt = null; if (waiting.length) sail(); else render(); });
 }
 
-// Ganti lagu: isi layar tidak pernah hilang. Laut baru naik di belakang isi, dan tiap tulisan
-// berganti warna tepat saat ombak melewatinya. "Kering" = belum dilewati, jadi masih memakai warna lama.
 const VARS = ['field', 'glow', 'sea1', 'sea2', 'ink', 'soft', 'acc', 'tone', 'w1', 'w2', 'wseek', 'hover', 'fieldbox', 'pop', 'glass', 'line', 'shade', 'bg', 'onacc', 'field2'];
 const BLOCKS = '.top>*,.nav button,.side h2,.libtools>*,.lib li,.lead .fit>span,.lead .feat,.lead .by,.lead .acts>*,.big-rec,.peek,.quick li,.view section>h2,.view>h1,.view>p,.recent li,.names li,.row li,.tracks li,.pick li,.best,.copy,.morebtn,.skel li,.hero .fit>span,.hero p,.hero .acts>*,.hero .rec,.tabs,.scroll h3,.np,.mini li,.player,.now .words>*,.now .rec,.tools,.lx>*,.lold>*,.src,.view>.sec,.view section h2,.side .chips,.libfind,.selbar,.view>*>.sec';
 const waves = []; let gen = 0;
@@ -54,7 +46,6 @@ const dryRules = () => { drySheet.textContent = [...waves].reverse().map(w => `[
 function newSea() {
   const s = document.createElement('div'); s.className = 'sea'; s.innerHTML = '<div class="sky"><div class="stars"></div><div class="stars"></div></div><div class="orb"></div><div class="lv"><i></i><i></i><b></b></div>'; return s;
 }
-// Tandai bagian yang belum dilewati ombak. Dipanggil lagi tiap kali halaman digambar di tengah jalan.
 function soak() {
   if (!waves.length) return;
   const els = [...document.querySelectorAll(BLOCKS)].map(el => [el, el.getBoundingClientRect()]);
@@ -78,7 +69,7 @@ async function surge() {
   const cs = getComputedStyle(document.documentElement), id = String(++gen), H = innerHeight, w = { id, vars: VARS.map(v => `--${v}:${cs.getPropertyValue('--' + v)}`).join(';'), dry: [] };
   const past = sea, flow = document.createElement('div'), p = palette(nowCover(), isDay()), top = crest(p); flow.className = 'flow'; mark(past, id, true);
   sea = newSea(); flow.append(sea); $('.seas').append(flow, top); pieces();
-  const o = { duration: 1150, easing: 'cubic-bezier(.36,.12,.3,1)', fill: 'both' }, from = H + 20, to = -230; // tepi laut baru, dari bawah layar sampai lewat atas
+  const o = { duration: 1150, easing: 'cubic-bezier(.36,.12,.3,1)', fill: 'both' }, from = H + 20, to = -230;
   const run = flow.animate([{ transform: `translate3d(0,${from}px,0)` }, { transform: `translate3d(0,${to}px,0)` }], o); run.pause();
   const runs = [run, sea.animate([{ transform: `translate3d(0,${-from}px,0)` }, { transform: `translate3d(0,${-to}px,0)` }], o), top.animate([{ transform: `translate3d(0,${from - 108}px,0)` }, { transform: `translate3d(0,${to - 108}px,0)` }], o)];
   runs.slice(1).forEach(a => a.pause());
@@ -90,14 +81,13 @@ async function surge() {
   top.querySelectorAll('i').forEach(x => { const up = 40 + Math.random() * 80; x.animate([{ transform: 'translate3d(0,30px,0)' }, { transform: `translate3d(${(Math.random() * 60 - 30).toFixed()}px,${-up}px,0)`, easing: 'ease-in' }, { transform: `translate3d(${(Math.random() * 90 - 45).toFixed()}px,60px,0)` }], { duration: 560 + Math.random() * 300, delay: Math.random() * 260, easing: 'ease-out', fill: 'both' }); });
   runs.forEach(a => a.play());
   let going = true; (function pass() { const y = w.front(); w.dry = w.dry.filter(([at, el]) => at < y || (mark(el, id, false), false)); if (going) requestAnimationFrame(pass); })();
-  await Promise.race([run.finished, new Promise(r => setTimeout(r, 1600))]).catch(() => {}); // jendela yang tertutup bisa berhenti menggambar, jadi ada batas waktu
+  await Promise.race([run.finished, new Promise(r => setTimeout(r, 1600))]).catch(() => {});
   going = false; waves.splice(waves.indexOf(w), 1);
   document.querySelectorAll(`[data-dry~="${id}"]`).forEach(el => mark(el, id, false)); top.remove(); past.closest('.flow')?.remove(); past.remove();
   runs.forEach(a => a.cancel()); flow.classList.add('done'); dryRules();
   if (later && !waves.length) render();
 }
 
-/* ---------- judul dan cover lama melebur ke yang baru ---------- */
 const SWAP = ['.lead .fit', '.lead .feat', '.lead .by', '.big-rec .cov', '.cur .ti', '.up .cov', '.np .cov', '.np .ti', '.now .cov', '.now .words>h1', '.now .feat', '.now .by', '.minip>.cov', '.minip .ti'];
 const capture = () => SWAP.map(s => { const el = document.querySelector(s + ':not(.going)'); return el && el.offsetWidth ? { s, el, copy: el.cloneNode(true), x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight, up: el.parentElement } : null; }).filter(Boolean);
 function release(list) {
@@ -111,14 +101,12 @@ function release(list) {
   document.querySelectorAll('.big-rec .disc,.now .disc').forEach(d => { const t = getComputedStyle(d).transform; if (S.playing) move(d, [{ transform: t, easing: 'cubic-bezier(.5,0,.7,.4)' }, { transform: 'none', offset: .34, easing: 'cubic-bezier(.2,.9,.3,1)' }, { transform: t }], { duration: 1150 }); });
 }
 
-// Cover yang diklik terbang ke tempatnya di halaman berikutnya
 function dive(el, fn) {
   const from = el?.querySelector?.('.cov'); if (!from) return fn();
   from.style.viewTransitionName = 'hero';
   shift(() => { from.style.viewTransitionName = ''; fn(); const to = $('.hero .cov'); if (to) { to.style.viewTransitionName = 'hero'; setTimeout(() => { to.style.viewTransitionName = ''; }, 900); } });
 }
 
-/* ---------- halaman ---------- */
 function alunHome() {
   const t = TRACKS[S.now], [a, b, c] = HOME.rows.map(r => r[2]);
   return `<section class="lead"><div class="words">${big(t.title)}<p class="by">${who(t, 'button')}</p>
@@ -145,10 +133,8 @@ function alunAfter() {
   level(); loadLyrics(); syncLyrics(); peek(); underline(); soak();
 }
 
-/* ---------- air naik dan matahari atau bulan melintas sepanjang lagu ---------- */
 const pieces = () => document.querySelectorAll('.lv i').forEach(el => { const i = el.previousElementSibling ? 1 : 0; const n = Math.ceil(innerWidth / (i ? 1200 : 800)) + 1; if (el.children.length !== n) el.innerHTML = Array.from({ length: n }, (_, j) => `<s style="--n:${j}"></s>`).join(''); });
 pieces(); addEventListener('resize', pieces);
-// Satu animasi sepanjang lagu yang dijalankan GPU, jadi geraknya menyambung dan bukan loncatan tiap setengah detik
 let sky = null;
 function level(leap) {
   const sec = TRACKS[S.now].sec, key = [S.now, sec, innerWidth, innerHeight, gen].join(), els = [sea.querySelector('.lv'), sea.querySelector('.orb')], at = Math.min(S.pos, sec) * 1000;
@@ -165,7 +151,6 @@ function level(leap) {
 }
 document.addEventListener('visibilitychange', () => level());
 
-/* ---------- aksi baru ---------- */
 Object.assign(I, {
   lyrics: '<path class="l" d="M4 6h11M4 11h7M4 16h5"/><path class="l" d="M15.500 18.500V9.500l4.500 1.500"/><circle cx="13.700" cy="18.300" r="2.200"/>',
   sun: '<circle class="l" cx="12" cy="12" r="4"/><path class="l" d="M12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600 7 7M17 17l1.400 1.400M18.400 5.600 17 7M7 17l-1.400 1.400"/>',
@@ -188,7 +173,6 @@ function alunKey(e) {
   if (!go) return false; e.preventDefault(); go(); return true;
 }
 
-/* ---------- sorotan yang mengikuti kursor di daftar ---------- */
 document.addEventListener('pointerover', e => {
   const li = e.target.closest('.lib li,.tracks li,.mini li'), ul = li?.parentElement;
   if (ul) { ul.style.setProperty('--hy', li.offsetTop + 'px'); ul.style.setProperty('--hh', li.offsetHeight + 'px'); ul.style.setProperty('--ho', 1); }
@@ -196,7 +180,6 @@ document.addEventListener('pointerover', e => {
 });
 document.addEventListener('pointerout', e => { const ul = e.target.closest('.lib,.tracks,.mini'); if (ul && !ul.contains(e.relatedTarget)) ul.style.setProperty('--ho', 0); });
 
-// Foto artis melayang di dekat kursor
 const ghost = {
   x: 0, y: 0, vx: 0, vy: 0, tx: 0, ty: 0, raf: 0,
   show(p) { if (!p || calm.matches) return; const el = $('.ghost'), im = el.firstElementChild, src = COVERS[p.cover].src; if (im.src !== src) im.src = src; if (!el.classList.contains('on')) { this.x = this.tx; this.y = this.ty; el.classList.add('on'); } this.run(); },
@@ -208,7 +191,6 @@ const ghost = {
 };
 document.addEventListener('pointermove', e => { ghost.tx = Math.min(innerWidth - 210, e.clientX + 26); ghost.ty = Math.max(50, Math.min(innerHeight - 210, e.clientY - 92)); if ($('.ghost').classList.contains('on')) ghost.run(); });
 
-/* ---------- putar piringan dengan tangan untuk maju atau mundur ---------- */
 document.addEventListener('pointerdown', e => {
   const d = e.target.closest('.stage .disc'); if (!d || e.button) return;
   const b = d.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2;
@@ -220,14 +202,11 @@ document.addEventListener('pointermove', e => {
 });
 for (const ev of ['pointerup', 'pointercancel']) document.addEventListener(ev, () => { if (!scratch) return; const s = scratch; scratch = null; clock.held = false; s.d.classList.remove('held'); S.playing = s.was; render(); syncLyrics(true); out('seek', S.pos); swallow(); });
 
-/* ---------- di tampilan penuh, kontrol menghilang saat tidak dipakai ---------- */
 let idleT; const awake = () => { $('.app').classList.remove('idle'); clearTimeout(idleT); idleT = setTimeout(() => { if (S.stage && S.playing && !$('.player').matches(':hover') && !document.querySelector(':popover-open')) $('.app').classList.add('idle'); }, 3800); };
 for (const ev of ['pointermove', 'pointerdown', 'keydown']) document.addEventListener(ev, awake, { passive: true });
 
-/* ---------- garis tab meluncur ---------- */
 function underline() { const t = $('.tabs'), b = t?.querySelector('[aria-pressed=true]:not(.ib)'); if (!b) return; t.style.setProperty('--ux', b.offsetLeft + 'px'); t.style.setProperty('--uw', b.offsetWidth / 100); }
 
-/* ---------- lagu terbang ke antrean ---------- */
 function fly(el, id) {
   const im = el?.closest?.('li')?.querySelector('.cov'), to = (S.panel ? $('.panel .mini') : $('[data-act=panel][data-k=panel-btn]'));
   if (!im || !to || calm.matches) return;
@@ -236,14 +215,12 @@ function fly(el, id) {
   c.animate([{ transform: 'none' }, { transform: `translate(${x * .45}px,${Math.min(0, y) - 70}px) scale(1.25) rotate(-6deg)`, offset: .45, easing: 'cubic-bezier(.5,0,.8,.6)' }, { transform: `translate(${x}px,${y}px) scale(.45)`, opacity: .2 }], { duration: 620, easing: 'cubic-bezier(.2,.7,.5,1)' }).finished.finally(() => { c.remove(); move($('[data-k=panel-btn] svg'), [{ scale: 1 }, { scale: 1.35 }, { scale: 1 }], { duration: 360 }); });
 }
 
-/* ---------- tombol putar memercikkan riak ---------- */
 document.addEventListener('pointerdown', e => {
   const b = e.target.closest('.main-play,.pp'); if (!b || calm.matches) return; const r = b.getBoundingClientRect();
   for (const i of [0, 1]) { const s = document.createElement('i'); s.className = 'ripple'; s.style.cssText = `left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;border-radius:${getComputedStyle(b).borderRadius}`; document.body.append(s);
     const gx = 1 + 44 / r.width, gy = 1 + 44 / r.height; s.animate([{ transform: 'none', opacity: .55 }, { transform: `scale(${gx},${gy})`, opacity: 0 }], { duration: 640, delay: i * 130, easing: 'cubic-bezier(.2,.6,.3,1)', fill: 'both' }).finished.finally(() => s.remove()); }
 });
 
-/* ---------- cover "Recently played" mengembang seperti ombak di bawah kursor ---------- */
 let swell = null;
 document.addEventListener('pointermove', e => {
   const ul = !calm.matches && e.pointerType === 'mouse' && e.target.closest?.('.recent');
@@ -253,7 +230,6 @@ document.addEventListener('pointermove', e => {
 });
 document.addEventListener('scroll', () => { swell = null; }, true);
 
-/* ---------- arahkan ke bilah lagu untuk mengintip waktu dan liriknya ---------- */
 const bubble = $('.bubble');
 document.addEventListener('pointermove', e => {
   const t = e.target.closest?.('.track'); if (!t) return bubble.classList.remove('on');
@@ -262,5 +238,4 @@ document.addEventListener('pointermove', e => {
   const w = bubble.offsetWidth / 2; bubble.style.transform = `translate(${clamp(e.clientX, w + 10, innerWidth - w - 10) - w}px,${b.top - bubble.offsetHeight - 10}px)`; bubble.classList.add('on');
 });
 
-/* ---------- langit bergeser sedikit mengikuti kursor ---------- */
 document.addEventListener('pointermove', e => { if (calm.matches || S.idleSky) return; S.idleSky = requestAnimationFrame(() => { S.idleSky = 0; sea.querySelector('.sky').style.transform = `translate(${((.5 - e.clientX / innerWidth) * 26).toFixed(1)}px,${((.5 - e.clientY / innerHeight) * 16).toFixed(1)}px)`; }); }, { passive: true });

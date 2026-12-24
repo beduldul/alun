@@ -1,8 +1,5 @@
-// Lirik: diambil dari LRCLIB saat diperlukan, tidak pernah disimpan ke repo.
-// LRCLIB hanya memberi waktu per baris, jadi gerak per kata adalah perkiraan dari panjang kata.
 const L = { id: null, state: 'none', lines: [], i: -1, timer: 0, free: 0, cache: new Map() };
 
-// Kata-kata contoh untuk data contoh. Tulisan sendiri, bukan lirik lagu mana pun.
 const DEMO = ['Streetlights fold into the water', 'I keep the evening in my coat', '', 'Every window hums a colour', 'And we go wherever it floats', 'Hold still, the tide is turning', 'It knows the long way home', '', 'Leave the door a little open', 'Let the salt air find the room', 'We were louder than the harbour', 'We were lighter than the moon', 'Hold still, the tide is turning', 'It knows the long way home'];
 const demo = sec => { const n = Math.ceil(sec / 5.2); return Array.from({ length: n }, (_, i) => ({ t: 3 + i * 5.2, text: DEMO[i % DEMO.length] })); };
 
@@ -37,12 +34,11 @@ async function loadLyrics() {
     else try { got = await fetchLyrics(t); got.credit = 'Lyrics from LRCLIB'; } catch { got = { state: 'error', lines: [] }; }
     if (got.state !== 'error') L.cache.set(id, got);
   }
-  if (L.id !== id) return; // lagu sudah berganti saat menunggu
+  if (L.id !== id) return;
   Object.assign(L, got, { i: -1 }); if (got.state === 'synced') shape(t.sec);
   build(); peek();
 }
 
-// Hitung berapa lama tiap baris dinyanyikan dan sisipkan jeda instrumental
 function shape(sec) {
   const raw = L.lines.filter((l, i, a) => l.text || i === 0 || a[i - 1].text), o = [];
   raw.forEach((l, i) => {
@@ -78,7 +74,7 @@ function build() {
 
 const now = () => S.pos - S.loff;
 function syncLyrics(jump) {
-  clearTimeout(L.timer); if (L.state !== 'synced') return; if (S.off) { if (L.i !== -1) { L.i = -1; light(true, -1); peek(); } return; } // cuplikan dan iklan: waktunya tidak cocok dengan lirik
+  clearTimeout(L.timer); if (L.state !== 'synced') return; if (S.off) { if (L.i !== -1) { L.i = -1; light(true, -1); peek(); } return; }
   const p = now(); let i = L.lines.length - 1; while (i >= 0 && L.lines[i].t > p + .02) i--;
   if (i !== L.i || jump) { const same = i === L.i; L.i = i; light(jump, p, same); peek(); }
   $('.lx').classList.toggle('hold', !S.playing);
@@ -96,7 +92,6 @@ function light(jump, p) {
     el.style.setProperty('--y', y + 'px'); if (hide) return;
     el.style.setProperty('--a', (TONE[far] ?? 0) * (d < 0 ? .7 : 1)); el.style.setProperty('--b', Math.min(3, far * .7).toFixed(1)); el.style.setProperty('--w', jump || far > 8 ? '0ms' : Math.max(0, d + 1) * 38 + 'ms');
   });
-  // Mulai atau lanjutkan gerak kata tepat di posisi lagu
   if (L.i >= 0) { const l = L.lines[L.i], el = els[L.i]; el.style.setProperty('--o', (l.t - p).toFixed(3) + 's'); if (jump) { el.classList.add('rest'); el.offsetWidth; el.classList.remove('rest'); } }
 }
 
@@ -112,7 +107,6 @@ Object.assign(ACT, {
   relyric: () => { L.id = null; loadLyrics(); },
 });
 
-// Gulir untuk melihat-lihat, lalu kembali sendiri ke baris yang dinyanyikan
 let backT;
 $('.lyrics').addEventListener('wheel', e => {
   if (L.state !== 'synced') return; e.preventDefault();

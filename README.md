@@ -22,6 +22,7 @@ Spotify limits this app to five people, and each one has to be added first. If y
 | Account | What you get |
 |---|---|
 | Premium | Full songs in Alun, plus control of your other devices |
+| Premium with lossless | The same through [Soloist](https://developer.spotify.com/documentation/soloist), Spotify's own player. Optional: open the device list in Alun and choose **Get lossless sound**. Spotify asks each person for their own key |
 | Free | Your library, search, lyrics and the launcher. Songs play in Alun through Spotify's own player, with Spotify's ads. Spotify decides whether you hear the full song or a preview |
 
 ## Shortcuts

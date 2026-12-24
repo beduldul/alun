@@ -1,6 +1,3 @@
-//! Suara di Alun: memasang, menyalakan, mengawasi, dan mengendalikan Spotify Soloist.
-//! Soloist tidak dibagikan bersama Alun. Pengguna menekan tombol, lalu Alun mengunduhnya dari Spotify.
-
 use futures_util::{SinkExt, StreamExt};
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -17,7 +14,7 @@ use tokio::{
 };
 use tokio_tungstenite::tungstenite::Message;
 
-pub const DEVICE: &str = "Alun";
+pub const DEVICE: &str = "Alun Lossless";
 #[cfg(target_os = "macos")]
 const ARCHIVE: &str = "https://soloist-builds.spotifycdn.com/soloist_release_osx_arm64.tar.gz";
 #[cfg(windows)]
@@ -25,7 +22,6 @@ const ARCHIVE: &str = "https://soloist-builds.spotifycdn.com/soloist_release_win
 #[cfg(not(any(target_os = "macos", windows)))]
 const ARCHIVE: &str = "https://soloist-builds.spotifycdn.com/soloist_release_x86_64.tar.gz";
 const EXE: &str = if cfg!(windows) { "soloist.exe" } else { "soloist" };
-/// Soloist keluar dengan kode ini kalau umurnya sudah lewat 90 hari
 const EXPIRED: i32 = 10;
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
@@ -47,7 +43,6 @@ pub struct Player {
     commands: Mutex<Option<mpsc::UnboundedSender<Value>>>,
     wake: Notify,
     stop: Notify,
-    /// Dipegang saat memasang atau mengganti kunci, supaya Soloist tidak menyala di tengahnya
     gate: tokio::sync::Mutex<()>,
     emit: Emit,
 }
@@ -85,7 +80,6 @@ impl Player {
         }
     }
 
-    /// Unduh dan pasang, juga dipakai untuk memperbarui.
     pub async fn install(&self) -> Result<(), String> {
         let io = |e: std::io::Error| format!("Couldn’t save the player: {e}");
         let fresh = self.dir.join("new");
@@ -112,7 +106,6 @@ impl Player {
             }
             file.flush().await.map_err(io)?;
         }
-        // tar bawaan macOS dan Windows sama-sama bisa membuka tar.gz dan zip
         let ok = quiet(Command::new("tar").arg("-xf").arg("pack").current_dir(&fresh)).status().await.map_err(io)?.success();
         let exe = find(&fresh, EXE).filter(|_| ok).ok_or("The download looks broken. Try again.")?;
         let _gate = self.gate.lock().await;
@@ -127,7 +120,6 @@ impl Player {
         Ok(())
     }
 
-    /// Simpan API key lewat stdin Soloist. Alun sendiri tidak menyimpan atau mencatatnya.
     pub async fn key(&self, key: &str) -> Result<(), String> {
         let key = key.trim();
         if key.is_empty() || key.len() > 4096 || !key.bytes().all(|b| b.is_ascii_graphic()) {
@@ -157,7 +149,6 @@ impl Player {
         !messages.is_empty() && link.as_ref().is_some_and(|l| messages.into_iter().all(|m| l.send(m).is_ok()))
     }
 
-    /// Hentikan proses yang sedang jalan dan tunggu sampai benar-benar berhenti.
     pub async fn halt(&self) {
         for _ in 0..50 {
             if !self.status().running {
@@ -168,7 +159,6 @@ impl Player {
         }
     }
 
-    /// Berjalan selama Alun terbuka: menyalakan Soloist dan menyalakannya lagi kalau mati.
     pub async fn watch(self: Arc<Self>) {
         let mut wait = 1;
         loop {
@@ -204,7 +194,6 @@ impl Player {
         let mut cmd = Command::new(self.exe());
         cmd.args(["--device-name", DEVICE, "--ws", "127.0.0.1:0", "--initial-volume", "60", "--cache-size", "1024", "--integrator-name", "alun", "--data-dir"]).arg(self.data()).arg("--cache-dir").arg(self.dir.join("cache"));
         let Ok(mut child) = quiet(&mut cmd).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::piped()).kill_on_drop(true).spawn() else { return End::Died };
-        // stderr dikosongkan supaya Soloist tidak macet, isinya sengaja tidak dicatat
         if let Some(err) = child.stderr.take() {
             tokio::spawn(async move {
                 let mut lines = BufReader::new(err).lines();
@@ -224,7 +213,6 @@ impl Player {
         end
     }
 
-    /// Kalau Alun pernah ditutup paksa, Soloist lama bisa masih jalan dan memegang folder data.
     async fn clean(&self) {
         let Some(pid) = tokio::fs::read_to_string(self.data().join("soloist.pid")).await.ok().and_then(|p| p.trim().parse::<u32>().ok()) else { return };
         if tokio::task::spawn_blocking(move || end(pid)).await.unwrap_or(false) {
@@ -232,7 +220,6 @@ impl Player {
         }
     }
 
-    /// Sambungan ke Soloist. Tidak pernah selesai selama prosesnya hidup.
     async fn talk(&self) {
         loop {
             tokio::time::sleep(Duration::from_millis(250)).await;
@@ -272,8 +259,6 @@ enum End {
     Died,
 }
 
-/// Penjaga: proses kecil yang menghentikan Soloist kalau Alun mati mendadak, supaya musik tidak bunyi sendiri.
-/// Pipa stdin-nya tertutup sendiri begitu Alun hilang.
 fn guard(pid: u32) -> Option<tokio::process::Child> {
     if cfg!(test) {
         return None;
@@ -286,7 +271,6 @@ pub fn stand_guard(pid: u32) {
     end(pid);
 }
 
-/// Hentikan proses itu, hanya kalau memang Soloist.
 fn end(pid: u32) -> bool {
     let run = |cmd: &str, args: &[&str]| {
         let mut c = std::process::Command::new(cmd);
@@ -305,7 +289,6 @@ fn end(pid: u32) -> bool {
     }
 }
 
-/// Tanpa jendela terminal di Windows
 fn quiet(cmd: &mut Command) -> &mut Command {
     #[cfg(windows)]
     cmd.creation_flags(0x0800_0000);
@@ -325,7 +308,6 @@ fn find(dir: &Path, name: &str) -> Option<PathBuf> {
     later.iter().find_map(|d| find(d, name))
 }
 
-/// Perintah Alun menjadi pesan Soloist. Mode ulang butuh dua pesan berurutan.
 fn translate(command: &str, args: &Value) -> Vec<Value> {
     let one = |c: &str| vec![json!({ "type": "command", "command": c })];
     let with = |c: &str, k: &str, v: Value| json!({ "type": "command", "command": c, k: v });
@@ -353,21 +335,20 @@ mod tests {
     use super::*;
 
     #[test]
-    fn ulang_dan_perintah() {
+    fn translates_commands() {
         let names = |a: &str| translate("repeat", &json!(a)).iter().map(|m| format!("{}={}", m["command"].as_str().unwrap(), m["enabled"])).collect::<Vec<_>>();
         assert_eq!(names("track"), ["set_repeat_context=false", "set_repeat_track=true"]);
         assert_eq!(names("context"), ["set_repeat_track=false", "set_repeat_context=true"]);
         assert_eq!(names("off"), ["set_repeat_track=false", "set_repeat_context=false"]);
         assert_eq!(translate("seek", &json!(30000)), [json!({"type": "command", "command": "seek", "position_ms": 30000})]);
-        assert!(translate("hapus", &Value::Null).is_empty());
+        assert!(translate("erase", &Value::Null).is_empty());
     }
 
     #[cfg(unix)]
-    mod tiruan {
+    mod fake_soloist {
         use super::*;
         use std::os::unix::fs::PermissionsExt;
 
-        /// Soloist tiruan berupa skrip sh. `run` dijalankan saat dinyalakan sebagai pemutar.
         fn fake(run: &str) -> (tempfile::TempDir, Arc<Player>) {
             let dir = tempfile::tempdir().unwrap();
             let bin = dir.path().join("bin");
@@ -383,23 +364,23 @@ mod tests {
         }
 
         #[tokio::test]
-        async fn kunci_lewat_stdin() {
+        async fn sends_key_through_stdin() {
             let (dir, p) = fake("exit 1");
-            p.key("  rahasia-123 ").await.unwrap();
-            assert_eq!(std::fs::read_to_string(dir.path().join("stdin")).unwrap(), "rahasia-123\n");
-            assert!(!std::fs::read_to_string(dir.path().join("args")).unwrap().contains("rahasia"));
+            p.key("  secret-123 ").await.unwrap();
+            assert_eq!(std::fs::read_to_string(dir.path().join("stdin")).unwrap(), "secret-123\n");
+            assert!(!std::fs::read_to_string(dir.path().join("args")).unwrap().contains("secret"));
             assert!(p.status().keyed);
         }
         #[tokio::test]
-        async fn kunci_tidak_sah_ditolak() {
+        async fn rejects_bad_keys() {
             let (dir, p) = fake("exit 1");
-            for bad in ["", "  ", "dua kata", "kunci\u{e9}", &"x".repeat(4097)] {
+            for bad in ["", "  ", "two words", "key\u{e9}", &"x".repeat(4097)] {
                 assert!(p.key(bad).await.is_err());
             }
             assert!(!dir.path().join("stdin").exists() && !p.status().keyed);
         }
         #[tokio::test]
-        async fn kode_10_dianggap_kedaluwarsa() {
+        async fn exit_code_10_means_expired() {
             let (dir, p) = fake("exit 10");
             p.key("k").await.unwrap();
             let w = tokio::spawn(p.clone().watch());
@@ -409,16 +390,16 @@ mod tests {
             w.abort();
         }
         #[tokio::test]
-        async fn mati_mendadak_dinyalakan_lagi() {
+        async fn restarts_after_crash() {
             let (dir, p) = fake("exit 1");
             p.key("k").await.unwrap();
             let w = tokio::spawn(p.clone().watch());
-            tokio::time::sleep(Duration::from_millis(3700)).await; // nyala, jeda 1 dtk, nyala, jeda 2 dtk, nyala
+            tokio::time::sleep(Duration::from_millis(3700)).await;
             assert_eq!(starts(&dir), 3);
             w.abort();
         }
         #[tokio::test]
-        async fn kunci_baru_mengganti_proses_lama() {
+        async fn new_key_replaces_running_process() {
             let (dir, p) = fake("exec sleep 30");
             p.key("a").await.unwrap();
             let w = tokio::spawn(p.clone().watch());
@@ -430,7 +411,7 @@ mod tests {
             w.abort();
         }
         #[tokio::test]
-        async fn pasang_dari_arsip() {
+        async fn installs_from_archive() {
             let (dir, _) = fake("exit 1");
             let pack = dir.path().join("s.tar.gz");
             assert!(std::process::Command::new("tar").arg("-czf").arg(&pack).arg("-C").arg(dir.path().join("bin")).arg("soloist").status().unwrap().success());

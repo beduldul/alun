@@ -1,5 +1,3 @@
-//! Semua permintaan ke Spotify. Refresh token tidak pernah keluar dari sini.
-
 use crate::{
     auth::{Pkce, REDIRECT},
     store::{Saved, Store},
@@ -11,7 +9,6 @@ use tokio::sync::Mutex;
 
 #[derive(Debug, Serialize)]
 pub struct Reply {
-    /// 0 berarti tidak tersambung ke internet
     pub status: u16,
     pub body: Value,
 }
@@ -24,7 +21,6 @@ impl Reply {
 
 struct Session {
     access: String,
-    /// Jam dinding, karena jam proses berhenti saat laptop tidur
     until: SystemTime,
     saved: Saved,
 }
@@ -44,11 +40,10 @@ enum Renew {
 
 impl Spotify {
     pub fn new(api: String, accounts: String, store: Store) -> Self {
-        let http = reqwest::Client::builder().connect_timeout(Duration::from_secs(10)).timeout(Duration::from_secs(30)).build().expect("klien HTTP");
+        let http = reqwest::Client::builder().connect_timeout(Duration::from_secs(10)).timeout(Duration::from_secs(30)).build().expect("HTTP client");
         Self { http, api, accounts, session: Mutex::new(None), store }
     }
 
-    /// Sesi yang tersimpan dari pemakaian sebelumnya
     pub async fn session(&self) -> Option<Saved> {
         let mut s = self.session.lock().await;
         if s.is_none() {
@@ -79,7 +74,6 @@ impl Spotify {
         self.store.clear();
     }
 
-    /// Token yang masih berlaku. Kunci dipegang selama memperpanjang, jadi banyak permintaan bersamaan hanya memicu satu perpanjangan.
     async fn access(&self, rejected: Option<&str>) -> Result<String, Renew> {
         self.session().await;
         let mut guard = self.session.lock().await;
@@ -104,7 +98,6 @@ impl Spotify {
         Ok(s.access.clone())
     }
 
-    /// Token sementara (paling lama satu jam) untuk pemutar resmi Spotify di jendela Alun.
     pub async fn token(&self) -> Option<String> {
         self.access(None).await.ok()
     }
@@ -157,7 +150,6 @@ fn until(v: &Value) -> SystemTime {
     SystemTime::now() + Duration::from_secs(v["expires_in"].as_u64().unwrap_or(3600))
 }
 
-/// Tampilan hanya boleh meminta jalur di dalam Web API Spotify.
 fn allowed(method: &reqwest::Method, path: &str) -> bool {
     let route = path.split('?').next().unwrap_or_default();
     matches!(method.as_str(), "GET" | "PUT" | "POST" | "DELETE")
@@ -182,21 +174,21 @@ mod tests {
     }
     async fn renews(server: &MockServer, times: u64) {
         Mock::given(method("POST")).and(path("/api/token")).and(body_string_contains("refresh_token=r1"))
-            .respond_with(ResponseTemplate::new(200).set_body_json(json!({"access_token": "baru", "expires_in": 3600})).set_delay(Duration::from_millis(80)))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({"access_token": "fresh", "expires_in": 3600})).set_delay(Duration::from_millis(80)))
             .expect(times).mount(server).await;
     }
 
     #[tokio::test]
-    async fn perpanjang_sekali_untuk_banyak_permintaan() {
+    async fn refreshes_once_for_many_requests() {
         let server = MockServer::start().await;
         renews(&server, 1).await;
-        Mock::given(path("/me")).and(header("authorization", "Bearer baru")).respond_with(ResponseTemplate::new(200).set_body_json(json!({"id": "me"}))).expect(8).mount(&server).await;
+        Mock::given(path("/me")).and(header("authorization", "Bearer fresh")).respond_with(ResponseTemplate::new(200).set_body_json(json!({"id": "me"}))).expect(8).mount(&server).await;
         let s = spotify(&server.uri());
         let all = futures_util::future::join_all((0..8).map(|_| s.request("GET", "/me", None))).await;
         assert!(all.iter().all(|r| r.status == 200 && r.body["id"] == "me"));
     }
     #[tokio::test]
-    async fn ulang_sekali_saat_401() {
+    async fn retries_once_after_401() {
         let server = MockServer::start().await;
         renews(&server, 2).await;
         Mock::given(path("/me")).respond_with(ResponseTemplate::new(401)).up_to_n_times(1).mount(&server).await;
@@ -204,18 +196,18 @@ mod tests {
         assert_eq!(spotify(&server.uri()).request("GET", "/me", None).await.status, 200);
     }
     #[tokio::test]
-    async fn tunggu_saat_429() {
+    async fn waits_after_429() {
         let server = MockServer::start().await;
         renews(&server, 1).await;
         Mock::given(path("/me")).respond_with(ResponseTemplate::new(429).insert_header("retry-after", "1")).up_to_n_times(1).mount(&server).await;
         Mock::given(path("/me")).respond_with(ResponseTemplate::new(204)).mount(&server).await;
-        Mock::given(path("/lama")).respond_with(ResponseTemplate::new(429).insert_header("retry-after", "600")).expect(1).mount(&server).await;
+        Mock::given(path("/slow")).respond_with(ResponseTemplate::new(429).insert_header("retry-after", "600")).expect(1).mount(&server).await;
         let s = spotify(&server.uri());
         assert_eq!(s.request("PUT", "/me", None).await.status, 204);
-        assert_eq!(s.request("GET", "/lama", None).await.status, 429);
+        assert_eq!(s.request("GET", "/slow", None).await.status, 429);
     }
     #[tokio::test]
-    async fn refresh_ditolak_menghapus_sesi() {
+    async fn refused_refresh_clears_session() {
         let server = MockServer::start().await;
         Mock::given(path("/api/token")).respond_with(ResponseTemplate::new(400)).mount(&server).await;
         let s = spotify(&server.uri());
@@ -223,24 +215,24 @@ mod tests {
         assert_eq!(s.session().await, None);
     }
     #[tokio::test]
-    async fn putus_internet_tidak_menghapus_sesi() {
+    async fn offline_keeps_session() {
         let s = spotify("http://127.0.0.1:9");
         assert_eq!(s.request("GET", "/me", None).await.status, 0);
         assert_eq!(s.session().await, Some(saved()));
     }
     #[tokio::test]
-    async fn login_menyimpan_sesi() {
+    async fn login_saves_session() {
         let server = MockServer::start().await;
-        Mock::given(path("/api/token")).and(body_string_contains("code=kode")).respond_with(ResponseTemplate::new(200).set_body_json(json!({"access_token": "a", "refresh_token": "r9", "scope": "x y", "expires_in": 3600}))).mount(&server).await;
+        Mock::given(path("/api/token")).and(body_string_contains("code=abcd")).respond_with(ResponseTemplate::new(200).set_body_json(json!({"access_token": "a", "refresh_token": "r9", "scope": "x y", "expires_in": 3600}))).mount(&server).await;
         let s = Spotify::new(server.uri(), server.uri(), Store::Memory(Default::default()));
-        let got = s.exchange("c", "kode", &Pkce::new()).await.unwrap();
+        let got = s.exchange("c", "abcd", &Pkce::new()).await.unwrap();
         assert_eq!((got.refresh.as_str(), got.scope.as_str()), ("r9", "x y"));
         assert_eq!(s.store.load(), Some(got));
         s.logout().await;
         assert_eq!(s.session().await, None);
     }
     #[test]
-    fn hanya_jalur_spotify() {
+    fn only_spotify_paths() {
         let ok = |p| allowed(&reqwest::Method::GET, p);
         assert!(ok("/me/tracks?limit=50") && ok("/search?q=wait..%40+what") && ok("/me/library?uris=spotify%3Atrack%3A1"));
         for bad in ["me", "//evil.com", "/../x", "/a@b", "/a b", "@evil.com/", "\\evil", "/a#b"] {

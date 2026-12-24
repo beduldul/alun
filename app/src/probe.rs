@@ -1,12 +1,8 @@
-//! Alat uji, hanya ada di build debug. `ALUN_TEST=skrip.js` menjalankan skrip itu di jendela utama.
-
-/// Tampilan mencetak hasilnya ke terminal.
 #[tauri::command]
 pub fn report(text: String) {
     println!("{text}");
 }
 
-/// Potret jendela sendiri. Tidak butuh izin rekam layar karena yang dipotret hanya milik Alun.
 #[tauri::command]
 pub fn snap(app: tauri::AppHandle, label: String, path: String) {
     #[cfg(target_os = "macos")]
@@ -37,7 +33,6 @@ pub fn snap(app: tauri::AppHandle, label: String, path: String) {
     let _ = (app, label, path);
 }
 
-/// Tetap menggambar walau jendela tertutup jendela lain atau berada di Space lain.
 pub fn always_draw(window: &tauri::WebviewWindow) {
     #[cfg(target_os = "macos")]
     let _ = window.with_webview(|view| unsafe {

@@ -1,7 +1,4 @@
-// Data contoh. Semua cover digambar sendiri di sini, bukan cover asli.
-// h/c = warna utama cover (oklch hue/chroma), h2 = warna aksen.
 const rep = (n, f) => Array.from({ length: n }, (_, i) => f(i)).join('');
-// Acak yang selalu sama untuk seed yang sama
 const rnd = seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
 const COVERS = {
@@ -71,4 +68,5 @@ const HOME = {
     ['Saved albums', 'Album', ['a-malibu', 'a-cold', 'a-swag', 'a-aq', 'a-trigga']],
   ],
 };
-const DEVICES = ['This Mac', 'iPhone', 'Bedroom speaker'];
+const HERE = /Mac/.test(navigator.userAgent) ? 'This Mac' : 'This PC';
+const DEVICES = [HERE, 'iPhone', 'Bedroom speaker'];
