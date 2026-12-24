@@ -5,16 +5,22 @@ const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2
 const wide = () => innerWidth >= 1120;
 
 const ARAH = {
+  glass: 'Floating glass over the colours of the song.',
+  noir: 'All black. The covers do the talking. Swipe or use the arrow keys.',
+  deck: 'A turntable you can touch. Drag the arm to seek, turn the knob for volume.',
+  gallery: 'Your music hung on a quiet wall.',
+  sleeve: 'An open record sleeve: the song on the left, your library on the right.',
+  studio: 'Compact and fast. Everything you open becomes a tab.',
   tide: 'The whole window takes its colour from the song. Try changing tracks.',
   daylight: 'Light, quiet, close to a native Mac app. The player floats.',
   stacks: 'Your library is a stack of tape spines. Open one and it slides out.',
 };
 
 const S = {
-  arah: ARAH[location.hash.slice(1)] ? location.hash.slice(1) : 'tide',
+  arah: ARAH[location.hash.slice(1)] ? location.hash.slice(1) : 'glass',
   now: 't1', playing: true, pos: 42, queue: ['t2', 't3', 't4', 't5', 't6', 't7'], recent: ['t9', 't8', 't10'],
   liked: new Set(LISTS.liked.tracks), hist: [{ v: 'home' }], hi: 0, filter: 'All',
-  tab: 'queue', panel: wide(), shuffle: false, repeat: false, vol: 70, device: 'This Mac',
+  tab: 'queue', panel: false, car: 0, tabs: [], shuffle: false, repeat: false, vol: 70, device: 'This Mac',
 };
 const view = () => S.hist[S.hi];
 
@@ -31,6 +37,7 @@ const I = {
   device: '<rect class="l" x="7" y="3" width="10" height="18" rx="2.500"/><path class="l" d="M11 17.500h2"/>',
   mac: '<rect class="l" x="5" y="5" width="14" height="10" rx="1.500"/><path class="l" d="M2.500 18.500h19"/>',
   vol: '<path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z"/><path class="l" d="M15 9a4 4 0 0 1 0 6M17.500 6.500a8 8 0 0 1 0 11"/>',
+  expand: '<path class="l" d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/>',
   mini: '<rect class="l" x="3" y="5" width="18" height="14" rx="2.500"/><rect x="12" y="11.500" width="6.500" height="5" rx="1"/>',
   close: '<path class="l" d="m6 6 12 12M18 6 6 18"/>',
 };
@@ -63,6 +70,7 @@ const big = (t, tag = 'h1') => { const [a, f] = parts(t); return `<${tag} class=
 const card = id => { const p = LISTS[id]; return `<li class="card"><button class="open" data-act="open:${id}" data-k="c-${id}">${cov(p.cover, 'big')}<span class="nm">${esc(p.name)}</span><span class="sub">${p.kind === 'Album' ? esc(p.by) : sub(p)}</span></button></li>`; };
 
 function home() {
+  if (HOMES[S.arah] && S.filter === 'All') return HOMES[S.arah]();
   const f = S.filter, show = k => f === 'All' || f === k;
   const t = TRACKS[S.now], [rec1, artists, albums] = HOME.rows.map(r => r[2]);
   return `<div class="chips" role="group" aria-label="Filter">${[['All', 'All'], ['Playlist', 'Playlists'], ['Artist', 'Artists'], ['Album', 'Albums']].map(([x, n]) => `<button data-act="filter:${x}" data-k="f-${x}" aria-pressed="${f === x}">${n}</button>`).join('')}</div>
@@ -166,6 +174,7 @@ function fit() {
   });
 }
 document.fonts.ready.then(() => { sizes.clear(); fit(); });
+document.fonts.addEventListener('loadingdone', () => { sizes.clear(); fit(); }); // huruf arah lain baru dimuat saat dipakai
 new ResizeObserver(fit).observe($('.main'));
 let lastView = '', lastNow = S.now, lastHi = 0, way = 1;
 function render() {
@@ -175,10 +184,12 @@ function render() {
   const g = `oklch(.31 ${k * .82} ${c.h})`; if (g !== ground) { flood(g); ground = g; }
   set('--deep', .255, k * .72, c.h); set('--lift', .385, k * .85, c.h);
   set('--tone', .86, .11, c.h2); set('--strong', .5, Math.min(.15, k * 1.35 + .02), c.h); set('--wash', .955, k * .22, c.h);
+  set('--vivid', .47, Math.min(.14, k * 1.3 + .015), c.h); set('--second', .5, Math.min(.13, k * 1.2 + .02), c.h2); set('--night', .17, k * .45, c.h);
   document.documentElement.dataset.arah = S.arah;
   app.classList.toggle('has-panel', S.panel); app.classList.toggle('staged', !!S.stage); app.classList.toggle('playing', S.playing);
+  app.dataset.view = v.v; paint('.topnav', topnav());
   paint('.side', side());
-  const html = v.v === 'home' ? home() : v.v === 'search' ? search(v.q) : list(v.id);
+  const html = v.v === 'home' ? home() : v.v === 'lib' ? library() : v.v === 'search' ? search(v.q) : list(v.id);
   if (sig !== lastView) {
     $('.view').innerHTML = html; $('.main').scrollTop = 0;
     if (lastView) move($('.view'), [{ opacity: 0, transform: `translateX(${S.hi < lastHi ? -22 : 22}px)` }, { opacity: 1, transform: 'none' }]);
@@ -220,7 +231,10 @@ function prev() { way = -1; if (S.pos > 3 || !S.recent.length) { S.pos = 0; retu
 let toastT; const toast = m => { const t = $('.toast'); t.textContent = m; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 1800); };
 
 const ACT = {
-  go: v => go({ v }), open: id => { $('#launch').close(); go({ v: 'list', id }); if (S.live) fill(id); }, filter: f => { S.filter = f; render(); },
+  car: i => { S.car = clamp(+i, 0, carousel().length - 1); render(); },
+  begin: async id => { if (S.live && typeof fill === 'function') await fill(id); const t = id === 'liked' ? [...S.liked] : LISTS[id].tracks; t.length ? play(t[0], id) : ACT.open(id); },
+  shut: id => { S.tabs = S.tabs.filter(x => x !== id); view().id === id ? go({ v: 'home' }) : render(); },
+  go: v => go({ v }), open: id => { $('#launch').close(); S.tabs = uniqTabs(id); go({ v: 'list', id }); if (S.live) fill(id); }, filter: f => { S.filter = f; render(); },
   play: (id, ctx) => { $('#launch').close(); play(id, ctx); }, toggle: () => { S.playing = !S.playing; render(); }, next, prev,
   jump: i => { const [id] = S.queue.splice(+i, 1); play(id); },
   shuffle: () => { S.shuffle = !S.shuffle; render(); }, repeat: () => { S.repeat = !S.repeat; render(); },
@@ -320,7 +334,7 @@ document.addEventListener('visibilitychange', () => document.documentElement.cla
 
 /* ---------- kejadian ---------- */
 document.addEventListener('click', e => {
-  const p = e.target.closest('[data-arah]:not(html)'); if (p) { S.arah = p.dataset.arah; history.replaceState(0, '', '#' + S.arah); return render(); }
+  const p = e.target.closest('[data-arah]:not(html)'); if (p) { S.arah = p.dataset.arah; S.panel = PANEL.has(S.arah) && wide(); S.stage = false; history.replaceState(0, '', '#' + S.arah); return render(); }
   const b = e.target.closest('[data-act]'); if (!b) { if (e.target.nodeName === 'DIALOG') e.target.close(); return; }
   if (noClick) return;
   if (b.closest('#ctx')) $('#ctx').hidePopover();
@@ -343,13 +357,15 @@ document.addEventListener('keydown', e => {
     if (e.key === 'Enter') { e.preventDefault(); $('#ll .sel')?.click(); }
     return;
   }
+  if (knobKey(e)) return;
+  if (S.arah === 'noir' && view().v === 'home' && !S.stage && !e.target.closest('input') && /^Arrow(Left|Right)$/.test(e.key)) { e.preventDefault(); return ACT.car(S.car + (e.key === 'ArrowLeft' ? -1 : 1)); }
   if (e.key === 'Escape' && S.stage) return ACT.stage();
   const li = e.altKey && e.target.closest?.('.mini.q li');
   if (li && /^Arrow(Up|Down)$/.test(e.key)) { e.preventDefault(); const i = [...li.parentElement.children].indexOf(li), to = i + (e.key === 'ArrowUp' ? -1 : 1); if (S.queue[to]) { reorder(i, to); $('.mini.q').children[to].firstChild.focus(); } return; }
   if (e.code === 'Space' && !e.target.closest('input,button')) { e.preventDefault(); ACT.toggle(); }
 });
-let wasWide = wide();
-addEventListener('resize', () => { if (S.mini) corner(mp.cx, mp.cy, true); if (wide() !== wasWide) { wasWide = wide(); S.panel = wasWide; render(); } });
+let wasWide = wide(); S.panel = PANEL.has(S.arah) && wasWide;
+addEventListener('resize', () => { if (S.mini) corner(mp.cx, mp.cy, true); if (wide() !== wasWide) { wasWide = wide(); S.panel = PANEL.has(S.arah) && wasWide; render(); } });
 
 function tick(only) {
   const t = TRACKS[S.now], s = $('#seek');
@@ -357,7 +373,9 @@ function tick(only) {
   if (S.pos >= t.sec) { S.pos = 0; if (!S.repeat) return next(); }
   if (!only) s.value = S.pos;
   s.parentElement.style.setProperty('--p', S.pos / t.sec * 100 + '%'); $('#pos').textContent = mmss(S.pos);
+  const arm = $('.arm'); if (arm) armAt(arm);
 }
+window.addEventListener('load', render);
 setInterval(() => { if (S.playing) tick(); }, 500);
 $('#back').innerHTML = ic('back'); $('#fwd').innerHTML = ic('fwd'); $('.find').insertAdjacentHTML('afterbegin', ic('search'));
 render();

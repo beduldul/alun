@@ -59,7 +59,7 @@ kbd{font:inherit;margin-left:4px;color:var(--ink)}
 .ib:active:not(:disabled),.main-play:active,.chips button:active{transform:scale(.95)}
 .ib[aria-pressed=true]{color:var(--acc)}
 .ib[aria-pressed=true][data-act^=like] .l{fill:currentColor}
-.cov{display:block;width:44px;height:44px;border-radius:4px;flex:none;object-fit:contain}
+.cov{display:block;width:44px;height:44px;border-radius:4px;flex:none;object-fit:cover}
 .cov.big{width:100%;height:auto;aspect-ratio:1;border-radius:8px}
 .nm,.sub{display:block;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .nm{font-weight:600}.sub{color:var(--soft);font-size:13px}

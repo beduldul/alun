@@ -1,14 +1,15 @@
 <!DOCTYPE html>
-<html lang="en" data-arah="tide">
+<html lang="en" data-arah="glass">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Alun mockup</title>
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="more.css">
 </head>
 <body>
 <div class="pick" role="group" aria-label="Design direction">
-  <button data-arah="tide">Tide</button><button data-arah="daylight">Daylight</button><button data-arah="stacks">Stacks</button>
+  <button data-arah="glass">Glass</button><button data-arah="noir">Noir</button><button data-arah="deck">Deck</button><button data-arah="gallery">Gallery</button><button data-arah="sleeve">Sleeve</button><button data-arah="studio">Studio</button><i></i><button data-arah="tide">Tide</button><button data-arah="daylight">Daylight</button><button data-arah="stacks">Stacks</button>
   <p></p>
 </div>
 <div class="app">
@@ -16,6 +17,7 @@
     <span class="lights" aria-hidden="true"><i></i><i></i><i></i></span>
     <button class="ib" id="back" data-act="back" aria-label="Back" title="Back"></button>
     <button class="ib" id="fwd" data-act="fwd" aria-label="Forward" title="Forward"></button>
+    <div class="topnav"></div>
     <label class="find"><input id="q" type="search" placeholder="Songs, artists, albums" aria-label="Search" autocomplete="off" spellcheck="false"></label>
     <button class="quicklaunch" data-act="launch" aria-label="Quick search">Quick search <kbd>⌘K</kbd></button>
     <button class="me" data-act="connect"></button>
@@ -47,6 +49,7 @@
 </dialog>
 <div class="toast" role="status"></div>
 <script src="data.js"></script>
+<script src="homes.js"></script>
 <script src="app.js"></script>
 <script src="local.js"></script>
 <script src="spotify.js"></script>

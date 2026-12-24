@@ -110,7 +110,7 @@ Target aplikasi jadi, termasuk Soloist:
 
 ## Arah tampilan
 
-Mockup ada di `docs/mockups`: Tide, Daylight, dan Stacks. Pemilik belum memilih.
+Mockup ada di `docs/mockups`. Tide, Daylight, dan Stacks ditolak pemilik karena belum cocok. Arah baru: Glass, Noir, Deck, Gallery, Sleeve, dan Studio. Pemilik belum memilih.
 
 - Tidak memakai gaya hijau-hitam, tata letak, atau huruf Spotify.
 - Latar mengambil warna dari cover dan berubah lembut saat lagu berganti. Kontras teks selalu dijaga.
