@@ -9,8 +9,8 @@
     "macOSPrivateApi": true,
     "windows": [],
     "security": {
-      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: https://*.scdn.co https://*.spotifycdn.com; connect-src 'self' ipc: http://ipc.localhost https://lrclib.net",
-      "devCsp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: https://*.scdn.co https://*.spotifycdn.com http://127.0.0.1:*; connect-src 'self' ipc: http://ipc.localhost https://lrclib.net",
+      "csp": "default-src 'self'; script-src 'self' https://sdk.scdn.co; frame-src https://sdk.scdn.co; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: https://*.scdn.co https://*.spotifycdn.com; connect-src 'self' ipc: http://ipc.localhost https://lrclib.net",
+      "devCsp": "default-src 'self'; script-src 'self' https://sdk.scdn.co; frame-src https://sdk.scdn.co; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: https://*.scdn.co https://*.spotifycdn.com http://127.0.0.1:*; connect-src 'self' ipc: http://ipc.localhost https://lrclib.net",
       "dangerousDisableAssetCspModification": ["style-src"]
     }
   },

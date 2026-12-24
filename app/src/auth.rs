@@ -12,7 +12,7 @@ use tokio::{
 
 pub const PORT: u16 = 4173;
 pub const REDIRECT: &str = "http://127.0.0.1:4173/callback";
-const SCOPES: &str = "user-library-read user-library-modify playlist-read-private playlist-read-collaborative playlist-modify-private playlist-modify-public user-follow-read user-follow-modify user-top-read user-read-recently-played user-read-playback-position user-read-playback-state user-read-currently-playing user-modify-playback-state";
+const SCOPES: &str = "streaming user-read-email user-read-private user-library-read user-library-modify playlist-read-private playlist-read-collaborative playlist-modify-private playlist-modify-public user-follow-read user-follow-modify user-top-read user-read-recently-played user-read-playback-position user-read-playback-state user-read-currently-playing user-modify-playback-state";
 
 pub struct Pkce {
     pub verifier: String,

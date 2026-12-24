@@ -55,6 +55,11 @@ async fn spotify(method: String, path: String, body: Option<Value>, spotify: Sta
 }
 
 #[tauri::command]
+async fn token(spotify: State<'_, Spotify>) -> Result<Option<String>, ()> {
+    Ok(spotify.token().await)
+}
+
+#[tauri::command]
 fn player_status(player: State<'_, Arc<Player>>) -> player::Status {
     player.status()
 }
@@ -136,6 +141,7 @@ pub fn run() {
             login,
             logout,
             spotify,
+            token,
             player_status,
             player_install,
             player_key,

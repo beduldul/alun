@@ -1,4 +1,4 @@
-//! Semua permintaan ke Spotify. Token tidak pernah keluar dari sini.
+//! Semua permintaan ke Spotify. Refresh token tidak pernah keluar dari sini.
 
 use crate::{
     auth::{Pkce, REDIRECT},
@@ -102,6 +102,11 @@ impl Spotify {
             let _ = self.store.save(&s.saved);
         }
         Ok(s.access.clone())
+    }
+
+    /// Token sementara (paling lama satu jam) untuk pemutar resmi Spotify di jendela Alun.
+    pub async fn token(&self) -> Option<String> {
+        self.access(None).await.ok()
     }
 
     pub async fn request(&self, method: &str, path: &str, body: Option<Value>) -> Reply {
