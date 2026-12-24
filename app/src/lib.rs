@@ -227,6 +227,9 @@ pub fn run() {
                 roomy(w);
             }
             if let ("main", WindowEvent::CloseRequested { api, .. }) = (w.label(), e) {
+                if !cfg!(target_os = "macos") {
+                    return w.app_handle().exit(0);
+                }
                 api.prevent_close();
                 let _ = if w.is_fullscreen().unwrap_or(false) { w.set_fullscreen(false) } else { w.hide() };
             }

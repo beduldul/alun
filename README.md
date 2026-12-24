@@ -4,7 +4,7 @@ A light, good-looking music app for your Spotify library. Built with Rust, for W
 
 The colors, the sea and the sun or moon follow the song that's playing. There are synced lyrics, a quick launcher and a mini player, and the whole app is about 6 MB.
 
-![Alun before you log in](docs/alun.jpg)
+![Alun playing a song](docs/img/home.webp)
 
 ## Download
 
@@ -21,20 +21,22 @@ Alun checks this page for a new version when it opens and every three hours. Whe
 
 ## Log in
 
-Choose **Log in with Spotify** and sign in on Spotify's own page.
+You sign in on Spotify's own page.
 
-Spotify only lets the owner of an app and five people they add use its login. That's a rule for every personal app, not just Alun. If your account is refused, use your own Client ID. It's free, takes about two minutes and needs Spotify Premium:
+The first time, Alun walks you through it. Spotify asks everyone to bring their own free Client ID, which takes about two minutes and needs Spotify Premium. **[The guide](https://beduldul.github.io/alun/)** has a picture for every step, and the short version is:
 
 1. Open the [Spotify dashboard](https://developer.spotify.com/dashboard) and create an app. Any name works.
 2. Add `http://127.0.0.1:4173/callback` as the redirect URI, tick **Web API** and **Web Playback SDK**, then save.
-3. In Alun, choose **Can't get in? Use your own Client ID** in the login window and paste the Client ID. Never paste the secret.
+3. In Alun, choose **I have a Client ID** and paste it. Never paste the secret.
 
-With a free account, ask someone who has done this to add your email under **User Management** in their dashboard, then use their Client ID.
+With a free account, ask someone who has done this to [add your email](https://beduldul.github.io/alun/#friends) under **User Management** in their dashboard, then use their Client ID.
+
+[![A step from the guide](docs/img/dashboard.webp)](https://beduldul.github.io/alun/)
 
 | Account | What you get |
 |---|---|
-| Premium | Full songs in Alun, plus control of your other devices |
-| Premium with lossless | The same through [Soloist](https://developer.spotify.com/documentation/soloist), Spotify's own player. Optional: open the device list in Alun and choose **Get lossless sound**. Spotify asks each person for their own key |
+| Premium | Full songs in Alun in the best quality of its built-in player, plus control of your other devices |
+| Premium with lossless | The same through [Soloist](https://developer.spotify.com/documentation/soloist), Spotify's own player. Optional: open the device list in Alun and choose **Get lossless sound**. Spotify asks each person for their own key, and the plan has to include lossless. In some countries that's only Premium Platinum |
 | Free | Your library, search, lyrics and the launcher. Songs play in Alun through Spotify's own player, with Spotify's ads. Spotify decides whether you hear the full song or a preview |
 
 ## Shortcuts
@@ -46,7 +48,7 @@ With a free account, ask someone who has done this to add your email under **Use
 | Play or pause | `Space` | `Space` |
 | Full screen | `F11` | `F11` |
 
-Closing the window keeps the music playing. To quit, use the menu bar or tray icon.
+On Windows, closing the window quits Alun and stops the music. On macOS it keeps playing in the menu bar, and `⌘ Q` quits. To keep listening while you do something else, minimize the window or open the mini player.
 
 ## Build it yourself
 

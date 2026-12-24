@@ -19,6 +19,8 @@ Alun is a full music app for a Spotify library: library, home, search, queue, ly
 | `app/src/auth.rs`, `api.rs`, `store.rs` | Login with PKCE, requests to Spotify, and the saved session |
 | `app/src/player.rs` | Installs and controls Spotify Soloist, the optional lossless player |
 | `app/src/shell.rs` | Launcher, mini player, tray, media keys and the global shortcut |
+| `ui/welcome.js` | The first-run login, shown until someone has logged in once |
+| `docs/index.html` | The guide at beduldul.github.io/alun |
 | `app/src/smooth.rs` | Lifts WebKit's 60 fps limit on macOS |
 
 The refresh token stays in Rust and is saved in Keychain or Credential Manager. No client secret is used. The interface can only ask for paths inside Spotify's Web API.
@@ -31,7 +33,7 @@ Every path uses a player made by Spotify. Alun picks one from the account type.
 |---|---|---|
 | Web Playback SDK | Premium | Gets an access token that lasts up to an hour |
 | Spotify Embed | Free | Always visible, and ads are never skipped. Alun keeps the queue, shuffle and repeat. Hearing full songs takes a second login on Spotify's page |
-| Spotify Soloist | Lossless with Premium, and a backup | Optional. Needs a key for each person and an update every 90 days. The key goes through stdin and is never logged |
+| Spotify Soloist | Lossless with Premium, and a backup | Optional. Alun switches to it only after it has played in Very high or Lossless once, because Spotify starts it lower. Needs a key for each person and an update every 90 days. The key goes through stdin and is never logged |
 
 ## When something goes wrong
 

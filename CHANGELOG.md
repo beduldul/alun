@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.1
+
+- The first time you open Alun, it walks you through logging in, with a picture for every step
+- A full guide with pictures at beduldul.github.io/alun
+- Songs you start in Alun play in its best quality right away. Alun Lossless takes over once you raise its quality
+- The lossless window explains which plans have it, how to raise the quality, and how it plays right now
+- Windows: closing the window quits Alun and stops the music
+
 ## 0.4.0
 
 - The buttons above the lyrics work again

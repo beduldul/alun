@@ -11,7 +11,8 @@ if (self === top) {
       const ok = await navigator.requestMediaKeySystemAccess(k, [{ initDataTypes: ['cenc', 'sinf', 'skd'], audioCapabilities: [{ contentType: 'audio/mp4; codecs="mp4a.40.2"' }] }]).then(() => 'yes', e => 'no: ' + e.name);
       await say('audio protection', k, ok);
     }
-    ACT.toggle(); await wait(400); await say(document.querySelector('#connect').open && S.now === 'none' ? 'login asked' : 'FAIL login not asked'); document.querySelector('#connect').close();
+    for (const at of [0, 1, 2, 3, 4]) { hello(at); await wait(500); const pic = document.querySelector('.hpic img'), go = document.querySelector('.hwords .main-play').getBoundingClientRect(); await say(pic?.complete && pic.naturalWidth && document.elementFromPoint(go.left + go.width / 2, go.top + go.height / 2)?.closest('.main-play') ? 'welcome ok' : 'FAIL welcome', at); }
+    helloOff(); await wait(600); ACT.toggle(); await wait(400); await say(HELLO.on && S.now === 'none' ? 'login asked' : 'FAIL login not asked'); helloOff(); await wait(600);
     for (const v of ['top', 'new', 'mixes', 'settings', 'home']) { ACT.go(v); await wait(500); }
     S.stage = S.sing = true; render(); await wait(900);
     const covered = [...document.querySelectorAll('.tools button')].filter(b => { const r = b.getBoundingClientRect(); return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest('button') !== b; });
@@ -23,6 +24,6 @@ if (self === top) {
       await say(up === 1 && clean ? 'lyrics view ok' : 'FAIL lyrics view', open ? 'open' : 'close', 'fps', Math.round(c / (performance.now() - t) * 1000));
     }
     let n = 0, on = true; const t0 = performance.now(); (function f() { n++; if (on) requestAnimationFrame(f); })(); await wait(2000); on = false; await say('fps', Math.round(n / (performance.now() - t0) * 1000));
-    await T.core.invoke('mini', { on: true, at: null }); await wait(2500); await T.core.invoke('launcher'); await wait(3500); await say('DONE'); await wait(9000);
+    await T.core.invoke('mini', { on: true, at: null }); await wait(2500); await T.core.invoke('launcher'); await wait(3500); await say('DONE'); await wait(9000); if (!/Mac/.test(navigator.userAgent)) T.window.getCurrentWindow().close();
   });
 }

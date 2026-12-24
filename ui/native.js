@@ -27,19 +27,21 @@ window.nativeNet = TA && {
 };
 
 let SND = { installed: false, keyed: false, running: false, logged_in: false, active: false, expired: false };
-const soloist = { get active() { return SND.active; }, get ready() { return SND.logged_in && !SND.expired; }, get id() { return S.devs?.find(d => d.name === 'Alun Lossless')?.id; }, send: (command, args) => invoke('player_send', { command, args: args ?? null }) };
+const TIERS = { low: 'Low', normal: 'Normal', high: 'High', very_high: 'Very high', lossless: 'Lossless' };
+const soloist = { get active() { return SND.active; }, get ready() { return SND.logged_in && !SND.expired; }, get best() { return this.ready && store.get('solo') === 'fine'; }, get id() { return S.devs?.find(d => d.name === 'Alun Lossless')?.id; }, send: (command, args) => invoke('player_send', { command, args: args ?? null }) };
 function steps() {
-  const [a, b, c] = document.querySelectorAll('.steps li'), set = (li, ok, later) => { li.classList.toggle('ok', ok); li.classList.toggle('later', later); };
-  set(a, SND.installed && !SND.expired, false); set(b, SND.keyed, !SND.installed); set(c, SND.logged_in, !SND.keyed || SND.expired);
+  const [a, b, c, d] = document.querySelectorAll('.steps li'), set = (li, ok, later) => { li.classList.toggle('ok', ok); li.classList.toggle('later', later); };
+  set(a, SND.installed && !SND.expired, false); set(b, SND.keyed, !SND.installed); set(c, SND.logged_in, !SND.keyed || SND.expired); set(d, soloist.best, !soloist.ready);
+  $('#s4t').innerHTML = TIERS[S.tier] ? `Right now it plays in <b>${TIERS[S.tier]}</b>.` : 'Play a song to see how it sounds now.';
   $('#s1b').textContent = SND.expired ? 'Update' : 'Download'; if (SND.expired) $('#s1t').textContent = 'Spotify’s player has to be updated every 90 days. Your key and login stay as they are.';
-  if (SND.logged_in) $('#somsg').textContent = 'You’re set. Alun plays through Soloist now.';
+  if (soloist.best) $('#somsg').textContent = `You’re set. Alun plays through Soloist now${TIERS[S.tier] ? `, in ${TIERS[S.tier]}` : ''}.`;
 }
 if (TA) {
   const { listen } = TA.event;
   const news = async s => { const was = SND; SND = s; steps();
     if (SND.expired && !was.expired) toast('Lossless sound needs an update', 'Update', ACT.sound);
-    if (SND.logged_in && !was.logged_in && $('#sound').open) { invoke('player_send', { command: 'activate', args: null }); setTimeout(() => $('#sound').close(), 2200); }
-    if (soloist.ready) sdk.stop(); else if (was.logged_in && S.live) speakUp(); if (SND.active !== was.active && S.live) SND.active ? invoke('player_send', { command: 'state', args: null }) : follow(); };
+    if (SND.logged_in && !was.logged_in && $('#sound').open) invoke('player_send', { command: 'activate', args: null });
+    if (soloist.best) sdk.stop(); else if (was.logged_in && S.live) speakUp(); if (SND.active !== was.active && S.live) SND.active ? invoke('player_send', { command: 'state', args: null }) : follow(); };
   listen('player-status', e => news(e.payload)); invoke('player_status').then(news);
   listen('player-download', e => { $('.meter b').style.transform = `scaleX(${e.payload / 100})`; });
   listen('player', e => hear(e.payload));
@@ -47,11 +49,16 @@ if (TA) {
   $('#s1b').addEventListener('click', async () => { const b = $('#s1b'), m = $('.meter'); b.hidden = true; m.hidden = false; m.firstChild.style.transform = ''; $('#somsg').textContent = ''; try { await invoke('player_install'); } catch (e) { $('#somsg').textContent = e; } b.hidden = false; m.hidden = true; });
   $('#s2f').addEventListener('submit', async e => { e.preventDefault(); const i = $('#s2k'), key = i.value; i.value = ''; $('#somsg').textContent = ''; try { await invoke('player_key', { key }); } catch (x) { $('#somsg').textContent = x; } });
 }
+function rate(q) {
+  const tier = TIERS[q?.tier] ? q.tier : '', hifi = tier === 'lossless' ? q.source_bit_depth ? `Lossless, ${q.source_bit_depth}-bit` : 'Lossless' : TIERS[tier] || '';
+  if (['very_high', 'lossless'].includes(tier) && !soloist.best) { store.set('solo', 'fine'); sdk.stop(); if ($('#sound').open) setTimeout(() => $('#sound').close(), 3000); else toast(`Alun plays in ${TIERS[tier]} now`); }
+  if (tier !== S.tier || hifi !== S.hifi) { S.tier = tier; S.hifi = hifi; steps(); settle(); }
+}
 function hear(v) {
   if (!S.live || clock.held) return; const now = performance.now(), at = p => (p.position_ms + (p.speed ? Math.max(0, Date.now() - p.timestamp_ms) * p.speed : 0));
   if (v.type === 'playback_state') {
     if (!v.is_active) return; const id = v.item?.uri?.split(':').pop(); if (!TRACKS[id]) { heardAt = -1e9; hush = 0; return void follow(); }
-    const q = v.audio_quality, hifi = q?.tier === 'lossless' ? q.source_bit_depth ? `Lossless, ${q.source_bit_depth}-bit` : 'Lossless' : ''; if (hifi !== (S.hifi || '')) { S.hifi = hifi; settle(); }
+    rate(v.audio_quality);
     heardAt = now; adopt({ known: id, progress_ms: at(v.position), is_playing: v.status === 'playing' || v.status === 'buffering', device: { name: 'Alun Lossless', type: 'Computer', volume_percent: v.volume }, shuffle_state: v.options?.shuffle, repeat_state: v.options?.repeat, context: v.context?.uri ? { uri: v.context.uri } : null }, 0);
   }
   if (!SND.active) return;
@@ -64,7 +71,7 @@ const sdk = {
   id: null, active: false, blocked: false, coming: false, player: null,
   get ready() { return !!this.id; },
   async start() {
-    if (this.player || soloist.ready || S.free) return; if (ME?.product && ME.product !== 'premium') return free.start(); if (ME?.product) { store.set('free', false); if (free.box) free.stop(); } if (!session?.scope?.includes('streaming')) return;
+    if (this.player || soloist.best || S.free) return; if (ME?.product && ME.product !== 'premium') return free.start(); if (ME?.product) { store.set('free', false); if (free.box) free.stop(); } if (!session?.scope?.includes('streaming')) return;
     this.coming = true;
     if (!window.Spotify) await new Promise((ok, no) => { window.onSpotifyWebPlaybackSDKReady = ok; const s = document.createElement('script'); s.src = 'https://sdk.scdn.co/spotify-player.js'; s.onerror = () => { s.remove(); no(); }; document.head.append(s); });
     const p = this.player = new Spotify.Player({ name: 'Alun', volume: store.get('vol', 60) / 100, getOAuthToken: async ok => { const t = await invoke('token'); if (t) ok(t); } });
@@ -87,7 +94,7 @@ const sdk = {
     if (!go) return false; try { await go(); return true; } catch { return false; }
   },
 };
-window.speaker = TA && { get on() { return soloist.ready ? soloist : sdk; }, get lossless() { return soloist.ready; }, get active() { return this.on.active; }, get ready() { return this.on.ready; }, get blocked() { return sdk.blocked; }, get id() { return this.on.id; }, async wait(ms) { const end = performance.now() + ms; while (sdk.coming && !this.ready && !S.free && performance.now() < end) await new Promise(ok => setTimeout(ok, 100)); }, send(w, a) { return this.on.send(w, a); } };
+window.speaker = TA && { get on() { return SND.active || soloist.best ? soloist : sdk; }, get lossless() { return soloist.best; }, get better() { return SND.active && !soloist.best && S.chosen !== 'Alun Lossless' && TIERS[S.tier] ? sdk.id : null; }, get active() { return this.on.active; }, get ready() { return this.on.ready; }, get blocked() { return sdk.blocked; }, get id() { return this.on.id; }, async wait(ms) { const end = performance.now() + ms; while (sdk.coming && !this.ready && !S.free && performance.now() < end) await new Promise(ok => setTimeout(ok, 100)); }, send(w, a) { return this.on.send(w, a); } };
 const speakUp = () => { if (TA) sdk.start().catch(() => setTimeout(speakUp, 15000)); };
 
 const EMBED = 'https://open.spotify.com';

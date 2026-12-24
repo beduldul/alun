@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Alun</title>
-<link rel="stylesheet" href="style.css?v=56">
-<link rel="stylesheet" href="alun.css?v=56">
+<link rel="stylesheet" href="style.css?v=59">
+<link rel="stylesheet" href="alun.css?v=59">
 </head>
 <body>
 <div class="app">
@@ -24,6 +24,7 @@
   <aside class="panel" aria-label="Queue"></aside>
   <div class="stage" data-tauri-drag-region aria-label="Now playing"></div>
   <div class="lyrics" aria-label="Lyrics"><div class="lx"></div></div>
+  <section class="hello" aria-label="Welcome" hidden><header data-tauri-drag-region><button class="quiet" data-act="bye">Look around first</button></header><div class="hbody" data-tauri-drag-region></div><footer class="hfoot"></footer></section>
   <footer class="player" aria-label="Player"></footer>
 </div>
 <div class="minip" aria-label="Mini player" hidden></div>
@@ -33,7 +34,7 @@
 <dialog id="connect" aria-labelledby="ctitle">
   <h2 id="ctitle">Log in to Spotify</h2>
   <form id="cform">
-    <div id="setup"><p>Your own Client ID lets you in without waiting for anyone. It’s free, takes about two minutes and needs Spotify Premium.</p><ol>
+    <div id="setup"><p>Your own Client ID lets you in without waiting for anyone. It’s free, takes about two minutes and needs Spotify Premium. <a href="https://beduldul.github.io/alun/" target="_blank" rel="noopener">See every step with pictures</a></p><ol>
       <li>Open the <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener">Spotify dashboard</a> and create an app. Any name works.</li>
       <li>Add this redirect URI, tick Web API and Web Playback SDK, then save.<span class="uri"><code>http://127.0.0.1:4173/callback</code><button type="button" data-act="copyuri">Copy</button></span></li>
       <li>Copy the Client ID from the app’s page and paste it here. Leave the secret where it is.</li>
@@ -62,35 +63,37 @@
 <dialog id="sure" aria-labelledby="stitle"><h2 id="stitle"></h2><p id="stext"></p><div class="dacts"><button class="quiet" data-act="shut">Cancel</button><button class="main-play">Delete</button></div></dialog>
 <dialog id="sound" aria-labelledby="sotitle">
   <h2 id="sotitle">Get lossless sound</h2>
-  <p class="fine">Alun already plays without this. Lossless uses Soloist, Spotify’s own player, and works with Premium.</p>
+  <p class="fine">Alun already plays in the best quality of its built-in player. Lossless uses Soloist, Spotify’s own player, and needs a plan that includes it. In some countries that’s only Premium Platinum. <a href="https://beduldul.github.io/alun/#sound">See the guide</a></p>
   <ol class="steps">
     <li><h3>Get the player</h3><p id="s1t">Alun downloads Soloist straight from Spotify.</p><button class="main-play" id="s1b">Download</button><i class="meter" hidden><b></b></i></li>
     <li><h3>Add your key</h3><p>Create a Soloist key on <a href="https://developer.spotify.com/dashboard/soloist">Spotify’s page</a> and paste it here. Alun passes it to the player and never shows it again.</p><form id="s2f"><input id="s2k" type="password" placeholder="Soloist key" aria-label="Soloist key" autocomplete="off" spellcheck="false"><button class="main-play">Save</button></form></li>
     <li><h3>Pick Alun Lossless once</h3><p id="s3t">Open Spotify on your phone or computer, on the same Wi-Fi. Play any song, open the device list and choose Alun Lossless.</p></li>
+    <li><h3>Raise the quality once</h3><p>Spotify starts it low. In the same device list, tap Alun Lossless, then Change quality settings, and pick the highest one you see. <span id="s4t"></span></p><p>Until then, Alun keeps using its built-in player for the songs you start here.</p></li>
   </ol>
   <p id="somsg" role="status"></p>
   <div class="dacts"><button class="quiet" data-act="shut">Close</button></div>
 </dialog>
 <div class="selbar" role="toolbar" aria-label="Selected songs" inert></div>
 <div class="toast" role="status"></div>
-<script src="data.js?v=56"></script>
-<script src="app.js?v=56"></script>
-<script src="alun.js?v=56"></script>
-<script src="etch.js?v=56"></script>
-<script src="library.js?v=56"></script>
-<script src="queue.js?v=56"></script>
-<script src="moments.js?v=56"></script>
-<script src="sounds.js?v=56"></script>
-<script src="mixes.js?v=56"></script>
-<script src="releases.js?v=56"></script>
-<script src="tide.js?v=56"></script>
-<script src="share.js?v=56"></script>
-<script src="settings.js?v=56"></script>
-<script src="shelves.js?v=56"></script>
-<script src="lyrics.js?v=56"></script>
-<script src="local.js?v=56"></script>
-<script src="native.js?v=56"></script>
-<script src="update.js?v=56"></script>
-<script src="spotify.js?v=56"></script>
+<script src="data.js?v=59"></script>
+<script src="app.js?v=59"></script>
+<script src="alun.js?v=59"></script>
+<script src="etch.js?v=59"></script>
+<script src="library.js?v=59"></script>
+<script src="queue.js?v=59"></script>
+<script src="moments.js?v=59"></script>
+<script src="sounds.js?v=59"></script>
+<script src="mixes.js?v=59"></script>
+<script src="releases.js?v=59"></script>
+<script src="tide.js?v=59"></script>
+<script src="share.js?v=59"></script>
+<script src="settings.js?v=59"></script>
+<script src="shelves.js?v=59"></script>
+<script src="lyrics.js?v=59"></script>
+<script src="local.js?v=59"></script>
+<script src="native.js?v=59"></script>
+<script src="update.js?v=59"></script>
+<script src="welcome.js?v=59"></script>
+<script src="spotify.js?v=59"></script>
 </body>
 </html>

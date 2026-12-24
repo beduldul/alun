@@ -2,7 +2,7 @@ const SCOPES = 'streaming user-read-email user-read-private user-library-read pl
 const REDIRECT = 'http://127.0.0.1:4173/callback';
 const b64 = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const rand = n => b64(crypto.getRandomValues(new Uint8Array(n)));
-const say = m => { $('#cmsg').textContent = m; };
+const say = m => { $('#cmsg').textContent = HELLO.note = m; if (HELLO.on) $('.hmsg').textContent = m; };
 
 async function login(clientId) {
   const verifier = rand(48), state = rand(16);
@@ -200,20 +200,22 @@ ownForm(!!WHO.own);
 const refused = e => { if (e.status === 403 && !WHO.own) ownForm(true); say(e.message); };
 ACT.ownid = () => { say(''); ownForm(!WHO.open); if (WHO.open) $('#cid').focus(); };
 ACT.copyuri = () => navigator.clipboard.writeText(REDIRECT).then(() => say('Copied'), () => say('Select the address and copy it.'));
-const enterSpotify = async () => { const load = loadSpotify(); load.then(() => window.nativeNet && speakUp(), () => {}); await load; setTimeout(deepen, 4000); setTimeout(loadNews, 15000); say(''); $('#connect').close(); };
-$('#cform').addEventListener('submit', async e => {
-  e.preventDefault(); const id = WHO.open ? $('#cid').value.trim() : window.CLIENT_ID;
-  if (!/^[0-9a-f]{32}$/i.test(id)) return say('A Client ID is 32 letters and numbers. Copy it from your app in the dashboard.');
-  WHO.own = WHO.open ? id : ''; store.set('own-id', WHO.own); say(window.nativeNet ? 'Finish logging in in your browser.' : 'Opening Spotify…');
-  try { if (await net.login(id)) await enterSpotify(); } catch (x) { if (x.message) refused(x); }
+const enterSpotify = async () => { const load = loadSpotify(); load.then(() => window.nativeNet && speakUp(), () => {}); await load; store.set('been', true); helloOff(); setTimeout(deepen, 4000); setTimeout(loadNews, 15000); say(''); $('#connect').close(); };
+$('#cform').addEventListener('submit', e => {
+  e.preventDefault(); enterWith(WHO.open ? $('#cid').value.trim() : window.CLIENT_ID, WHO.open);
 });
+async function enterWith(id, own) {
+  if (!/^[0-9a-f]{32}$/i.test(id)) return say('A Client ID is 32 letters and numbers. Copy it from your app in the dashboard.');
+  WHO.own = own ? id : ''; store.set('own-id', WHO.own); say(window.nativeNet ? 'Finish logging in in your browser.' : 'Opening Spotify…');
+  try { if (await net.login(id)) await enterSpotify(); } catch (x) { if (x.message) refused(x); }
+}
 (async () => {
   if (location.hostname === 'localhost' && !window.nativeNet) return location.replace(location.href.replace('localhost', '127.0.0.1'));
-  const guest = () => { S.loading = false; render(); };
+  const guest = () => { S.loading = false; render(); if (newcomer()) hello(); };
   try { const on = await net.start(); if (on) window.freeNet?.warm(); else guest(); window.appear?.(); if (on) await enterSpotify(); }
   catch (e) { if (e.status === 0) return offline(); guest(); ACT.connect(); refused(e); }
 })();
-ACT.login = () => { ACT.connect(); say(''); ownForm(!!WHO.own); if (WHO.own || !WHO.open) $('#cform').requestSubmit(); };
+ACT.login = () => { ACT.connect(); if (HELLO.on) return; say(''); ownForm(!!WHO.own); if (WHO.own || !WHO.open) $('#cform').requestSubmit(); };
 for (const a of ['toggle', 'next', 'prev', 'stage', 'sing', 'mini', 'moment', 'loop', 'picture']) { const go = ACT[a]; ACT[a] = (...x) => !S.live ? S.loading || ACT.connect() : idle() ? toast('Pick a song first') : go(...x); }
 for (const a of ['newlist', 'devices', 'shuffle', 'repeat', 'sleep']) { const go = ACT[a]; ACT[a] = (...x) => !S.live ? S.loading || ACT.connect() : go(...x); }
 const recall = () => { const v = view(), q = v.v === 'search' && v.q.trim(); if (q && S.res?.q !== q.toLowerCase()) remote(q, v.tile || q); };
@@ -261,7 +263,7 @@ async function sendCmd(what, a, ctx) {
   const q = o => '?' + new URLSearchParams(o);
   if (['play', 'resume', 'context'].includes(what) && window.speaker && !window.speaker.ready && !S.wasOn && (!S.chosen || isAlun(S.chosen))) await window.speaker.wait(7000);
   if (S.free) return window.freeNet.send(what, a);
-  const here = window.speaker?.ready && !window.speaker.active && (!S.remote || !S.wasOn) && (!S.chosen || isAlun(S.chosen)) ? window.speaker.id : null;
+  const here = ['play', 'context'].includes(what) && window.speaker?.better || (window.speaker?.ready && !window.speaker.active && (!S.remote || !S.wasOn) && (!S.chosen || isAlun(S.chosen)) ? window.speaker.id : null);
   const run = async (dev = {}) => {
     const l = LISTS[ctx];
     if (what === 'play') return command('PUT', '/me/player/play' + (dev.device_id ? q(dev) : ''), KIND[l?.kind] && ctx !== 'liked' && l.kind !== 'Artist' && !l.q && !l.sort ? { context_uri: uriList(l), offset: { uri: uriOf(a) } } : { uris: [a, ...S.queue].slice(0, 100).map(uriOf) });

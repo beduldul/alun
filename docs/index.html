@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en" data-scene="peach">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Get into Alun in two minutes</title>
+<meta name="description" content="How to install Alun, make your own free Spotify Client ID and log in, with a picture for every step.">
+<meta property="og:title" content="Get into Alun in two minutes">
+<meta property="og:description" content="Install Alun, make a free Client ID and log in, with a picture for every step.">
+<meta property="og:image" content="https://beduldul.github.io/alun/img/home.webp">
+<meta name="theme-color" content="#ffe9dc">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23ffd9c4'/%3E%3Ccircle cx='20' cy='12' r='5' fill='%23c8402f'/%3E%3Cpath d='M0 20q4-5 8 0t8 0 8 0 8 0v12H0z' fill='%238a1f26'/%3E%3C/svg%3E">
+<link rel="preload" href="mona.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face{font-family:Mona;src:url(mona.woff2) format("woff2");font-weight:200 900;font-stretch:75% 125%;font-display:swap}
+@property --sky{syntax:"<color>";inherits:true;initial-value:#ffe9dc}
+@property --glow{syntax:"<color>";inherits:true;initial-value:#ffc9a6}
+@property --sea1{syntax:"<color>";inherits:true;initial-value:#f6b9a2}
+@property --sea2{syntax:"<color>";inherits:true;initial-value:#efa08c}
+@property --ink{syntax:"<color>";inherits:true;initial-value:#2a0f10}
+@property --soft{syntax:"<color>";inherits:true;initial-value:#4c2927}
+@property --acc{syntax:"<color>";inherits:true;initial-value:#821a21}
+:root{--wave:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='900' height='70' preserveAspectRatio='none' viewBox='0 0 900 70'%3E%3Cpath d='M0 35q225-58 450 0t450 0V71H0z'/%3E%3C/svg%3E");--line:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='14' viewBox='0 0 26 14'%3E%3Cpath d='M-13 7q6.500-9 13 0t13 0 13 0 13 0' fill='none' stroke='%23000' stroke-width='3.400'/%3E%3C/svg%3E");--mark:#e4482b;--ease:cubic-bezier(.23,1,.32,1);transition:--sky 1s,--glow 1s,--sea1 1s,--sea2 1s,--ink 1s,--soft 1s,--acc 1s}
+[data-scene=sage]{--sky:#e6f2ea;--glow:#bfe2cf;--sea1:#a5d2bf;--sea2:#8bc3ae;--ink:#0b2a24;--soft:#26463e;--acc:#0a4f43}
+[data-scene=blue]{--sky:#e5effb;--glow:#bfd9f7;--sea1:#a8c9ef;--sea2:#8db6e6;--ink:#0c1d38;--soft:#283b5a;--acc:#164184}
+[data-scene=lilac]{--sky:#f0e9fb;--glow:#dac6f5;--sea1:#cbb2ee;--sea2:#b99be5;--ink:#211137;--soft:#3d2c57;--acc:#4d2391}
+[data-scene=gold]{--sky:#fdf4dc;--glow:#f9dc98;--sea1:#f3cb76;--sea2:#eab855;--ink:#2a1c04;--soft:#4f3c19;--acc:#6b4000}
+[data-scene=rose]{--sky:#fdeaf0;--glow:#f9c3d6;--sea1:#f3abc4;--sea2:#ea90b0;--ink:#330d1e;--soft:#512a3a;--acc:#7f103d}
+*{box-sizing:border-box;margin:0;padding:0}html{scroll-behavior:smooth;scroll-padding-top:4vh;background:var(--sky)}body{font:500 18px/1.55 Mona,system-ui,sans-serif;color:var(--ink);overflow-x:clip;-webkit-font-smoothing:antialiased}
+a{color:var(--acc);font-weight:650;text-underline-offset:3px}button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}:focus-visible{outline:3px solid var(--acc);outline-offset:3px;border-radius:10px}
+.sky{position:fixed;inset:0;z-index:-1;overflow:hidden;background:radial-gradient(70% 80% at 96% -6%,var(--glow),transparent 75%),var(--sky)}
+.sun{position:absolute;left:0;top:0;width:150px;height:150px;border-radius:50%;background:#fff;opacity:.55;transform:translate(calc(6vw + var(--p,0)*76vw),calc(46vh - sin(var(--p,0)*180deg)*40vh))}
+.sea{position:absolute;left:0;right:0;top:0;height:200vh;transform:translateY(calc(86vh - var(--p,0)*44vh))}
+.sea i{position:absolute;left:0;right:-900px;top:0;bottom:0;background:var(--sea1);-webkit-mask:var(--wave) repeat-x 0 0/900px 70px,linear-gradient(#000 0 0) 0 69px/100% 100% no-repeat;mask:var(--wave) repeat-x 0 0/900px 70px,linear-gradient(#000 0 0) 0 69px/100% 100% no-repeat;animation:roll 26s linear infinite}
+.sea i+i{top:74px;background:var(--sea2);animation-duration:17s;animation-direction:reverse}@keyframes roll{to{transform:translateX(-900px)}}
+main,footer{width:min(1240px,100% - clamp(40px,9vw,140px));margin:auto}
+h1{font-size:clamp(50px,9.200vw,136px);font-weight:840;line-height:.9;letter-spacing:-.055em;text-wrap:balance}h2{font-size:clamp(38px,5.200vw,72px);font-weight:820;line-height:.98;letter-spacing:-.045em;text-wrap:balance}h3{font-size:21px;font-weight:750;letter-spacing:-.015em}
+p{max-width:54ch;color:var(--soft)}p b,li b{color:var(--ink);font-weight:720}
+.hero{padding:clamp(48px,9vh,110px) 0 0}.hero .lede{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:26px 60px;margin:30px 0 clamp(34px,6vh,64px)}.hero .lede p{font-size:20px;max-width:46ch}
+.acts{display:flex;flex-wrap:wrap;gap:12px}.go,.calm{display:inline-block;padding:15px 26px;border-radius:99px;font-weight:720;text-decoration:none;transition:transform .2s var(--ease)}.go{background:var(--acc);color:#fff}.calm{background:color-mix(in oklab,#fff 62%,transparent);color:var(--ink)}.go:active,.calm:active{transform:scale(.97)}
+.shot{display:block;width:100%;height:auto;border-radius:clamp(12px,1.800vw,24px);box-shadow:0 40px 90px -30px color-mix(in oklab,var(--ink) 55%,transparent)}
+.step{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:clamp(30px,6vw,100px);align-items:center;min-height:100vh;padding:5vh 0 120px}.step h2{margin-bottom:22px}.step p+p{margin-top:12px}.step .acts{margin-top:26px}.pic{display:block}.pic img{display:block;width:100%;height:auto;filter:drop-shadow(0 30px 44px color-mix(in oklab,var(--ink) 30%,transparent))}.pic.wide img{border-radius:18px}#form .pic img{width:auto;max-width:100%;max-height:calc(100vh - 170px);margin:auto}.pair .pic+.pic{width:56%;margin:-34px -14px 0 auto}
+.two{display:grid;gap:26px}.two h3{margin-bottom:4px}
+ol.do{list-style:none;display:grid;gap:18px;counter-reset:n;color:var(--soft)}ol.do>li{position:relative;padding-left:56px;min-height:38px;counter-increment:n}ol.do>li::before{content:counter(n);position:absolute;left:0;top:-4px;display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:var(--mark);color:#fff;font-weight:800;font-size:19px}
+.copy{display:flex;align-items:center;gap:12px;width:100%;max-width:460px;margin-top:7px;padding:6px 6px 6px 16px;border-radius:14px;background:color-mix(in oklab,#fff 66%,transparent);text-align:left}.copy code{flex:1;min-width:0;overflow-wrap:anywhere;font:600 16px/1.4 ui-monospace,Menlo,Consolas,monospace;color:var(--ink)}.copy span{min-width:84px;padding:9px 13px;border-radius:10px;background:var(--ink);color:var(--sky);font-weight:680;font-size:15px;text-align:center}
+.done{padding:12vh 0 8vh}.done h2{margin-bottom:20px}.done .shot{margin-top:44px}
+.more{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:clamp(30px,6vw,100px);align-items:start;padding:12vh 0}.more h2{margin-bottom:20px}.more :is(p,ol,table)+:is(p,ol,table){margin-top:22px}
+table{width:100%;border-collapse:collapse;font-size:17px}th,td{padding:13px 14px 13px 0;text-align:left;vertical-align:top;border-bottom:1.5px solid color-mix(in oklab,var(--ink) 16%,transparent);color:var(--soft)}th{color:var(--ink);font-weight:720}
+.help{padding:10vh 0 6vh}.help h2{margin-bottom:28px}details{padding:18px 0;border-bottom:1.5px solid color-mix(in oklab,var(--ink) 16%,transparent)}summary{cursor:pointer;font-size:21px;font-weight:720;letter-spacing:-.015em;list-style:none;display:flex;justify-content:space-between;gap:20px}summary::-webkit-details-marker{display:none}summary::after{content:"+";font-weight:500;font-size:28px;line-height:1}details[open] summary::after{content:"–"}details p{margin-top:10px;max-width:68ch}
+footer{padding:40px 0 170px;font-size:16px}footer p{max-width:70ch}footer p+p{margin-top:8px}
+.bar{position:fixed;left:50%;bottom:18px;z-index:5;transform:translateX(-50%);display:grid;grid-template-columns:minmax(0,250px) minmax(0,1fr) auto;align-items:center;gap:22px;width:min(860px,100% - 28px);padding:11px 12px 11px 24px;border-radius:26px;background:color-mix(in oklab,#fff 62%,transparent);-webkit-backdrop-filter:blur(22px) saturate(1.5);backdrop-filter:blur(22px) saturate(1.5);box-shadow:inset 0 1px #fff8,0 18px 50px -18px color-mix(in oklab,var(--ink) 50%,transparent)}
+.bar b{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:16px;line-height:1.3;font-weight:740}.bar small{display:block;font-size:14px;line-height:1.3;color:var(--soft)}.way{position:relative;height:14px}.way::before{content:"";position:absolute;left:0;right:0;top:5.500px;height:3px;border-radius:3px;background:color-mix(in oklab,var(--ink) 20%,transparent)}.way i{position:absolute;inset:0;background:var(--acc);-webkit-mask:var(--line) repeat-x 0 0/26px 14px;mask:var(--line) repeat-x 0 0/26px 14px;clip-path:inset(0 calc(100% - var(--s,0)*100%) 0 0);transition:clip-path .8s var(--ease)}
+.nav{display:flex;gap:8px}.nav button{display:grid;place-items:center;width:46px;height:46px;border-radius:50%;background:color-mix(in oklab,#fff 70%,transparent)}.nav button+button{background:var(--ink);color:var(--sky)}.nav button:disabled{opacity:.35;cursor:default}.nav svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.400;stroke-linecap:round;stroke-linejoin:round}
+@media (max-width:860px){body{font-size:17px}#form .pic img{max-height:none}.step,.more{grid-template-columns:minmax(0,1fr);min-height:0;padding:9vh 0;gap:34px}.hero .lede{align-items:start}.bar{grid-template-columns:minmax(0,1fr) auto;padding-left:20px}.way{display:none}}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.sea i{animation:none}:root,.way i,.go,.calm{transition:none}}
+</style>
+</head>
+<body>
+<div class="sky" aria-hidden="true"><div class="sun"></div><div class="sea"><i></i><i></i></div></div>
+<main>
+<header class="hero" id="top" data-scene="peach">
+  <h1>Get into Alun in two minutes</h1>
+  <div class="lede"><p>Alun plays your Spotify library. The first time, Spotify asks you to bring your own Client ID. It’s free, you make it once, and every step below has a picture. You need Spotify Premium.</p><div class="acts"><a class="go" href="#install">Start</a><a class="calm" href="https://github.com/beduldul/alun/releases/latest">Download Alun</a></div></div>
+  <img class="shot" src="img/home.webp" width="2000" height="1137" alt="Alun playing a song, with the colors of the whole window taken from its cover">
+</header>
+
+<section class="step" id="install" data-scene="sage" data-name="Install Alun">
+  <div><h2>Install Alun</h2><p>Get the file for your computer from the <a href="https://github.com/beduldul/alun/releases/latest">download page</a> and open it. Your computer warns you because Alun isn’t signed by a registered developer yet.</p>
+    <div class="two" style="margin-top:26px"><div><h3>Windows 10 and 11</h3><p>Open the <b>.exe</b>. Choose <b>More info</b>, then <b>Run anyway</b>.</p></div><div><h3>Mac with Apple silicon</h3><p>Open the <b>.dmg</b> and drag Alun to Applications. Open it once, then go to <b>System Settings</b>, <b>Privacy &amp; Security</b> and choose <b>Open Anyway</b>.</p></div></div></div>
+  <div class="two"><a class="pic" href="img/windows.webp"><img src="img/windows.webp" width="1360" height="884" loading="lazy" alt="The Windows warning: first More info, then Run anyway"></a><a class="pic" href="img/mac.webp"><img src="img/mac.webp" width="1360" height="590" loading="lazy" alt="Privacy and Security on a Mac, with Open Anyway circled"></a></div>
+</section>
+
+<section class="step" id="dashboard" data-scene="blue" data-name="Open the dashboard">
+  <div><h2>Open the dashboard</h2><p>The dashboard is Spotify’s own page. Log in with the account you listen with, and accept the terms if it asks.</p><p>Then choose <b>Create app</b>. You aren’t really making an app. It’s how Spotify hands out a Client ID.</p><div class="acts"><a class="go" href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener">Open the dashboard</a></div></div>
+  <a class="pic" href="img/dashboard.webp"><img src="img/dashboard.webp" width="1360" height="698" loading="lazy" alt="Spotify’s dashboard with the Create app button circled"></a>
+</section>
+
+<section class="step" id="form" data-scene="lilac" data-name="Fill in the form">
+  <div><h2>Fill in the form</h2><ol class="do">
+    <li><b>App name</b><button class="copy" data-copy="My Alun"><code>My Alun</code><span>Copy</span></button></li>
+    <li><b>App description</b><button class="copy" data-copy="My music player"><code>My music player</code><span>Copy</span></button></li>
+    <li><b>Redirect URI</b>, exactly like this<button class="copy" data-copy="http://127.0.0.1:4173/callback"><code>http://127.0.0.1:4173/callback</code><span>Copy</span></button></li>
+    <li>Tick <b>Web API</b> and <b>Web Playback SDK</b>.</li>
+    <li>Read and accept the terms, then choose <b>Save</b>.</li></ol></div>
+  <a class="pic" href="img/form.webp"><img src="img/form.webp" width="1360" height="1971" loading="lazy" alt="The Create app form filled in, with the five steps numbered"></a>
+</section>
+
+<section class="step" id="clientid" data-scene="gold" data-name="Copy your Client ID">
+  <div><h2>Copy your Client ID</h2><p>Your new app has its own page. The Client ID is on it: 32 letters and numbers. Copy it.</p><p>Right below is the <b>client secret</b>. Leave it there. Alun never asks for it, and nobody else should either.</p></div>
+  <a class="pic" href="img/clientid.webp"><img src="img/clientid.webp" width="1360" height="806" loading="lazy" alt="The app’s page with the Client ID circled. The client secret is marked as not needed"></a>
+</section>
+
+<section class="step" id="login" data-scene="rose" data-name="Log in">
+  <div><h2>Paste it and log in</h2><p>Open Alun, choose <b>I have a Client ID</b>, paste it and choose <b>Log in with Spotify</b>.</p><p>Your browser opens Spotify’s page. Choose <b>Agree</b>, then go back to Alun.</p></div>
+  <div class="pair"><a class="pic wide" href="img/paste.webp"><img src="img/paste.webp" width="1170" height="788" loading="lazy" alt="Alun’s login screen with a Client ID pasted in"></a><a class="pic" href="img/agree.webp"><img src="img/agree.webp" width="1360" height="1141" loading="lazy" alt="Spotify’s permission page with the Agree button circled"></a></div>
+</section>
+
+<section class="done" id="done" data-scene="blue" data-name="You’re in">
+  <h2>You’re in</h2><p>Your library fills in over a few seconds, and Alun remembers you from now on. Play something, then press <b>L</b> for the lyrics.</p>
+  <img class="shot" src="img/lyrics.webp" width="2000" height="1137" loading="lazy" alt="Alun’s lyrics view, with the cover, its record and the words">
+</section>
+
+<section class="more" id="friends" data-scene="sage" data-name="Add a friend">
+  <div><h2>Add a friend</h2><p>Someone on a free plan can’t make a Client ID that works, but you can let them use yours. Up to five people fit.</p>
+    <ol class="do"><li>In the dashboard, open your app and choose <b>User Management</b>.</li><li>Type their name and the email of their Spotify account, exactly as Spotify has it.</li><li>Choose <b>Add user</b> and send them your Client ID. Never the secret.</li></ol>
+    <p>On a free plan, songs play through Spotify’s own player, with Spotify’s ads. Spotify decides whether they hear the full song or a preview.</p></div>
+  <a class="pic" href="img/friends.webp"><img src="img/friends.webp" width="1360" height="868" loading="lazy" alt="User Management in the dashboard, with a name and an email filled in"></a>
+</section>
+
+<section class="more" id="sound" data-scene="lilac" data-name="Get the best sound">
+  <div><h2>Get the best sound</h2><p>Alun plays in the best quality of its built-in player, and you don’t have to set anything.</p>
+    <table><tr><th>Your plan</th><th>What to do</th></tr><tr><td>Any Premium plan</td><td>Nothing. Just play.</td></tr><tr><td>A plan with lossless</td><td>Set up lossless once, below.</td></tr></table>
+    <p>Not every Premium plan has lossless. In Indonesia, India and a few other countries it only comes with Premium Platinum.</p>
+    <ol class="do"><li>In Alun, open the device list at the bottom right and choose <b>Get lossless sound</b>. It helps you download the player and add your key.</li><li>On your phone, on the same Wi-Fi, open Spotify and pick <b>Alun Lossless</b> in the device list.</li><li>Tap <b>Alun Lossless</b> again, then <b>Change quality settings</b>, and choose <b>Lossless</b>.</li></ol></div>
+  <a class="pic" href="img/quality.webp"><img src="img/quality.webp" width="1360" height="1176" loading="lazy" alt="Spotify on a phone: tap Alun Lossless, then choose Lossless in the quality settings"></a>
+</section>
+
+<section class="help" id="help" data-scene="gold" data-name="If something goes wrong">
+  <h2>If something goes wrong</h2>
+  <details><summary>“INVALID_CLIENT: Invalid redirect URI”</summary><p>The redirect URI in your app isn’t exactly the same as Alun’s. Open your app in the dashboard, choose <b>Edit</b>, and paste <b>http://127.0.0.1:4173/callback</b> again. There’s no slash at the end, and it’s http, not https. Then choose <b>Save</b>.</p></details>
+  <details><summary>Alun says the Client ID isn’t right</summary><p>It should be 32 letters and numbers. Use the copy button next to <b>Client ID</b> in the dashboard, and check that you didn’t copy the secret.</p></details>
+  <details><summary>Spotify didn’t let my account in</summary><p>If you made the Client ID yourself, log in with that same Spotify account. If a friend gave you theirs, ask them to check that the email under <b>User Management</b> is the one on your Spotify account.</p></details>
+  <details><summary>It says I need Premium</summary><p>The person who made the Client ID needs Spotify Premium. On a free plan, ask a friend with Premium to <a href="#friends">add you</a>.</p></details>
+  <details><summary>Do I have to do this again?</summary><p>No. Alun remembers your login. On another computer, use the same Client ID. You’ll find it in the dashboard at any time.</p></details>
+  <details><summary>Is this safe?</summary><p>You type your password only on Spotify’s own page, and Alun never sees it. A Client ID isn’t a password. You can remove Alun’s access whenever you like on your <a href="https://www.spotify.com/account/apps/">Spotify account page</a>.</p></details>
+  <details><summary>Alun Lossless doesn’t show up on my phone</summary><p>Check that the phone and the computer are on the same Wi-Fi and that no VPN is on. On Windows, allow <b>soloist</b> through the firewall. On an iPhone, turn on <b>Local Network</b> for Spotify in Settings. Then close both apps and open them again.</p></details>
+  <details><summary>Something else</summary><p>Tell us on <a href="https://github.com/beduldul/alun/issues">GitHub</a> what you did and which system you use.</p></details>
+</section>
+</main>
+<footer><p>Spotify’s pages are drawn here, so yours can look a little different. The songs and covers in the pictures of Alun are made up.</p><p>Alun is a free, open-source project. It isn’t made or endorsed by Spotify. <a href="https://github.com/beduldul/alun">See the code</a></p></footer>
+<nav class="bar" aria-label="Steps"><div><b id="what">Five short steps</b><small id="where">About two minutes</small></div><div class="way" aria-hidden="true"><i></i></div><div class="nav"><button id="prev" aria-label="Previous step" disabled><svg viewBox="0 0 24 24"><path d="M12 19V5M5.500 11.500 12 5l6.500 6.500"/></svg></button><button id="next" aria-label="Next step"><svg viewBox="0 0 24 24"><path d="M12 5v14M5.500 12.500 12 19l6.500-6.500"/></svg></button></div></nav>
+<script>
+const root = document.documentElement, $ = s => document.querySelector(s), parts = [...document.querySelectorAll('[data-scene][id]')], steps = parts.filter(p => p.matches('.step')).length;
+let at = -1, raf = 0;
+function look() {
+  raf = 0; const line = innerHeight * .5, end = $('#done').offsetTop; let n = 0; parts.forEach((p, i) => { if (p.getBoundingClientRect().top <= line) n = i; });
+  root.style.setProperty('--p', Math.min(1, Math.max(0, scrollY / end)).toFixed(4)); if (n === at) return; at = n;
+  const p = parts[n]; root.dataset.scene = p.dataset.scene; $('#what').textContent = p.dataset.name || 'Five short steps'; $('#where').textContent = !n ? 'About two minutes' : n <= steps ? `Step ${n} of ${steps}` : n === steps + 1 ? 'All done' : 'Good to know';
+  $('.way i').style.setProperty('--s', Math.min(1, n / steps)); $('#prev').disabled = !n; $('#next').disabled = n === parts.length - 1;
+}
+const go = n => parts[Math.max(0, Math.min(parts.length - 1, n))].scrollIntoView();
+addEventListener('scroll', () => { raf ||= requestAnimationFrame(look); }, { passive: true }); addEventListener('resize', look); look();
+$('#next').onclick = () => go(at + 1); $('#prev').onclick = () => go(at - 1);
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-copy]'); if (!b) return; const s = b.querySelector('span');
+  try { await navigator.clipboard.writeText(b.dataset.copy); s.textContent = 'Copied'; } catch { getSelection().selectAllChildren(b.querySelector('code')); s.textContent = 'Selected'; }
+  setTimeout(() => { s.textContent = 'Copy'; }, 1800);
+});
+</script>
+</body>
+</html>
