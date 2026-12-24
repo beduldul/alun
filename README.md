@@ -73,4 +73,8 @@ Run the tests with `cargo test` in `app/`, and make an installer with `npx tauri
 
 Updates are signed. The private key is the `TAURI_SIGNING_PRIVATE_KEY` secret of this repository.
 
+## License
+
+The code is under the [MIT License](LICENSE). The Mona Sans font has its own license, the [SIL Open Font License](ui/fonts/OFL.txt).
+
 Alun is a personal, non-commercial project. It isn't made or endorsed by Spotify.
