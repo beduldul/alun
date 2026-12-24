@@ -1,37 +1,54 @@
 # Alun
 
-Aplikasi musik ringan untuk koleksi Spotify, dibuat dengan Rust (Tauri). Jalan di macOS dan Windows.
+A light, good-looking music app for your Spotify library. Built with Rust, for Windows and macOS.
 
-## Memakai
+The colors, the sea and the sun or moon follow the song that's playing. There are synced lyrics, a quick launcher and a mini player, and the whole app is about 6 MB.
 
-1. Buka Alun, klik **Connect Spotify**, lalu **Log in with Spotify**.
-2. Putar lagunya. Tidak ada key atau pengaturan lain.
+## Download
 
-| Akun | Yang didapat |
+Get the latest version from [Releases](https://github.com/beduldul/alun/releases/latest).
+
+- **Windows 10 and 11:** open the `.exe`. If Windows warns you, choose **More info**, then **Run anyway**.
+- **macOS 13 or later, Apple silicon:** open the `.dmg` and drag Alun to Applications. The first time, go to **System Settings > Privacy & Security** and choose **Open Anyway**.
+
+You see those warnings because the app isn't signed yet.
+
+## Log in
+
+Choose **Connect Spotify**, then **Log in with Spotify**. That's all the setup there is.
+
+Spotify limits this app to five people, and each one has to be added first. If your login is refused, ask the owner to add the email of your Spotify account.
+
+| Account | What you get |
 |---|---|
-| Premium | Suara penuh di Alun, kendali perangkat lain, antrean, volume, acak, ulang |
-| Gratis | Koleksi, pencarian, lirik, launcher. Lagu diputar pemutar resmi Spotify di dalam Alun. Lagu penuh atau cuplikan ditentukan Spotify, dan iklannya tetap jalan |
+| Premium | Full songs in Alun, plus control of your other devices |
+| Free | Your library, search, lyrics and the launcher. Songs play in Alun through Spotify's own player, with Spotify's ads. Spotify decides whether you hear the full song or a preview |
 
-`⌥Space` (Windows: `Alt+Shift+Space`) membuka launcher dari aplikasi mana pun. Menutup jendela tidak menghentikan musik; keluar lewat menu bar.
+## Shortcuts
 
-## Menambah teman
+| | macOS | Windows |
+|---|---|---|
+| Quick search from any app | `⌥ Space` | `Alt Shift Space` |
+| Quick search in Alun | `⌘ K` | `Ctrl K` |
+| Play or pause | `Space` | `Space` |
 
-Aplikasi Spotify mode pengembangan dibatasi 5 orang. Tambahkan nama dan email akun Spotify mereka di [dashboard](https://developer.spotify.com/dashboard), bagian User Management. Tanpa itu loginnya ditolak Spotify.
+Closing the window keeps the music playing. To quit, use the menu bar or tray icon.
 
-Pemasangnya ada di tab **Actions**, pada build terakhir: `Alun-Windows` atau `Alun-macOS`. Aplikasi belum ditandatangani:
+## Build it yourself
 
-- Windows: pilih **More info**, lalu **Run anyway**.
-- macOS: buka **System Settings > Privacy & Security**, lalu **Open Anyway**.
+You need Rust, Node and a Client ID from the [Spotify dashboard](https://developer.spotify.com/dashboard), with `http://127.0.0.1:4173/callback` as the redirect URI. Put the ID in `ui/local.js`:
 
-## Mengembangkan
+```js
+window.CLIENT_ID = 'your client id';
+```
 
-Perlu Rust, Node, dan `ui/local.js` berisi `window.CLIENT_ID = '…';` (tidak ikut ke git). Redirect URI di dashboard: `http://127.0.0.1:4173/callback`. Di GitHub, Client ID diambil dari variabel repo `SPOTIFY_CLIENT_ID`.
+Then:
 
 ```bash
 npm install
-npx tauri dev                 # menjalankan
-cd app && cargo test          # menguji
-npx tauri build               # membuat pemasang
+npx tauri dev
 ```
 
-`ui/` adalah tampilannya, `app/src/` bagian Rust-nya: login dan token (`auth`, `api`, `store`), Soloist sebagai cadangan suara (`player`), launcher dan menu bar (`shell`), 120 fps (`smooth`).
+Run the tests with `cargo test` in `app/`, and make an installer with `npx tauri build`.
+
+Alun is a personal, non-commercial project. It isn't made or endorsed by Spotify.
