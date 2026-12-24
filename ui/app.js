@@ -297,3 +297,4 @@ $('#back').innerHTML = ic('back'); $('#fwd').innerHTML = ic('fwd'); $('.find').i
 
 $('.quicklaunch kbd').textContent = HERE === 'This Mac' ? '⌘K' : 'Ctrl K';
 if (HERE !== 'This Mac') document.querySelectorAll('#keys dt').forEach(el => { el.textContent = el.textContent.replace(/⌘ ?/g, 'Ctrl ').replace(/⇧ ?/g, 'Shift '); });
+$('#ll').addEventListener('pointermove', e => { const all = [...$('#ll').querySelectorAll('button')], i = all.indexOf(e.target.closest('button')); if (i < 0 || i === sel) return; all[sel]?.classList.remove('sel'); all[i].classList.add('sel'); sel = i; });

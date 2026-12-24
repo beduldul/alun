@@ -44,7 +44,7 @@ const drySheet = document.createElement('style'); document.head.append(drySheet)
 const dryRules = () => { drySheet.textContent = [...waves].reverse().map(w => `[data-dry~="${w.id}"]{${w.vars}}:where([data-dry~="${w.id}"]){color:var(--ink)}button:where([data-dry~="${w.id}"]){color:var(--ink)}`).join(''); };
 
 function newSea() {
-  const s = document.createElement('div'); s.className = 'sea'; s.innerHTML = '<div class="sky"><div class="stars"></div><div class="stars"></div></div><div class="orb"></div><div class="lv"><i></i><i></i><b></b></div>'; return s;
+  const s = document.createElement('div'); s.className = 'sea'; s.innerHTML = '<div class="sky"><div class="stars"></div><div class="stars"></div></div><div class="arc"><div class="orb"></div></div><div class="tide"><div class="lv"><i></i><i></i><b></b></div></div>'; return s;
 }
 function soak() {
   if (!waves.length) return;
@@ -156,8 +156,9 @@ function level(leap) {
   }
   if (leap || Math.abs(sky.runs[0].currentTime - at) > 400) {
     const was = els.map(e => e.getBoundingClientRect()); sky.runs.forEach(a => { a.currentTime = at; }); els.forEach(e => e.glide?.cancel());
-    if (!scratch && !calm.matches) els.forEach((e, i) => { const b = e.getBoundingClientRect(); e.glide = e.animate([{ translate: `${was[i].left - b.left}px ${was[i].top - b.top}px` }, { translate: '0px 0px' }], { duration: 900, easing: EASE }); });
+    if (!scratch && !calm.matches) els.forEach((e, i) => { const b = e.getBoundingClientRect(); e.glide = e.parentElement.animate([{ transform: `translate3d(${was[i].left - b.left}px,${was[i].top - b.top}px,0)` }, { transform: 'none' }], { duration: 900, easing: EASE }); });
   }
+  const pace = S.playing ? 1 : .45; for (const i of sea.querySelectorAll('.lv i')) { const a = i.getAnimations()[0]; if (a && a.playbackRate !== pace) a.updatePlaybackRate(pace); }
   for (const a of sky.runs) if (S.playing && !document.hidden ? a.playState !== 'running' : a.playState === 'running') S.playing && !document.hidden ? a.play() : a.pause();
 }
 document.addEventListener('visibilitychange', () => level());

@@ -172,8 +172,8 @@ function remote(q) {
     try { const r = await api('/search?' + new URLSearchParams({ q, type: Object.values(TYPES).join(','), limit: 10, best_match: true })); if (n !== seq) return;
       const res = { q: q.toLowerCase(), more: {} }; for (const k in TYPES) { res[k] = uniq((r[k]?.items || []).filter(Boolean).map(MAKE[k])); res.more[k] = r[k]?.next ? 10 : 0; }
       const b = r.best_match?.items?.[0], kind = b && Object.keys(TYPES).find(k => TYPES[k] === b.type); res.best = kind ? [kind === 'tracks' ? 'song' : 'list', MAKE[kind](b)] : res.artists[0] ? ['list', res.artists[0]] : res.tracks[0] ? ['song', res.tracks[0]] : null;
-      res.lists = [...res.artists.slice(0, 3), ...res.albums.slice(0, 4), ...res.playlists.slice(0, 3)]; S.res = res; know(res.tracks);
-      if (view().v === 'search') { enter(); render(); } if ($('#launch').open) launchList(); window.found?.();
+      const shown = find(q).tracks.length; res.lists = [...res.artists.slice(0, 3), ...res.albums.slice(0, 4), ...res.playlists.slice(0, 3)]; S.res = res; know(res.tracks);
+      if (view().v === 'search') { shown ? $('.view').classList.remove('enter') : enter(); render(); } if ($('#launch').open) launchList(); window.found?.();
     } catch (e) { toast(e.message); }
   }, 260);
 }
@@ -195,7 +195,7 @@ $('#cform').addEventListener('submit', async e => {
 (async () => {
   if (location.hostname === 'localhost' && !window.nativeNet) return location.replace(location.href.replace('localhost', '127.0.0.1'));
   const guest = () => { S.loading = false; render(); };
-  try { if (await net.start()) await enterSpotify(); else guest(); }
+  try { const on = await net.start(); if (!on) guest(); window.appear?.(); if (on) await enterSpotify(); }
   catch (e) { if (e.status === 0) return offline(); guest(); ACT.connect(); say(e.message); }
 })();
 ACT.login = () => { ACT.connect(); say(''); if (window.CLIENT_ID) $('#cform').requestSubmit(); };

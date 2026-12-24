@@ -9,11 +9,12 @@ if (name === 'launcher') {
   let items = [], sel = 0, said = '';
   card.innerHTML = '<input id="q" type="search" placeholder="Play anything" aria-label="Quick search" autocomplete="off" spellcheck="false"><ul id="ll"><li class="slide" aria-hidden="true"></li></ul>';
   const q = document.getElementById('q'), ll = document.getElementById('ll'), slide = ll.firstChild;
-  const mark = jump => { if (jump) slide.style.transition = 'none'; slide.style.transform = `translateY(${sel * 58}px)`; slide.style.opacity = items.length ? 1 : 0; ll.querySelectorAll('button').forEach((b, i) => b.classList.toggle('sel', i === sel)); if (jump) { void slide.offsetWidth; slide.style.transition = ''; } };
+  const mark = jump => { if (jump) slide.style.transition = 'none'; slide.style.clipPath = `inset(${sel * 58}px 0 ${Math.max(0, items.length - 1 - sel) * 58}px round 13px)`; slide.style.opacity = items.length ? 1 : 0; if (jump) { void slide.offsetWidth; slide.style.transition = ''; } };
   const leave = () => { act('gone'); win.hide(); }, run = i => { if (!items[i]) return; act(items[i].act); leave(); };
   listen('float-state', e => theme(e.payload));
   listen('float-list', ({ payload: l }) => { if (l.q !== q.value) return; const had = new Map([...ll.querySelectorAll('li[data-a]')].map(li => [li.dataset.a, li])), keep = l.q === said; said = l.q; items = l.items; if (!keep) sel = 0; sel = Math.max(0, Math.min(sel, items.length - 1));
     ll.replaceChildren(slide, ...items.map((x, i) => { const old = had.get(x.act); if (old) { old.firstChild.classList.remove('fresh'); return old; } const li = document.createElement('li'); li.dataset.a = x.act; li.innerHTML = `<button tabindex="-1" class="fresh" style="animation-delay:${i * 22}ms"><img class="cov" src="${esc(x.src)}" alt=""><span class="nm">${esc(x.n)}</span><span class="sub">${esc(x.sub)}</span></button>`; return li; }));
+    const key = items.map(x => x.act).join(); if (key !== slide.key) { slide.key = key; slide.replaceChildren(...[...ll.querySelectorAll('li[data-a]>button')].map(b => { const c = b.cloneNode(true); c.firstChild.decoding = 'sync'; return c; })); }
     if (!items.length) { const li = document.createElement('li'); li.className = 'none'; li.textContent = 'No matches.'; ll.append(li); } mark(!keep); });
   q.addEventListener('input', () => act('find:' + q.value));
   ll.addEventListener('click', e => { const li = e.target.closest('li[data-a]'); if (li) run([...ll.querySelectorAll('li[data-a]')].indexOf(li)); });

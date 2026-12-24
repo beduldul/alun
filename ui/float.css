@@ -6,10 +6,10 @@ html{transition:--field .8s,--glow .8s,--ink .8s,--acc .8s,--sea2 .8s}
 .launcher #card{margin:22px 40px 0;border-radius:20px;padding:10px;transform-origin:50% 0}
 .launcher .open#card{animation:drop .42s cubic-bezier(.2,1.25,.35,1)}@keyframes drop{from{opacity:0;transform:translateY(-16px) scale(.95)}}
 #q{width:100%;padding:14px 16px 16px;font:700 25px/1.2 var(--head);font-stretch:108%;letter-spacing:-.02em;outline:0;background:none;border:0;color:var(--ink);user-select:text}#q::placeholder{color:var(--soft);opacity:.75}#q::-webkit-search-cancel-button{display:none}
-#ll{position:relative;margin:0;padding:0;list-style:none}#ll .slide{position:absolute;left:0;right:0;top:0;height:58px;border-radius:13px;background:var(--acc);transition:transform .3s var(--ease)}
-#ll li button{position:relative;width:100%;height:58px;display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:14px;align-items:center;padding:7px 14px 7px 9px;text-align:left;transition:color .2s}
+#ll{position:relative;margin:0;padding:0;list-style:none}#ll .slide{position:absolute;z-index:1;inset:0 0 auto;background:var(--acc);color:var(--onacc);pointer-events:none;transition:clip-path .22s var(--ease)}
+#ll li button{position:relative;width:100%;height:58px;display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:14px;align-items:center;padding:7px 14px 7px 9px;text-align:left}
 #ll .cov{width:44px;height:44px;border-radius:7px;object-fit:cover}#ll .nm{font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#ll .sub{color:var(--soft);max-width:220px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#ll .sel{color:var(--onacc)}#ll .sel .sub{color:inherit;opacity:.8}#ll .fresh{animation:up .38s var(--ease) backwards}@keyframes up{from{opacity:0;transform:translateY(10px)}}
+#ll .slide .sub{color:inherit;opacity:.8}#ll .fresh{animation:up .38s var(--ease) backwards}@keyframes up{from{opacity:0;transform:translateY(10px)}}
 #ll .none{padding:6px 16px 16px;color:var(--soft)}
 .mini #card{margin:14px 18px 22px;height:82px;border-radius:18px;display:flex;align-items:center;gap:4px;padding:0 12px 0 11px;cursor:grab}
 .mini #card:active{cursor:grabbing}.mini .open#card{animation:in .5s cubic-bezier(.2,1.3,.35,1)}@keyframes in{from{opacity:0;transform:translateY(18px) scale(.94)}}

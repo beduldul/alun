@@ -10,7 +10,7 @@ mod store;
 use api::{Reply, Spotify};
 use player::Player;
 use serde_json::{Value, json};
-use std::{sync::Arc, time::Duration};
+use std::{sync::{Arc, atomic::{AtomicBool, Ordering}}, time::Duration};
 use store::Store;
 use tauri::{AppHandle, Emitter, Manager, RunEvent, WindowEvent, State, WebviewUrl, WebviewWindowBuilder, webview::PageLoadEvent, window::Color};
 use tauri_plugin_opener::OpenerExt;
@@ -113,6 +113,24 @@ fn client() -> Spotify {
 
 pub use player::stand_guard;
 
+static SHOWN: AtomicBool = AtomicBool::new(false);
+
+fn appear(app: &AppHandle, color: Option<[u8; 3]>) {
+    let Some(w) = app.get_webview_window("main").filter(|_| !SHOWN.swap(true, Ordering::Relaxed)) else { return };
+    if let Some([r, g, b]) = color {
+        let _ = w.set_background_color(Some(Color(r, g, b, 255)));
+    }
+    let _ = w.show();
+    if !testing() {
+        let _ = w.set_focus();
+    }
+}
+
+#[tauri::command]
+fn ready(app: AppHandle, color: [u8; 3]) {
+    appear(&app, Some(color));
+}
+
 fn testing() -> bool {
     cfg!(debug_assertions) && std::env::var_os("ALUN_TEST").is_some()
 }
@@ -150,6 +168,7 @@ pub fn run() {
                 .inner_size(width, height)
                 .position(x, y)
                 .min_inner_size(width.min(900.0), height.min(620.0))
+                .visible(false)
                 .background_color(Color(27, 36, 48, 255));
             #[cfg(target_os = "macos")]
             {
@@ -182,10 +201,16 @@ pub fn run() {
             let player = Player::new(dir, Arc::new(move |name, value| drop(handle.emit(name, value))));
             app.manage(player.clone());
             shell::setup(app.handle())?;
+            let late = app.handle().clone();
+            tauri::async_runtime::spawn(async move {
+                tokio::time::sleep(Duration::from_secs(4)).await;
+                appear(&late, None);
+            });
             tauri::async_runtime::spawn(player.watch());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            ready,
             session,
             login,
             logout,
