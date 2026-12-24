@@ -6,3 +6,5 @@ dist/
 target/
 ui/local.js
 app/gen/
+app/smoke.txt
+app/screen.png

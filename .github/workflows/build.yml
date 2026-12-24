@@ -1,0 +1,58 @@
+name: Build
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  app:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, bundles: nsis, files: app/target/release/bundle/nsis/*.exe }
+          - { os: macos-latest, bundles: "app,dmg", files: app/target/release/bundle/dmg/*.dmg }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: app }
+      - name: Client ID
+        shell: bash
+        env: { ID: "${{ vars.SPOTIFY_CLIENT_ID }}" }
+        run: |
+          if [[ "$ID" =~ ^[0-9a-f]{32}$ ]]; then echo "window.CLIENT_ID = '$ID';" > ui/local.js; else echo "::warning::SPOTIFY_CLIENT_ID is not set. The app will ask for it."; echo "" > ui/local.js; fi
+      - run: npm ci
+      - name: Test
+        working-directory: app
+        run: cargo test
+      - name: Open the app
+        shell: bash
+        working-directory: app
+        run: |
+          cargo build
+          ALUN_TEST=tests/smoke.js ALUN_DATA="$RUNNER_TEMP/alun" ./target/debug/alun > smoke.txt 2>&1 &
+          for i in $(seq 60); do grep -q "SELESAI" smoke.txt && break; sleep 1; done
+          sleep 1
+          if [ "$RUNNER_OS" = Windows ]; then
+            powershell -Command "Add-Type -AssemblyName System.Windows.Forms,System.Drawing; \$b=[System.Windows.Forms.Screen]::PrimaryScreen.Bounds; \$i=New-Object System.Drawing.Bitmap \$b.Width,\$b.Height; [System.Drawing.Graphics]::FromImage(\$i).CopyFromScreen(0,0,0,0,\$i.Size); \$i.Save('screen.png')"
+          else
+            screencapture -x screen.png || true
+          fi
+          kill %1 || true
+          cat smoke.txt
+          grep -q SELESAI smoke.txt && ! grep -q GALAT smoke.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "check-${{ runner.os }}", path: "app/s*.*", if-no-files-found: ignore }
+      - name: Package
+        run: npx tauri build --bundles ${{ matrix.bundles }}
+      - uses: actions/upload-artifact@v4
+        with: { name: "Alun-${{ runner.os }}", path: "${{ matrix.files }}", if-no-files-found: error }

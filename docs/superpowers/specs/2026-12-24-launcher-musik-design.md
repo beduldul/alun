@@ -1,6 +1,6 @@
-# Alun: aplikasi musik untuk macOS
+# Alun: aplikasi musik untuk macOS dan Windows
 
-Status: disetujui 24 Desember 2026 dengan perubahan cakupan: aplikasi penuh seperti Spotify, bukan hanya launcher atau mini player. Arah tampilan menunggu pilihan pemilik
+Status: disetujui 24 Desember 2026 dengan perubahan cakupan: aplikasi penuh seperti Spotify, bukan hanya launcher atau mini player. Tampilan terpilih: gabungan Tide dan Daylight. Aplikasi Rust sudah jadi, belum diuji dengan akun asli
 Tanggal: 24 Desember 2026
 Nama "Alun" masih nama kerja dan bisa diganti kapan saja.
 
@@ -8,14 +8,16 @@ Nama "Alun" masih nama kerja dan bisa diganti kapan saja.
 
 Aplikasi musik lengkap dengan login Spotify, tampilan buatan sendiri yang bagus dan elegan, fitur lengkap, dibuat dengan Rust.
 
-Alasannya: aplikasi Spotify terasa berat. Alun harus sangat ringan, tetapi tetap sangat bagus, kaya animasi, dan kaya interaksi. Dugaan kami, belum dikonfirmasi: hanya untuk dipakai sendiri.
+Alasannya: aplikasi Spotify terasa berat. Alun harus sangat ringan, tetapi tetap sangat bagus, kaya animasi, dan kaya interaksi. Dipakai pemilik dan beberapa teman.
 
 ## Yang sudah diputuskan pemilik
 
 - Memakai Rust.
 - Login memakai akun Spotify.
 - Tampilan harus sangat bagus dan elegan, dibantu skill desain dari GitHub.
-- macOS dulu.
+- macOS dan Windows.
+- Teman cukup login Spotify, tanpa memasukkan key apa pun.
+- Akun gratis dan Premium sama-sama bisa memutar lagu dari Alun. Iklan akun gratis tetap jalan seperti di Spotify.
 - Susunan dan kelengkapannya seperti aplikasi Spotify: koleksi, beranda, pencarian, antrean, dan pemutar dalam satu jendela. Launcher dan mini player hanya pelengkap.
 - Ringan adalah alasan utama memakai Rust.
 - Lagu diputar di Alun sendiri, tanpa aplikasi Spotify.
@@ -28,7 +30,7 @@ Alasannya: aplikasi Spotify terasa berat. Alun harus sangat ringan, tetapi tetap
 
 **Dari Spotify**
 
-- Pemilik aplikasi harus punya Premium aktif. Maksimal 5 pengguna. Dokumen ini mengasumsikan akunnya Premium.
+- Pemilik aplikasi harus punya Premium aktif. Maksimal 5 pengguna. Teman boleh memakai akun gratis.
 - Hanya untuk pemakaian pribadi dan non-komersial.
 - Tidak boleh meniru atau menggantikan pengalaman inti Spotify, dan tampilannya harus jelas berbeda. Aplikasi penuh lebih dekat ke batas ini daripada launcher, jadi aplikasi ini tetap untuk pemakaian pribadi, tidak disebarkan, dan punya identitas visual sendiri.
 - Nama tidak boleh diawali "Spot" atau mirip Spotify, jadi "Rustify" tidak dipakai.
@@ -41,7 +43,7 @@ Alasannya: aplikasi Spotify terasa berat. Alun harus sangat ringan, tetapi tetap
 
 **Dari macOS**
 
-- Apple Silicon dengan macOS 13 atau lebih baru, sesuai syarat Soloist.
+- Apple Silicon dengan macOS 13 atau lebih baru.
 
 ## Pergantian lagu
 
@@ -58,18 +60,20 @@ Yang dipakai A.
 
 ## Pemutaran suara
 
-| Cara | Kelebihan | Kekurangan |
-|---|---|---|
-| **Spotify Soloist** (usulan) | Resmi dari Spotify, tanpa jendela, bisa dikendalikan lewat WebSocket lokal | Harus diperbarui tiap 90 hari dan tidak boleh dibagikan ulang bersama aplikasi |
-| librespot | Menyatu di dalam aplikasi Rust | Tidak resmi, bisa berhenti berfungsi, berisiko untuk akun |
+Semua jalur memakai pemutar resmi Spotify. Alun memilihnya sendiri dari jenis akun.
 
-Pemilik sudah menerima risiko librespot. Setelah itu ditemukan Soloist, yang memenuhi keinginan yang sama tanpa risiko tersebut, jadi Soloist diusulkan sebagai jalur utama dan librespot sebagai cadangan. Pemutaran di perangkat lain seperti iPhone tetap bisa dikendalikan.
+| Jalur | Untuk | Syarat | Batas |
+|---|---|---|---|
+| **Web Playback SDK** di jendela Alun | Premium | Cukup login | Bergantung pada perlindungan suara (FairPlay atau Widevine) di sistemnya |
+| **Pemutar sematan Spotify** di jendela Alun | Gratis | Cukup login. Lagu penuh butuh login sekali lagi di halaman Spotify dalam Alun | Spotify yang menentukan lagu penuh, cuplikan 30 detik, dan iklan. Tidak ada pengatur volume |
+| Spotify Soloist | Cadangan kalau dua jalur di atas tidak jalan | API key per orang dan pemasangan sekali | Diperbarui tiap 90 hari, tidak boleh dibagikan bersama aplikasi |
 
-- Alun menjalankan dan menghentikan Soloist sendiri. WebSocket hanya dibuka di `127.0.0.1` dengan port acak.
-- Pemilik mengunduh Soloist dari Spotify, membuat API key-nya, dan memasangkannya sekali lewat aplikasi Spotify di HP pada jaringan yang sama.
-- API key Soloist bersifat rahasia: tidak ditulis di repo, log, atau percakapan.
-- Alun mengingatkan sebelum masa 90 hari habis.
-- Beban Soloist di Mac ini belum diukur. Ini hal pertama yang diuji di tahap pemutaran.
+librespot tidak dipakai. Pemilik sudah menerima risikonya, tetapi jalur resmi ternyata cukup.
+
+- Pemutar sematan selalu terlihat dan tidak ditutupi, dan iklannya tidak dilewati. Selama iklan, tombol lewati dan geser ditahan.
+- Untuk akun gratis, antrean, acak, dan ulang diurus Alun. Saat Spotify hanya memberi cuplikan, lirik tidak dijalankan karena waktunya tidak cocok.
+- WebSocket Soloist hanya di `127.0.0.1` dengan port acak. API key dikirim lewat stdin dan tidak pernah ditulis di repo, log, atau argumen proses.
+- Refresh token hanya ada di Rust. Pemutar resmi menerima token sementara yang berlaku paling lama satu jam.
 
 ## Target ringan
 
@@ -150,9 +154,9 @@ Skill yang dipakai sebagai acuan: `taste-skill` untuk arah visual, `emilkowalski
 ## Susunan teknis
 
 - **Inti Rust:** login, token, permintaan ke Spotify, status pemutaran, cache, pintasan, dan jendela.
-- **Tampilan:** React dan TypeScript. Tampilan tidak pernah memegang token dan hanya meminta data ke inti Rust.
-- **Login:** Authorization Code dengan PKCE di browser bawaan, kembali ke `http://127.0.0.1:<port>/callback`. Tidak ada Client Secret. Token disimpan di Keychain macOS.
-- **Client ID:** dibuat pemilik di dashboard Spotify, lalu dimasukkan saat pertama kali membuka aplikasi. Tidak disimpan di repo.
+- **Tampilan:** HTML, CSS, dan JavaScript tanpa kerangka, supaya ringan. Satu sumber untuk aplikasi dan browser. Data diminta lewat inti Rust.
+- **Login:** Authorization Code dengan PKCE di browser bawaan, kembali ke `http://127.0.0.1:<port>/callback`. Tidak ada Client Secret. Token disimpan di Keychain macOS atau Credential Manager Windows.
+- **Client ID:** dibuat pemilik di dashboard Spotify, lalu ditanam saat aplikasi dibuat dari `ui/local.js` atau variabel repo. Tidak ditulis di repo.
 - **API Spotify:** klien kecil buatan sendiri, mengikuti endpoint setelah perubahan Februari 2026.
 - **Status pemutaran:** satu sumber di inti Rust untuk semua jendela. Pengecekan lebih sering saat jendela terlihat dan jarang saat tersembunyi.
 
@@ -161,7 +165,7 @@ Skill yang dipakai sebagai acuan: `taste-skill` untuk arah visual, `emilkowalski
 | Kondisi | Yang dilihat pengguna |
 |---|---|
 | Pemutar Soloist mati atau kedaluwarsa | Dijalankan ulang otomatis, atau tautan unduhan versi baru |
-| Akun bukan Premium | Penjelasan singkat bahwa kontrol pemutaran butuh Premium |
+| Akun gratis | Pindah sendiri ke pemutar sematan Spotify |
 | Login kedaluwarsa atau dicabut | Permintaan masuk lagi, tanpa menghapus pengaturan |
 | Terlalu banyak permintaan | Menunggu sesuai waktu dari Spotify, data terakhir tetap tampil |
 | Tidak ada internet | Data terakhir dengan tanda offline |
@@ -181,7 +185,7 @@ Skill yang dipakai sebagai acuan: `taste-skill` untuk arah visual, `emilkowalski
 
 ## Tidak termasuk versi pertama
 
-Windows, Linux, iPhone, App Store, equalizer, dan unduhan offline.
+Linux, iPhone, App Store, equalizer, dan unduhan offline.
 
 ## Urutan pengerjaan
 
