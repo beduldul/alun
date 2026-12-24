@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "main",
-  "description": "Izin untuk jendela Alun sendiri",
+  "description": "Permissions for Alun’s own windows",
   "windows": [
     "main",
     "launcher",

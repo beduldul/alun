@@ -295,3 +295,4 @@ setInterval(() => { if (S.playing) tick(); drowsy(); }, 500);
 $('#back').innerHTML = ic('back'); $('#fwd').innerHTML = ic('fwd'); $('.find').insertAdjacentHTML('afterbegin', ic('search'));
 
 $('.quicklaunch kbd').textContent = HERE === 'This Mac' ? '⌘K' : 'Ctrl K';
+if (HERE !== 'This Mac') document.querySelectorAll('#keys dt').forEach(el => { el.textContent = el.textContent.replace(/⌘ ?/g, 'Ctrl ').replace(/⇧ ?/g, 'Shift '); });
