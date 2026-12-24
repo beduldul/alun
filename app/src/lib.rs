@@ -4,14 +4,16 @@ mod api;
 mod auth;
 #[cfg(debug_assertions)]
 mod probe;
+mod player;
 mod smooth;
 mod store;
 
 use api::{Reply, Spotify};
+use player::Player;
 use serde_json::{Value, json};
-use std::time::Duration;
+use std::{sync::Arc, time::Duration};
 use store::Store;
-use tauri::{AppHandle, Manager, State, WebviewUrl, WebviewWindowBuilder, window::Color};
+use tauri::{AppHandle, Emitter, Manager, RunEvent, State, WebviewUrl, WebviewWindowBuilder, window::Color};
 use tauri_plugin_opener::OpenerExt;
 use tokio::sync::Notify;
 
@@ -52,6 +54,27 @@ async fn spotify(method: String, path: String, body: Option<Value>, spotify: Sta
     Ok(spotify.request(&method, &path, body).await)
 }
 
+#[tauri::command]
+fn player_status(player: State<'_, Arc<Player>>) -> player::Status {
+    player.status()
+}
+
+#[tauri::command]
+async fn player_install(player: State<'_, Arc<Player>>) -> Result<(), String> {
+    player.install().await
+}
+
+#[tauri::command]
+async fn player_key(key: String, player: State<'_, Arc<Player>>) -> Result<(), String> {
+    player.key(&key).await
+}
+
+/// `false` berarti Soloist tidak tersambung, jadi tampilan memakai Web API.
+#[tauri::command]
+fn player_send(command: String, args: Value, player: State<'_, Arc<Player>>) -> bool {
+    player.send(&command, &args)
+}
+
 fn client() -> Spotify {
     #[cfg(debug_assertions)]
     if let Ok(url) = std::env::var("ALUN_FAKE") {
@@ -61,6 +84,8 @@ fn client() -> Spotify {
     }
     Spotify::new("https://api.spotify.com/v1".into(), "https://accounts.spotify.com".into(), Store::System)
 }
+
+pub use player::stand_guard;
 
 pub fn run() {
     tauri::Builder::default()
@@ -94,6 +119,16 @@ pub fn run() {
             if std::env::var_os("ALUN_TEST").is_some() {
                 probe::always_draw(&main);
             }
+            let handle = app.handle().clone();
+            #[allow(unused_mut)]
+            let mut dir = app.path().app_local_data_dir()?.join("player");
+            #[cfg(debug_assertions)]
+            if let Some(d) = std::env::var_os("ALUN_DATA") {
+                dir = d.into();
+            }
+            let player = Player::new(dir, Arc::new(move |name, value| drop(handle.emit(name, value))));
+            app.manage(player.clone());
+            tauri::async_runtime::spawn(player.watch());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -101,11 +136,20 @@ pub fn run() {
             login,
             logout,
             spotify,
+            player_status,
+            player_install,
+            player_key,
+            player_send,
             #[cfg(debug_assertions)]
             probe::report,
             #[cfg(debug_assertions)]
             probe::snap,
         ])
-        .run(tauri::generate_context!())
-        .expect("Alun tidak bisa dibuka");
+        .build(tauri::generate_context!())
+        .expect("Alun tidak bisa dibuka")
+        .run(|app, event| {
+            if let RunEvent::Exit = event {
+                tauri::async_runtime::block_on(app.state::<Arc<Player>>().halt());
+            }
+        });
 }

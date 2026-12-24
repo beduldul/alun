@@ -193,7 +193,7 @@ const ACT = {
   back: () => { S.hi--; render(); }, fwd: () => { S.hi++; render(); },
   'focus-search': () => { if (view().v !== 'search') go({ v: 'search', q: '' }); $('#q').focus(); },
   devices: () => { const d = $('#devices'); if (d.matches(':popover-open')) return d.hidePopover();
-    d.innerHTML = `<h3>Play on</h3>${(S.devs?.map(d => d.name) || DEVICES).map(x => `<button data-act="device:${encodeURIComponent(x)}" aria-pressed="${x === S.device}">${ic(dev(x))}${esc(x)}</button>`).join('')}`;
+    d.innerHTML = `<h3>Play on</h3>${(S.devs?.map(d => d.name) || DEVICES).map(x => `<button data-act="device:${encodeURIComponent(x)}" aria-pressed="${x === S.device}">${ic(dev(x))}${esc(x)}</button>`).join('')}${window.soloist && !window.soloist.ready ? `<button data-act="sound">${ic('vol')}Set up sound in Alun</button>` : ''}`;
     const r = $('.dev').getBoundingClientRect(); d.showPopover(); d.style.left = `${Math.max(8, Math.min(innerWidth - d.offsetWidth - 8, r.left))}px`; d.style.top = `${r.top - d.offsetHeight - 10}px`; d.querySelector('button').focus(); },
   device: d => { d = decodeURIComponent(d); S.device = d; $('#devices').hidePopover(); render(); $('.dev').focus(); toast(`Playing on ${d}`); out('device', d); },
   launch: () => openLaunch(),

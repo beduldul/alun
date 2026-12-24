@@ -214,19 +214,20 @@ $('#cform').addEventListener('submit', async e => {
 function offline() { toast('You’re offline. Alun will load your library when you’re back.'); const again = async () => { removeEventListener('online', again); clearTimeout(t); try { await enterSpotify(); } catch (e) { if (e.status === 0) offline(); else { $('#connect').showModal(); say(e.message); } } }; const t = setTimeout(again, 8000); addEventListener('online', again); }
 
 /* ---------- ikut dan kendalikan pemutaran Spotify yang asli ---------- */
-let hush = 0, polling = 0, stale = null, qFor = null;
+let hush = 0, polling = 0, heardAt = -1e9, stale = null, qFor = null;
 async function follow() {
   clearTimeout(polling); if (!S.live || !net.session()) return;
   let wait = 4000;
-  if (!document.hidden && performance.now() > hush) try {
+  if (window.soloist?.active && performance.now() - heardAt < 20000) wait = 12000; // Soloist sudah memberi kabar sendiri
+  else if (!document.hidden && performance.now() > hush) try {
     const sent = performance.now(), p = await api('/me/player?additional_types=track,episode');
-    if (performance.now() > hush && !clock.held) if (adopt(p, (performance.now() - sent) / 2000) === 'lagi') wait = 700;
+    if (performance.now() > hush && !clock.held && !(window.soloist?.active && p?.device?.name !== 'Alun')) if (adopt(p, (performance.now() - sent) / 2000) === 'lagi') wait = 700;
   } catch (e) { if (!net.session()) { S.remote = false; return toast(e.message); } wait = 15000; }
   const left = TRACKS[S.now].sec - S.pos; if (S.remote && S.playing && left < 4) wait = Math.max(500, left * 1000 + 350);
   polling = setTimeout(follow, wait);
 }
 function adopt(p, lag) {
-  const id = track(p?.item); if (!id) { S.remote = false; return; }
+  const id = p?.known || track(p?.item); if (!id) { S.remote = false; return; }
   // Sesaat setelah tombol ditekan, Spotify masih melaporkan lagu lama. Abaikan supaya tema tidak bolak-balik.
   if (stale && id !== stale.id) stale = null;
   if (stale && id !== S.now && performance.now() < stale.until) { hush = 0; return 'lagi'; }
@@ -247,9 +248,11 @@ async function command(method, path, body) {
 const uriOf = id => TRACKS[id]?.uri || `spotify:track:${id}`;
 let told = false;
 async function sendCmd(what, a, ctx) {
-  if (!net.session()?.scope?.includes('user-modify-playback-state')) { if (!told) { told = true; toast('Disconnect and log in again to control playback'); } return; }
+  const quick = window.soloist?.active && S.remote; // suara keluar dari Alun sendiri: perintahnya langsung, tidak lewat internet
+  if (!quick && !net.session()?.scope?.includes('user-modify-playback-state')) { if (!told) { told = true; toast('Disconnect and log in again to control playback'); } return; }
   hush = performance.now() + 1500; clearTimeout(polling);
   if (what === 'add') hush = 0; if (['play', 'next', 'prev'].includes(what) && S.recent[0] !== S.now) stale = { id: what === 'prev' ? S.queue[0] : S.recent[0], until: performance.now() + 6000 };
+  if (quick && await window.soloist.send(what, what === 'seek' ? Math.round(a * 1000) : a)) { hush = 0; polling = setTimeout(follow, 4000); return; }
   const q = o => '?' + new URLSearchParams(o);
   const run = async (dev = {}) => {
     const l = LISTS[ctx];
@@ -269,8 +272,8 @@ async function sendCmd(what, a, ctx) {
   catch (e) {
     try {
       if (e.status !== 404 || !['play', 'resume', 'context'].includes(what)) throw e;
-      const d = (await api('/me/player/devices'))?.devices?.find(x => !x.is_restricted); if (!d) throw e; await run({ device_id: d.id });
-    } catch (x) { toast(x.status === 404 ? 'Open Spotify on your phone or Mac, then press play' : x.why === 'PREMIUM_REQUIRED' ? 'Spotify needs Premium for this' : 'Spotify didn’t accept that. Try again.'); }
+      const d = (await api('/me/player/devices'))?.devices?.filter(x => !x.is_restricted).sort((x, y) => (y.name === 'Alun') - (x.name === 'Alun'))[0]; if (!d) throw e; await run({ device_id: d.id });
+    } catch (x) { if (x.status === 404 && window.soloist && !window.soloist.ready) toast('Nothing to play on yet', 'Set up sound', ACT.sound); else toast(x.status === 404 ? 'Open Spotify on your phone or computer, then press play' : x.why === 'PREMIUM_REQUIRED' ? 'Spotify needs Premium for this' : 'Spotify didn’t accept that. Try again.'); }
   }
   polling = setTimeout(follow, 1600);
 }
