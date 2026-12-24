@@ -248,3 +248,4 @@ dialog[open]{animation:pop .24s var(--ease)}
 .spot{position:absolute;z-index:4;right:18px;bottom:122px;width:300px;height:80px;border-radius:12px;overflow:hidden;box-shadow:0 14px 40px -12px var(--shade)}.spot iframe{display:block;width:100%;height:100%;border:0}
 .free .panel{padding-bottom:98px}.ad .player .seek{opacity:.4;pointer-events:none}
 @media (max-width:900px){.spot{bottom:176px}}
+.native .minip{display:none}

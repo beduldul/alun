@@ -185,7 +185,7 @@ function remote(q) {
       const res = { q: q.toLowerCase(), more: {} }; for (const k in TYPES) { res[k] = uniq((r[k]?.items || []).filter(Boolean).map(MAKE[k])); res.more[k] = r[k]?.next ? 10 : 0; }
       const b = r.best_match?.items?.[0], kind = b && Object.keys(TYPES).find(k => TYPES[k] === b.type); res.best = kind ? [kind === 'tracks' ? 'song' : 'list', MAKE[kind](b)] : res.artists[0] ? ['list', res.artists[0]] : res.tracks[0] ? ['song', res.tracks[0]] : null;
       res.lists = [...res.artists.slice(0, 3), ...res.albums.slice(0, 4), ...res.playlists.slice(0, 3)]; S.res = res; know(res.tracks);
-      if (view().v === 'search') { enter(); render(); } if ($('#launch').open) launchList();
+      if (view().v === 'search') { enter(); render(); } if ($('#launch').open) launchList(); window.found?.();
     } catch (e) { toast(e.message); }
   }, 260);
 }
@@ -219,7 +219,7 @@ async function follow() {
   clearTimeout(polling); if (!S.live || !net.session() || S.free) return;
   let wait = 4000;
   if (window.speaker?.active && performance.now() - heardAt < 20000) wait = 12000; // Soloist sudah memberi kabar sendiri
-  else if (!document.hidden && performance.now() > hush) try {
+  else if ((!document.hidden || window.afloat) && performance.now() > hush) try {
     const sent = performance.now(), p = await api('/me/player?additional_types=track,episode');
     if (performance.now() > hush && !clock.held && !(window.speaker?.active && p?.device?.name !== 'Alun')) if (adopt(p, (performance.now() - sent) / 2000) === 'lagi') wait = 700;
   } catch (e) { if (!net.session()) { S.remote = false; return toast(e.message); } wait = 15000; }

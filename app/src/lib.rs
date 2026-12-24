@@ -5,6 +5,7 @@ mod auth;
 #[cfg(debug_assertions)]
 mod probe;
 mod player;
+mod shell;
 mod smooth;
 mod store;
 
@@ -13,7 +14,7 @@ use player::Player;
 use serde_json::{Value, json};
 use std::{sync::Arc, time::Duration};
 use store::Store;
-use tauri::{AppHandle, Emitter, Manager, RunEvent, State, WebviewUrl, WebviewWindowBuilder, webview::PageLoadEvent, window::Color};
+use tauri::{AppHandle, Emitter, Manager, RunEvent, WindowEvent, State, WebviewUrl, WebviewWindowBuilder, webview::PageLoadEvent, window::Color};
 use tauri_plugin_opener::OpenerExt;
 use tokio::sync::Notify;
 
@@ -118,9 +119,26 @@ fn client() -> Spotify {
 
 pub use player::stand_guard;
 
+fn testing() -> bool {
+    cfg!(debug_assertions) && std::env::var_os("ALUN_TEST").is_some()
+}
+
 pub fn run() {
-    tauri::Builder::default()
+    let mut builder = tauri::Builder::default();
+    // Harus paling awal: Alun kedua cukup memunculkan yang sudah terbuka. Saat uji, keduanya boleh jalan bersamaan.
+    if !testing() {
+        builder = builder.plugin(tauri_plugin_single_instance::init(|app, _, _| shell::show_main(app)));
+    }
+    builder
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
+        .on_window_event(|w, e| {
+            // Menutup jendela utama hanya menyembunyikannya. Musik, menu bar, dan launcher tetap jalan.
+            if let ("main", WindowEvent::CloseRequested { api, .. }) = (w.label(), e) {
+                api.prevent_close();
+                let _ = if w.is_fullscreen().unwrap_or(false) { w.set_fullscreen(false) } else { w.hide() };
+            }
+        })
         .manage(client())
         .manage(Waiting::default())
         .setup(|app| {
@@ -167,6 +185,7 @@ pub fn run() {
             }
             let player = Player::new(dir, Arc::new(move |name, value| drop(handle.emit(name, value))));
             app.manage(player.clone());
+            shell::setup(app.handle())?;
             tauri::async_runtime::spawn(player.watch());
             Ok(())
         })
@@ -181,6 +200,11 @@ pub fn run() {
             player_install,
             player_key,
             player_send,
+            shell::now,
+            shell::mini,
+            shell::launcher,
+            shell::show,
+            shell::shortcut,
             #[cfg(debug_assertions)]
             probe::report,
             #[cfg(debug_assertions)]
@@ -188,9 +212,10 @@ pub fn run() {
         ])
         .build(tauri::generate_context!())
         .expect("Alun tidak bisa dibuka")
-        .run(|app, event| {
-            if let RunEvent::Exit = event {
-                tauri::async_runtime::block_on(app.state::<Arc<Player>>().halt());
-            }
+        .run(|app, event| match event {
+            RunEvent::Exit => tauri::async_runtime::block_on(app.state::<Arc<Player>>().halt()),
+            #[cfg(target_os = "macos")]
+            RunEvent::Reopen { .. } => shell::show_main(app),
+            _ => {}
         });
 }

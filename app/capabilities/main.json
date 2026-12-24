@@ -14,7 +14,6 @@
     "core:window:allow-toggle-maximize",
     "core:window:allow-close",
     "core:window:allow-hide",
-    "core:window:allow-set-size",
     "opener:default"
   ]
 }

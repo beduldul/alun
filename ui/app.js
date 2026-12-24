@@ -162,7 +162,7 @@ function paintAll() {
   $('#cform').hidden = !!S.live; $('#cout').hidden = !S.live;
   $('#back').disabled = S.hi === 0; $('#fwd').disabled = S.hi === S.hist.length - 1;
   if (document.activeElement !== $('#q')) $('#q').value = v.v === 'search' ? v.q : '';
-  selbar(); alunAfter();
+  selbar(); alunAfter(); window.told?.();
   if (key && document.activeElement === document.body) document.querySelector(`[data-k="${CSS.escape(key)}"]`)?.focus({ preventScroll: true });
 }
 function go(v) { S.hist = [...S.hist.slice(0, S.hi + 1), v]; S.hi++; S.sel.clear(); if (!wide()) S.panel = false; render(); }
@@ -204,9 +204,13 @@ let sel = 0;
 ACT.connect = () => { $('#connect').showModal(); };
 ACT.leave = () => { store.set('past', []); net.leave(); };
 function openLaunch() { $('#lq').value = ''; sel = 0; launchList(); $('#launch').showModal(); $('#lq').focus(); }
+function launchItems(q) {
+  const key = q.trim().toLowerCase(), near = id => +!TRACKS[id].title.toLowerCase().startsWith(key); // judul yang cocok persis paling atas
+  const r = q.trim() ? find(q) : { tracks: S.recent.slice(0, 3), lists: HOME.quick.slice(0, 3) };
+  return [...(key ? [...r.tracks].sort((a, b) => near(a) - near(b)) : r.tracks).slice(0, 5).map(id => [`play:${id}:cari`, TRACKS[id].cover, TRACKS[id].title, TRACKS[id].artist]), ...r.lists.slice(0, 4).map(id => [`open:${id}`, LISTS[id].cover, LISTS[id].name, LISTS[id].kind])];
+}
 function launchList() {
-  const q = $('#lq').value, r = q.trim() ? find(q) : { tracks: S.recent.slice(0, 3), lists: HOME.quick.slice(0, 3) };
-  const it = [...r.tracks.slice(0, 5).map(id => [`play:${id}:cari`, TRACKS[id].cover, TRACKS[id].title, TRACKS[id].artist]), ...r.lists.slice(0, 4).map(id => [`open:${id}`, LISTS[id].cover, LISTS[id].name, LISTS[id].kind])];
+  const it = launchItems($('#lq').value);
   sel = Math.max(0, Math.min(sel, it.length - 1));
   $('#ll').innerHTML = it.map(([a, c, n, s], i) => `<li><button tabindex="-1" data-act="${a}" class="${i === sel ? 'sel' : ''}">${cov(c)}<span class="nm">${esc(n)}</span><span class="sub">${esc(s)}</span></button></li>`).join('') || '<li class="empty">No matches.</li>';
 }
@@ -274,7 +278,7 @@ document.addEventListener('input', e => {
   if (t.id === 'vol') { clearTimeout(t.w); t.w = setTimeout(() => out('vol', S.vol), 250); S.vol = +t.value; if (S.vol) S.loud = S.vol; t.style.setProperty('--p', S.vol + '%'); }
 });
 document.addEventListener('keydown', e => {
-  if ((e.metaKey && e.key.toLowerCase() === 'k') || (e.altKey && e.code === 'Space')) { e.preventDefault(); return $('#launch').open ? $('#launch').close() : openLaunch(); }
+  if (((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') || (e.altKey && e.code === 'Space')) { e.preventDefault(); return $('#launch').open ? $('#launch').close() : openLaunch(); }
   if (document.querySelector('dialog[open]:not(#launch)')) return;
   if ($('#launch').open) {
     const n = $('#ll').querySelectorAll('button').length;
@@ -301,7 +305,7 @@ function tick(only) {
   if (S.pos >= t.sec) { if (S.remote || S.free) S.pos = t.sec - .05; else { S.pos = 0; if (S.repeat !== 'track') return next(); } }
   if (!only && !s.matches(':active')) s.value = S.pos;
   s.parentElement.style.setProperty('--p', S.pos / t.sec * 100 + '%'); $('#pos').textContent = mmss(S.pos);
-  level(only); if (only) syncLyrics(true);
+  level(only); if (only) { syncLyrics(true); window.told?.(); }
 }
 window.addEventListener('load', render);
 setInterval(() => { if (S.playing) tick(); drowsy(); }, 500);

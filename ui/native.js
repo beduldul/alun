@@ -136,3 +136,30 @@ if (TA) {
   ACT.webin = () => invoke('web_login').catch(e => toast(String(e)));
   TA.event.listen('web-login', () => { store.set('web', true); free.told = false; if (S.free) { S.playing = true; free.load(); render(); } });
 }
+
+/* ---------- launcher melayang, mini player, menu bar, tombol media ---------- */
+if (TA) {
+  const { listen, emitTo } = TA.event, VARS = ['field', 'glow', 'ink', 'soft', 'acc', 'sea2'];
+  let lastNow = '', asked = null;
+  const theme = () => { const c = getComputedStyle(document.documentElement); return { mode: document.documentElement.dataset.mode, vars: Object.fromEntries(VARS.map(v => [v, document.documentElement.style.getPropertyValue('--' + v) || c.getPropertyValue('--' + v)])) }; };
+  const face = () => { const t = TRACKS[S.now]; return { ...theme(), id: S.now, title: t.title, artist: t.artist, src: new URL(COVERS[t.cover].src, location.href).href, sec: t.sec, pos: S.pos, playing: S.playing, ad: !!S.ad, at: Date.now(), way }; };
+  const list = () => asked != null && emitTo('launcher', 'float-list', { q: asked, items: launchItems(asked).map(([act, c, n, sub]) => ({ act, src: new URL(COVERS[c].src, location.href).href, n, sub })) });
+  window.told = () => {
+    const f = face(), key = [f.id, f.playing, f.mode, f.ad, f.vars.field, Math.round(f.playing ? f.pos - performance.now() / 1000 : f.pos)].join(); if (key === lastNow) return; lastNow = key;
+    invoke('now', { now: { title: f.title, artist: f.artist, cover: f.src.startsWith('https:') ? f.src : null, seconds: f.sec, position: Math.max(0, f.pos), playing: f.playing } });
+    if (window.afloat) emitTo('mini', 'float-state', f); if (asked != null) emitTo('launcher', 'float-state', f);
+  };
+  window.found = list;
+  const floatMini = on => { S.mini = window.afloat = on; render(); return invoke('mini', { on, at: store.get('mini-at', null) }).catch(e => toast(String(e))); };
+  ACT.mini = () => floatMini(!S.mini);
+  const DO = {
+    hello: w => { emitTo(w, 'float-state', face()); if (w === 'launcher') { asked = ''; list(); } },
+    find: q => { asked = q; remote(q); list(); }, gone: () => { asked = null; },
+    resume: () => S.playing || ACT.toggle(), pause: () => S.playing && ACT.toggle(),
+    seek: s => { S.pos = clamp(+s, 0, TRACKS[S.now].sec - 1); tick(true); render(); out('seek', S.pos); }, nudge: s => nudge(+s),
+    open: id => { invoke('show'); ACT.open(id); }, raise: () => invoke('show'), 'mini-at': at => store.set('mini-at', at.split(',').map(Number)),
+  };
+  listen('float-do', ({ payload: { act } }) => { const i = act.indexOf(':'), name = i < 0 ? act : act.slice(0, i), rest = i < 0 ? [] : [act.slice(i + 1)]; DO[name] ? DO[name](...rest) : ACT[name]?.(...rest.flatMap(r => r.split(':'))); });
+  // Pintasan dalam aplikasi membuka launcher yang sama kalau pintasan sistemnya tidak terpasang
+  invoke('shortcut').then(k => { if (!k && !store.get('told-key')) { store.set('told-key', true); toast('Another app already uses the quick search shortcut. Press ' + (/Mac/.test(navigator.userAgent) ? '⌘K' : 'Ctrl K') + ' in Alun instead.'); } });
+}
