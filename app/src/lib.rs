@@ -137,7 +137,7 @@ pub fn run() {
             let mut main = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
                 .title("Alun")
                 .inner_size(1280.0, 820.0)
-                .min_inner_size(760.0, 560.0)
+                .min_inner_size(900.0, 620.0)
                 .background_color(Color(27, 36, 48, 255));
             #[cfg(target_os = "macos")]
             {

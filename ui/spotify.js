@@ -124,7 +124,7 @@ async function loadSpotify() {
   for (const o of [TRACKS, LISTS, TOPS, DISCO]) for (const k in o) delete o[k];
   for (const k in COVERS) delete COVERS[k];
   const flat = (bg, d) => 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" fill="${bg}"/>${d}</svg>`);
-  COVERS.none = NOART;
+  COVERS.none = NOART; COVERS.dawn = DAWN; TRACKS.none = SILENCE;
   COVERS.liked = { src: flat('#c8432f', '<path d="M12 17.500C7.500 14.300 6.300 12.200 6.800 10.100c.600-2.200 3.900-2.700 5.200-.300 1.300-2.400 4.600-1.900 5.200.300.500 2.100-.700 4.200-5.200 7.400z" fill="#fff"/>'), h: 25, c: .11, h2: 40 };
   const name = me.display_name || 'You', likes = r => { const at = {}, ids = r.items.map(i => { const id = track(i.track || i.item) || blank('Unavailable song'); at[id] = i.added_at; S.liked.add(id); S.asked.add(id); return id; }); return { ids, at, n: r.items.length, next: r.next, total: r.total }; };
   S.liked = new Set(); S.asked = new Set(); S.me = name; const first = saved && likes(saved);
@@ -132,13 +132,12 @@ async function loadSpotify() {
   const pl = (lists?.items || []).filter(Boolean).map(playlistOf), al = (albums?.items || []).map(i => albumOf(i.album)), ar = (artists?.items || []).map(artistOf), fo = (follows?.artists?.items || []).map(artistOf), sh = (shows?.items || []).map(i => showOf(i.show));
   const top = uniq((tops?.items || []).map(t => track(t))); if (tops && artists) TOPS.short_term = { tracks: top, artists: ar }; if (top.length) LISTS['top-short_term'] = { id: 'top-short_term', kind: 'Top', name: 'Your top songs', tracks: top };
   const rec = uniq((recent?.items || []).map(i => track(i.track))), ctx = uniq((recent?.items || []).map(i => ctxOf(i.context))).filter(id => LISTS[id]);
-  const q = uniq((queue?.queue || []).map(t => track(t))), now = track(queue?.currently_playing) || rec[0] || LISTS.liked.tracks[0];
-  if (!now) throw Error('No songs found yet. Play or like something in Spotify, then try again.');
+  const q = uniq((queue?.queue || []).map(t => track(t))), now = track(queue?.currently_playing) || rec[0] || LISTS.liked.tracks[0] || 'none';
   SIDE.splice(0, SIDE.length, 'liked', ...uniq([...pl, ...al, ...fo, ...sh])); S.have = new Set(SIDE); S.played = ctx;
   HOME.quick = uniq(['liked', ...ctx, ...pl, ...al]).slice(0, 8); HOME.top = top;
   HOME.rows = [['', '', uniq([...ctx, ...pl]).slice(0, 6)], ['', '', ar.slice(0, 7)], ['', '', al.slice(0, 12)]];
-  Object.assign(S, { live: true, now, playing: false, pos: 0, queue: q.length ? q.slice(0, 20) : LISTS.liked.tracks.filter(x => x !== now).slice(0, 20), recent: rec.filter(x => x !== now), hist: [{ v: 'home' }], hi: 0, ctx: null, res: null });
-  await prep(nowCover()); sizes.clear(); lastView = ''; lastV = null; render(); follow(); know([now, ...rec, ...top]);
+  Object.assign(S, { live: true, loading: false, panel: wide(), now, playing: false, pos: 0, queue: q.length ? q.slice(0, 20) : LISTS.liked.tracks.filter(x => x !== now).slice(0, 20), recent: rec.filter(x => x !== now), hist: [{ v: 'home' }], hi: 0, ctx: null, res: null });
+  await prep(nowCover()); sizes.clear(); lastView = ''; lastV = null; render(); follow(); know([now, ...rec, ...top].filter(x => x !== 'none'));
   for (const [r, path, make] of [[lists, '/me/playlists', playlistOf], [albums, '/me/albums', i => albumOf(i.album)], [shows, '/me/shows', i => showOf(i.show)]])
     for (let x = r, off = 50; x?.next && off < 1000; off += 50) { x = await soft(`${path}?limit=50&offset=${off}`); const ids = (x?.items || []).filter(Boolean).map(make).filter(id => !SIDE.includes(id)); SIDE.push(...ids); ids.forEach(id => S.have.add(id)); render(); }
   for (let x = follows?.artists, n = 0; x?.next && x.cursors?.after && n < 10; n++) { x = (await soft('/me/following?type=artist&limit=50&after=' + x.cursors.after))?.artists; const ids = (x?.items || []).map(artistOf).filter(id => !SIDE.includes(id)); SIDE.push(...ids); ids.forEach(id => S.have.add(id)); render(); }
@@ -195,9 +194,13 @@ $('#cform').addEventListener('submit', async e => {
 });
 (async () => {
   if (location.hostname === 'localhost' && !window.nativeNet) return location.replace(location.href.replace('localhost', '127.0.0.1'));
-  try { if (await net.start()) await enterSpotify(); }
-  catch (e) { if (e.status === 0) return offline(); $('#connect').showModal(); say(e.message); }
+  const guest = () => { S.loading = false; render(); };
+  try { if (await net.start()) await enterSpotify(); else guest(); }
+  catch (e) { if (e.status === 0) return offline(); guest(); ACT.connect(); say(e.message); }
 })();
+ACT.login = () => { ACT.connect(); say(''); if (window.CLIENT_ID) $('#cform').requestSubmit(); };
+for (const a of ['toggle', 'next', 'prev', 'stage', 'sing', 'mini']) { const go = ACT[a]; ACT[a] = (...x) => !S.live ? S.loading || ACT.connect() : idle() ? toast('Pick a song first') : go(...x); }
+for (const a of ['newlist', 'devices', 'shuffle', 'repeat', 'sleep']) { const go = ACT[a]; ACT[a] = (...x) => !S.live ? S.loading || ACT.connect() : go(...x); }
 function offline() { toast('You’re offline. Alun will load your library when you’re back.'); const again = async () => { removeEventListener('online', again); clearTimeout(t); try { await enterSpotify(); } catch (e) { if (e.status === 0) offline(); else { $('#connect').showModal(); say(e.message); } } }; const t = setTimeout(again, 8000); addEventListener('online', again); }
 
 let hush = 0, polling = 0, heardAt = -1e9, stale = null, qFor = null;
@@ -218,7 +221,7 @@ function adopt(p, lag) {
   if (stale && id !== S.now && performance.now() < stale.until) { hush = 0; return 'again'; }
   S.wasOn = p.is_playing; const pos = (p.progress_ms || 0) / 1000 + (p.is_playing ? lag : 0), fresh = id !== S.now;
   let dirty = fresh || p.is_playing !== S.playing || (p.device?.name && p.device.name !== S.device) || p.shuffle_state !== S.shuffle || p.repeat_state !== S.repeat || (p.device?.supports_volume === false) !== !!S.novol || ctxOf(p.context) !== S.ctx;
-  if (fresh) { S.recent = [S.now, ...S.recent.filter(x => x !== S.now && x !== id)].slice(0, 50); S.queue = S.queue.filter(x => x !== id); way = 1; S.now = id; know([id]); }
+  if (fresh) { S.recent = [S.now, ...S.recent.filter(x => x !== S.now && x !== id)].filter(x => x !== 'none').slice(0, 50); S.queue = S.queue.filter(x => x !== id); way = 1; S.now = id; know([id]); }
   if (!stale) S.ctx = ctxOf(p.context) || (fresh ? null : S.ctx);
   S.remote = true; S.playing = p.is_playing; if (fresh || Math.abs(S.pos - pos) > .6) { S.pos = pos; if (!fresh) syncLyrics(true); }
   if (p.device?.name) (S.types ||= {})[p.device.name] = p.device.type; S.device = p.device?.name || S.device; S.shuffle = !!p.shuffle_state; S.repeat = p.repeat_state || 'off'; S.novol = p.device?.supports_volume === false; if (p.device?.volume_percent != null && !$('#vol')?.matches(':active')) S.vol = p.device.volume_percent;

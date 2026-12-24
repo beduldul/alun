@@ -107,14 +107,25 @@ function dive(el, fn) {
   shift(() => { from.style.viewTransitionName = ''; fn(); const to = $('.hero .cov'); if (to) { to.style.viewTransitionName = 'hero'; setTimeout(() => { to.style.viewTransitionName = ''; }, 900); } });
 }
 
+const shortcuts = () => { const mac = /Mac/.test(navigator.userAgent), k = window.nativeNet ? [[mac ? '⌥ Space' : 'Alt Shift Space', 'Find a song from any app']] : []; return [...k, [mac ? '⌘ K' : 'Ctrl K', 'Quick search'], ['Space', 'Play or pause'], ['L', 'Lyrics'], ['F', 'Full view'], ['N', 'Day or night']]; };
+function welcome() {
+  if (S.loading) return `<section class="lead"><div class="words">${big('Loading your library')}<p class="by">This takes a few seconds.</p></div><div class="big-rec">${rec('dawn', true)}</div></section><ul class="quick skelq">${'<li></li>'.repeat(8)}</ul>${skeleton}`;
+  return `<section class="lead"><div class="words">${big('Log in and press play')}<p class="by">Your Spotify playlists, albums and artists, with colors that follow every song.</p>
+      <div class="acts"><button class="main-play" data-act="login" data-k="lead-in">Log in with Spotify</button></div></div>
+      <div class="big-rec">${rec('dawn', true)}</div></section>
+  <p class="plans">Free and Premium accounts both work.</p>
+  <section><h2>Good to know</h2><ul class="keys">${shortcuts().map(([k, t]) => `<li><kbd>${k}</kbd><span>${t}</span></li>`).join('')}</ul></section>`;
+}
 function alunHome() {
+  if (!S.live) return welcome();
   const t = TRACKS[S.now], [a, b, c] = HOME.rows.map(r => r[2]);
-  return `<section class="lead"><div class="words">${big(t.title)}<p class="by">${who(t, 'button')}</p>
+  const hero = t.idle ? `<section class="lead"><div class="words">${big('What do you want to hear?')}<p class="by">Search for a song, or open something from your library.</p><div class="acts"><button class="main-play" data-act="focus-search" data-k="lead-find">${ic('search')}Search</button></div></div><div class="big-rec">${rec('dawn', true)}</div></section>` : `<section class="lead"><div class="words">${big(t.title)}<p class="by">${who(t, 'button')}</p>
       <div class="acts"><button class="main-play" data-act="toggle" data-k="lead-play">${ic(S.playing ? 'pause' : 'play')}${S.playing ? 'Pause' : 'Play'}</button>${btn('sing', 'lyrics', 'Lyrics', { k: 'lead-sing' })}${btn(`like:${S.now}`, 'heart', S.liked.has(S.now) ? 'Remove from Liked songs' : 'Add to Liked songs', { on: S.liked.has(S.now), k: 'lead-like' })}</div></div>
       <button class="big-rec" data-act="stage" data-k="lead-rec" aria-label="Open full view">${rec(t.cover, S.playing)}</button></section>
-  <button class="peek" data-act="sing" data-k="peek" aria-label="Open lyrics"></button>
+  <button class="peek" data-act="sing" data-k="peek" aria-label="Open lyrics"></button>`;
+  return `${hero}
   <ul class="quick">${HOME.quick.map(id => `<li data-id="${id}"><button data-act="open:${id}" data-k="q-${id}">${cov(LISTS[id].cover)}<span class="nm">${esc(LISTS[id].name)}</span></button></li>`).join('')}</ul>
-  <section><h2>Recently played</h2><ul class="recent">${a.map(card).join('')}</ul></section>
+  ${a.length ? `<section><h2>Recently played</h2><ul class="recent">${a.map(card).join('')}</ul></section>` : ''}
   ${HOME.top?.length ? `<section><div class="hd"><h2>Songs you play most</h2><button class="morebtn" data-act="go:top" data-k="top-all">Show all</button></div><ul class="pick">${HOME.top.slice(0, 9).map(x => pick(x, 'top-short_term')).join('')}</ul></section>` : ''}
   ${b.length ? `<section><h2>Artists you play most</h2><ul class="names">${b.map(id => `<li data-id="${id}"><button data-act="open:${id}" data-k="c-${id}" data-ghost="${id}">${esc(LISTS[id].name)}</button></li>`).join('')}</ul></section>` : ''}
   ${c.length ? `<section><h2>Saved albums</h2><ul class="row sleeves">${c.map(id => `<li class="card" data-id="${id}"><button class="open" data-act="open:${id}" data-k="c-${id}"><span class="rec"><i class="disc"><b></b></i>${cov(LISTS[id].cover, 'big')}</span><span class="nm">${esc(LISTS[id].name)}</span><span class="sub">${esc(LISTS[id].by)}</span></button></li>`).join('')}</ul></section>` : ''}`;
@@ -129,7 +140,7 @@ function alunStage() {
 function alunAfter() {
   $('.app').classList.toggle('sing', !!S.sing);
   $('#mode').innerHTML = ic(S.mode === 'auto' ? 'auto' : S.mode === 'day' ? 'sun' : 'moon');
-  const l = { auto: 'Colours follow the cover', day: 'Always day', night: 'Always night' }[S.mode]; $('#mode').title = l; $('#mode').setAttribute('aria-label', l);
+  const l = { auto: 'Colors follow the cover', day: 'Always day', night: 'Always night' }[S.mode]; $('#mode').title = l; $('#mode').setAttribute('aria-label', l);
   level(); loadLyrics(); syncLyrics(); peek(); underline(); soak();
 }
 

@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Alun</title>
-<link rel="stylesheet" href="style.css?v=18">
-<link rel="stylesheet" href="alun.css?v=18">
+<link rel="stylesheet" href="style.css?v=20">
+<link rel="stylesheet" href="alun.css?v=20">
 </head>
 <body>
 <div class="app">
@@ -16,11 +16,11 @@
     <button class="ib" id="fwd" data-act="fwd" aria-label="Forward" title="Forward"></button>
     <label class="find"><input id="q" type="search" placeholder="Songs, artists, albums" aria-label="Search" autocomplete="off" spellcheck="false"></label>
     <button class="ib" id="mode" data-act="mode"></button>
-    <button class="quicklaunch" data-act="launch" aria-label="Quick search">Quick search <kbd>⌘K</kbd></button>
+    <button class="quicklaunch" data-act="launch" aria-label="Quick search">Quick search <kbd></kbd></button>
     <button class="me" data-act="connect"></button>
   </div>
   <nav class="side" aria-label="Library"></nav>
-  <main class="main"><div class="view"></div><p class="src">Music data from Spotify. Covers here are placeholders.</p></main>
+  <main class="main"><div class="view"></div><p class="src"></p></main>
   <aside class="panel" aria-label="Queue"></aside>
   <div class="stage" data-tauri-drag-region aria-label="Now playing"></div>
   <div class="lyrics" aria-label="Lyrics"><div class="lx"></div></div>
@@ -31,7 +31,7 @@
 <div id="ctx" class="pop" popover></div>
 <dialog id="launch" aria-label="Quick search"><input id="lq" type="search" placeholder="Play anything" aria-label="Quick search" autocomplete="off" spellcheck="false"><ul id="ll"></ul></dialog>
 <dialog id="connect" aria-labelledby="ctitle">
-  <h2 id="ctitle">Connect Spotify</h2>
+  <h2 id="ctitle">Log in to Spotify</h2>
   <form id="cform">
     <div id="setup"><ol>
       <li>Create an app in the <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener">Spotify dashboard</a>.</li>
@@ -69,13 +69,13 @@
 </dialog>
 <div class="selbar" role="toolbar" aria-label="Selected songs" inert></div>
 <div class="toast" role="status"></div>
-<script src="data.js?v=18"></script>
-<script src="app.js?v=18"></script>
-<script src="alun.js?v=18"></script>
-<script src="library.js?v=18"></script>
-<script src="lyrics.js?v=18"></script>
-<script src="local.js?v=18"></script>
-<script src="native.js?v=18"></script>
-<script src="spotify.js?v=18"></script>
+<script src="data.js?v=20"></script>
+<script src="app.js?v=20"></script>
+<script src="alun.js?v=20"></script>
+<script src="library.js?v=20"></script>
+<script src="lyrics.js?v=20"></script>
+<script src="local.js?v=20"></script>
+<script src="native.js?v=20"></script>
+<script src="spotify.js?v=20"></script>
 </body>
 </html>

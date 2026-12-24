@@ -36,11 +36,13 @@ function shelf() {
 const chip = (act, label, on) => `<button class="chip" data-act="${act}" data-k="${act}" aria-pressed="${!!on}">${label}</button>`;
 function side() {
   const cur = view(), nav = (v, icon, label, act = `go:${v}`) => `<button data-act="${act}" data-k="n-${v}" ${cur.v === v ? 'aria-current="page"' : ''}>${ic(icon)}<span>${label}</span></button>`, l = shelf(), kinds = Object.keys(KIND).filter(k => SIDE.some(id => LISTS[id]?.kind === k));
-  return `<div class="nav">${nav('home', 'home', 'Home')}${nav('search', 'search', 'Search', 'focus-search')}${nav('top', 'top', 'Your top')}</div>
+  const nav3 = `<div class="nav">${nav('home', 'home', 'Home')}${nav('search', 'search', 'Search', 'focus-search')}${nav('top', 'top', 'Your top')}</div>`;
+  if (!S.live) return `${nav3}<div class="libtools"><h2>Library</h2></div>${S.loading ? `<ul class="skel">${'<li><i></i><b></b><s></s></li>'.repeat(9)}</ul>` : `<div class="invite"><p>Your playlists, albums, artists and podcasts show up here.</p><button class="quiet" data-act="login" data-k="side-in">Log in</button></div>`}`;
+  return `${nav3}
   <div class="libtools"><h2>Library</h2><span>${btn('libfind', 'search', 'Search your library', { on: !!S.lopen })}${btn('libsort', 'sort', 'Sort your library')}${btn('newlist', 'plus', 'New playlist')}</span></div>
   <div class="chips" role="group" aria-label="Show">${kinds.map(k => chip('lib:' + k, k + 's', S.lf === k)).join('')}</div>
   <div class="libfind" ${S.lopen ? '' : 'hidden'}><input id="lf" type="search" value="${esc(S.lq)}" placeholder="Search your library" aria-label="Search your library" autocomplete="off" spellcheck="false"></div>
-  ${l.length ? `<ul class="lib">${l.map(id => { const p = LISTS[id]; return `<li data-id="${id}"><button data-act="open:${id}" data-k="s-${id}" title="${esc(p.name)}" ${cur.id === id ? 'aria-current="page"' : ''}>${cov(p.cover)}<span class="nm">${S.ctx === id ? `<i class="here">${ic('vol')}</i>` : ''}${esc(p.name)}</span><span class="sub">${sub(p)}</span></button></li>`; }).join('')}</ul>` : `<p class="empty">Nothing in your library matches “${esc(S.lq)}”.</p>`}`;
+  ${l.length ? `<ul class="lib">${l.map(id => { const p = LISTS[id]; return `<li data-id="${id}"><button data-act="open:${id}" data-k="s-${id}" title="${esc(p.name)}" ${cur.id === id ? 'aria-current="page"' : ''}>${cov(p.cover)}<span class="nm">${S.ctx === id ? `<i class="here">${ic('vol')}</i>` : ''}${esc(p.name)}</span><span class="sub">${sub(p)}</span></button></li>`; }).join('')}</ul>` : `<p class="empty">${S.lq ? `Nothing in your library matches “${esc(S.lq)}”.` : 'Nothing here yet.'}</p>`}`;
 }
 
 const ROW = 58; let win = [0, 44], rowsNow = null;
@@ -74,7 +76,7 @@ function shownOf(p) {
 const skeleton = '<ol class="skel" aria-label="Loading songs">' + '<li><i></i><b></b><s></s></li>'.repeat(9) + '</ol>';
 const saveBtn = p => p.id === 'liked' || mine(p) ? '' : btn(`keep:${p.id}`, S.have.has(p.id) ? 'check' : 'plus', p.kind === 'Artist' || p.kind === 'Podcast' ? (S.have.has(p.id) ? 'Unfollow' : 'Follow') : S.have.has(p.id) ? 'Remove from library' : 'Add to library', { on: S.have.has(p.id), k: 'keep' });
 const GROUPS = { album: 'Albums', single: 'Singles and EPs', appears_on: 'Appears on', compilation: 'Compilations' }, DISCO = {};
-const disco = (aid, g) => S.live ? DISCO[aid + g] : { done: true, ids: g === 'album' ? Object.values(LISTS).filter(p => p.kind === 'Album' && p.by === LISTS[aid]?.name).map(p => p.id) : [] };
+const disco = (aid, g) => DISCO[aid + g];
 
 function list(id) {
   const p = LISTS[id], ids = shownOf(p), all = p.done || !p.get, here = S.ctx === id && (ids.includes(S.now) || S.remote), art = p.kind === 'Artist', album = p.kind === 'Album', pod = p.kind === 'Podcast', n = p.total ?? p.tracks.length, min = Math.round(p.tracks.reduce((a, t) => a + TRACKS[t].sec, 0) / 60);
@@ -102,8 +104,10 @@ const card = id => { const p = LISTS[id]; return `<li class="card" data-id="${id
 const pick = (id, ctx) => { const t = TRACKS[id]; return `<li class="${id === S.now ? 'on' : ''}" data-id="${id}"><button data-act="play:${id}:${ctx}" data-k="k-${ctx}-${id}">${cov(t.cover)}<span class="ti"><span class="nm">${esc(t.title)}</span><span class="sub">${who(t)}</span></span></button></li>`; };
 
 const RANGES = { short_term: 'Last 4 weeks', medium_term: 'Last 6 months', long_term: 'Last year' }, TOPS = {};
-const topOf = r => S.live ? TOPS[r] : { tracks: LISTS.liked.tracks, artists: HOME.rows[1][2] };
+const topOf = r => TOPS[r];
+const gate = (title, text) => `<h1>${title}</h1><div class="gate"><p>${text}</p><button class="main-play" data-act="login" data-k="gate-in">Log in with Spotify</button></div>`;
 function topPage() {
+  if (!S.live) return S.loading ? `<h1>Your top</h1>${skeleton}` : gate('Your top', 'Log in to see the songs and artists you play most.');
   const t = topOf(S.range); if (t) LISTS['top-' + S.range] = { id: 'top-' + S.range, kind: 'Top', name: 'Your top songs', tracks: t.tracks };
   return `<h1>Your top</h1><div class="chips sec" role="group" aria-label="Period">${Object.entries(RANGES).map(([k, v]) => chip('range:' + k, v, S.range === k)).join('')}</div>
   ${!t ? skeleton : `${t.artists.length ? `<section><h2>Artists</h2><ul class="row">${t.artists.map(card).join('')}</ul></section>` : ''}<section><h2>Songs</h2>${t.tracks.length ? rowsOf(t.tracks, 'top-' + S.range) : '<p class="empty">Spotify has nothing for this period yet.</p>'}</section>`}`;
@@ -120,6 +124,7 @@ function best([what, id]) {
   return `<div class="best"><button class="open" data-act="${song ? `play:${id}:search` : `open:${id}`}" data-k="best">${rec(o.cover, song && id === S.now && S.playing)}<span class="nm">${esc(song ? o.title : o.name)}</span><span class="sub">${song ? `Song by ${esc(o.artist)}` : sub(o)}</span></button></div>`;
 }
 function search(q) {
+  if (!S.live) return S.loading ? `<h1>Search</h1>${skeleton}` : gate('Search', 'Log in to search songs, artists, albums, playlists and podcasts.');
   const past = store.get('past', []);
   if (!q.trim()) return `<h1>Search</h1>${past.length ? `<div class="chips sec" role="group" aria-label="Recent searches">${past.map(x => chip('again:' + encodeURIComponent(x), esc(x))).join('')}<button class="morebtn" data-act="forget" data-k="forget">Clear</button></div>` : '<p class="empty">Songs, artists, albums, playlists and podcasts.</p>'}${HOME.rows[1][2].length ? `<section><h2>Artists you play most</h2><ul class="row wrap">${HOME.rows[1][2].map(card).join('')}</ul></section>` : ''}`;
   const r = find(q), any = r.tracks.length || r.lists.length, t = S.stab;
@@ -197,7 +202,7 @@ $('#edit form').addEventListener('submit', async e => {
 const sure = (title, text, yes, fn) => { const d = $('#sure'); $('#stitle').textContent = title; $('#stext').textContent = text; const b = $('#sure .main-play'); b.textContent = yes; b.onclick = () => { d.close(); fn(); }; d.showModal(); };
 function erase(id) {
   const p = LISTS[id]; if (!may('pl')) return;
-  sure(`Delete ${p.name}?`, S.live ? 'It leaves your Spotify library. You can recover deleted playlists on spotify.com for 90 days.' : 'This only changes the sample library.', 'Delete', async () => {
+  sure(`Delete ${p.name}?`, 'It leaves your Spotify library. You can recover deleted playlists on spotify.com for 90 days.', 'Delete', async () => {
     const was = [...SIDE]; flip('.lib li', () => { SIDE.splice(SIDE.indexOf(id), 1); S.have.delete(id); HOME.quick = HOME.quick.filter(x => x !== id); HOME.rows[0][2] = HOME.rows[0][2].filter(x => x !== id); if (view().id === id) go({ v: 'home' }); else render(); });
     if (await commit(() => { SIDE.splice(0, SIDE.length, ...was); S.have.add(id); }, ...byUris('DELETE', [uriList(p)]))) { S.hist = S.hist.filter((h, i) => h.id !== id || i === S.hi); S.hi = S.hist.length - 1; render(); toast(`${p.name} deleted`); } });
 }

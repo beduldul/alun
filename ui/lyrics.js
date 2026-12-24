@@ -1,8 +1,5 @@
 const L = { id: null, state: 'none', lines: [], i: -1, timer: 0, free: 0, cache: new Map() };
 
-const DEMO = ['Streetlights fold into the water', 'I keep the evening in my coat', '', 'Every window hums a colour', 'And we go wherever it floats', 'Hold still, the tide is turning', 'It knows the long way home', '', 'Leave the door a little open', 'Let the salt air find the room', 'We were louder than the harbour', 'We were lighter than the moon', 'Hold still, the tide is turning', 'It knows the long way home'];
-const demo = sec => { const n = Math.ceil(sec / 5.2); return Array.from({ length: n }, (_, i) => ({ t: 3 + i * 5.2, text: DEMO[i % DEMO.length] })); };
-
 function parseLrc(s) {
   const o = [];
   for (const row of s.split('\n')) {
@@ -29,8 +26,7 @@ async function loadLyrics() {
   clearTimeout(L.timer); Object.assign(L, { id, state: 'loading', lines: [], i: -1, free: 0 }); build();
   let got = L.cache.get(id);
   if (!got) {
-    if (!S.live) got = { state: 'synced', lines: demo(t.sec), credit: 'Sample words. Connect Spotify for real lyrics.' };
-    else if (t.ep) got = { state: 'none', lines: [] };
+    if (t.idle || t.ep) got = { state: 'none', lines: [] };
     else try { got = await fetchLyrics(t); got.credit = 'Lyrics from LRCLIB'; } catch { got = { state: 'error', lines: [] }; }
     if (got.state !== 'error') L.cache.set(id, got);
   }

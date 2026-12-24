@@ -4,9 +4,9 @@ const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2
 const wide = () => innerWidth >= 1120;
 
 const S = {
-  now: 't1', playing: true, pos: 42, queue: ['t2', 't3', 't4', 't5', 't6', 't7'], recent: ['t9', 't8', 't10'],
-  liked: new Set(LISTS.liked.tracks), hist: [{ v: 'home' }], hi: 0,
-  tab: 'queue', panel: wide(), mode: 'auto', sing: true, lsize: 1, loff: 0, shuffle: false, repeat: 'off', ctx: null, vol: 70, device: HERE,
+  now: 'none', playing: false, pos: 96, queue: [], recent: [], loading: true,
+  liked: new Set(), hist: [{ v: 'home' }], hi: 0,
+  tab: 'queue', panel: false, mode: 'auto', sing: true, lsize: 1, loff: 0, shuffle: false, repeat: 'off', ctx: null, vol: 70, device: HERE,
 };
 const clock = { b: S.pos, at: performance.now(), on: S.playing };
 Object.defineProperties(S, {
@@ -15,6 +15,7 @@ Object.defineProperties(S, {
 });
 const out = (...a) => S.live && typeof sendCmd === 'function' ? sendCmd(...a) : null;
 const view = () => S.hist[S.hi];
+const idle = () => !!TRACKS[S.now].idle;
 
 const I = {
   play: '<path d="M7 4.5v15l12.5-7.5z"/>', pause: '<path d="M6.5 4.5h4v15h-4zM13.5 4.5h4v15h-4z"/>',
@@ -50,18 +51,18 @@ const big = (t, tag = 'h1') => { const [a, f] = parts(t); return `<${tag} class=
 function panel() {
   const t = TRACKS[S.now], ids = S.tab === 'queue' ? S.queue : S.recent, from = LISTS[S.ctx];
   return `<div class="tabs"><button data-act="tab:queue" data-k="tab-q" aria-pressed="${S.tab === 'queue'}">Queue</button><button data-act="tab:recent" data-k="tab-r" aria-pressed="${S.tab === 'recent'}">Recent</button>${btn('panel', 'close', 'Close', { k: 'panel-x' })}</div>
-  <div class="scroll">${S.tab === 'queue' ? `<h3>Playing${from ? ` from <button class="lnk" data-act="open:${from.id}">${esc(from.name)}</button>` : ''}</h3><div class="np">${cov(t.cover)}<div class="ti words"><span class="nm">${esc(t.title)}</span><span class="sub">${who(t)}</span></div></div><h3>Next up</h3>` : ''}
-  ${ids.length ? `<ul class="mini ${S.tab === 'queue' ? 'q' : ''}">${ids.map((id, i) => { const x = TRACKS[id]; return `<li data-id="${id}"><button data-act="${S.tab === 'queue' ? `jump:${i}` : `play:${id}:recent`}" data-k="p-${i}-${id}">${cov(x.cover)}<span class="ti"><span class="nm">${esc(x.title)}</span><span class="sub">${esc(x.artist)}</span></span></button></li>`; }).join('')}</ul>` : `<p class="empty">${S.tab === 'queue' ? 'Nothing queued. Right-click a song to add it.' : 'Songs you play show up here.'}</p>`}</div>`;
+  <div class="scroll">${S.tab === 'queue' && !t.idle ? `<h3>Playing${from ? ` from <button class="lnk" data-act="open:${from.id}">${esc(from.name)}</button>` : ''}</h3><div class="np">${cov(t.cover)}<div class="ti words"><span class="nm">${esc(t.title)}</span><span class="sub">${who(t)}</span></div></div><h3>Next up</h3>` : ''}
+  ${ids.length ? `<ul class="mini ${S.tab === 'queue' ? 'q' : ''}">${ids.map((id, i) => { const x = TRACKS[id]; return `<li data-id="${id}"><button data-act="${S.tab === 'queue' ? `jump:${i}` : `play:${id}:recent`}" data-k="p-${i}-${id}">${cov(x.cover)}<span class="ti"><span class="nm">${esc(x.title)}</span><span class="sub">${esc(x.artist)}</span></span></button></li>`; }).join('')}</ul>` : `<p class="empty">${S.tab === 'queue' ? t.idle ? 'Songs you queue show up here.' : 'Nothing queued. Right-click a song to add it.' : 'Songs you play show up here.'}</p>`}</div>`;
 }
 
 const mini = () => { const t = TRACKS[S.now]; return `${cov(t.cover)}<div class="ti"><span class="nm">${esc(t.title)}</span><span class="sub">${esc(t.artist)}</span></div>${btn('toggle', S.playing ? 'pause' : 'play', S.playing ? 'Pause' : 'Play', { k: 'm-toggle' })}${btn('next', 'next', 'Next', { k: 'm-next' })}${btn('mini', 'close', 'Close mini player', { k: 'm-x' })}`; };
 
 function player() {
-  const t = TRACKS[S.now];
-  return `<div class="cur"><button class="up" data-act="stage" data-k="stage" aria-label="Expand" title="Expand" aria-expanded="${!!S.stage}">${cov(t.cover)}</button><div class="ti"><span class="nm">${albId(t) ? `<button class="lnk" data-act="${t.ep ? 'show' : 'album'}:${albId(t)}" title="Go to ${esc(t.album)}">${esc(t.title)}</button>` : esc(t.title)}</span><span class="sub">${who(t, 'button')}</span></div>${btn(`like:${S.now}`, 'heart', S.liked.has(S.now) ? 'Remove from Liked songs' : 'Add to Liked songs', { on: S.liked.has(S.now), k: 'like-now' })}${btn(`song:${S.now}`, 'more', 'More', { k: 'more-now' })}</div>
+  const t = TRACKS[S.now], pos = t.idle ? 0 : S.pos, sec = t.idle ? 0 : t.sec;
+  return `<div class="cur${t.idle ? ' none' : ''}"><button class="up" data-act="stage" data-k="stage" aria-label="Expand" title="Expand" aria-expanded="${!!S.stage}">${cov(t.cover)}</button><div class="ti"><span class="nm">${albId(t) ? `<button class="lnk" data-act="${t.ep ? 'show' : 'album'}:${albId(t)}" title="Go to ${esc(t.album)}">${esc(t.title)}</button>` : esc(t.title)}</span><span class="sub">${t.idle ? S.live ? 'Pick a song to start' : S.loading ? '' : 'Log in to start' : who(t, 'button')}</span></div>${t.idle ? '' : btn(`like:${S.now}`, 'heart', S.liked.has(S.now) ? 'Remove from Liked songs' : 'Add to Liked songs', { on: S.liked.has(S.now), k: 'like-now' }) + btn(`song:${S.now}`, 'more', 'More', { k: 'more-now' })}</div>
   <div class="ctl"><div class="bs">${btn('shuffle', 'shuffle', 'Shuffle', { on: S.shuffle })}${btn('prev', 'prev', 'Previous')}${btn('toggle', S.playing ? 'pause' : 'play', S.playing ? 'Pause' : 'Play', { cls: 'pp' })}${btn('next', 'next', 'Next')}${btn('repeat', S.repeat === 'track' ? 'once' : 'repeat', { off: 'Repeat', context: 'Repeating this list', track: 'Repeating this song' }[S.repeat], { on: S.repeat !== 'off' })}</div>
-  <div class="seek"><span id="pos">${mmss(S.pos)}</span><div class="track" style="--p:${S.pos / t.sec * 100}%"><span class="wv"><i class="wave"></i></span><input id="seek" type="range" min="0" max="${t.sec}" value="${S.pos}" aria-label="Seek" data-k="seek"></div><span>${mmss(t.sec)}</span></div></div>
-  <div class="ext2">${S.sleep ? `<button class="dev" data-act="sleep" data-k="sleep" title="Sleep timer">${ic('timer')}<span>${sleepLeft()}</span></button>` : ''}<button class="dev" data-act="devices" data-k="devices" aria-haspopup="true">${ic(dev(S.device))}<span class="${S.hifi && isAlun(S.device) ? 'hifi' : ''}" title="${esc(S.hifi || '')}">${S.hifi && isAlun(S.device) ? 'Lossless' : esc(S.device)}</span></button>${btn('mini', 'mini', 'Mini player', { on: !!S.mini, k: 'mini-btn' })}${btn('panel', 'queue', 'Queue', { on: S.panel, k: 'panel-btn' })}<span class="vol ${S.novol ? 'off' : ''}">${btn('mute', S.vol ? 'vol' : 'mute', S.vol ? 'Mute' : 'Unmute')}<input id="vol" type="range" min="0" max="100" value="${S.vol}" ${S.novol ? 'disabled title="This device sets its own volume"' : ''} aria-label="Volume" data-k="vol" style="--p:${S.vol}%"></span></div>`;
+  <div class="seek"><span id="pos">${mmss(pos)}</span><div class="track" style="--p:${pos / t.sec * 100}%"><span class="wv"><i class="wave"></i></span><input id="seek" type="range" min="0" max="${t.sec}" value="${pos}" ${t.idle ? 'disabled' : ''} aria-label="Seek" data-k="seek"></div><span>${mmss(sec)}</span></div></div>
+  <div class="ext2">${S.sleep ? `<button class="dev" data-act="sleep" data-k="sleep" title="Sleep timer">${ic('timer')}<span>${sleepLeft()}</span></button>` : ''}<button class="dev" data-act="devices" data-k="devices" aria-haspopup="true">${ic(dev(S.device))}<span class="${S.hifi && isAlun(S.device) ? 'hifi' : ''}" title="${esc(S.hifi || S.device)}">${S.hifi && isAlun(S.device) ? 'Lossless' : esc(S.device)}</span></button>${btn('mini', 'mini', 'Mini player', { on: !!S.mini, k: 'mini-btn' })}${btn('panel', 'queue', 'Queue', { on: S.panel, k: 'panel-btn' })}<span class="vol ${S.novol ? 'off' : ''}">${btn('mute', S.vol ? 'vol' : 'mute', S.vol ? 'Mute' : 'Unmute')}<input id="vol" type="range" min="0" max="100" value="${S.vol}" ${S.novol ? 'disabled title="This device sets its own volume"' : ''} aria-label="Volume" data-k="vol" style="--p:${S.vol}%"></span></div>`;
 }
 
 function morph(a, b) {
@@ -144,8 +145,8 @@ function paintAll() {
   document.querySelectorAll('.mini.q li').forEach(li => { if (li.fresh) { li.fresh = false; if (before.size) move(li, [{ opacity: 0, transform: 'translateY(18px)' }, { opacity: 1, transform: 'none' }], { duration: 420 }); } });
   if (changed) { lastNow = S.now; release(old); }
   if (kept) for (const [el, y] of kept) { const d = y - el.getBoundingClientRect().top; if (el.isConnected && Math.abs(d) > 1) move(el, [{ transform: `translateY(${d}px)` }, { transform: 'none' }], { duration: 620 }); }
-  const me = $('.me'); me.className = S.live ? 'me' : 'me join'; me.textContent = S.live ? S.me[0].toUpperCase() : 'Connect Spotify'; me.title = S.live ? S.me : 'Connect Spotify';
-  $('.src').textContent = S.live ? 'Music data from Spotify.' : 'Sample library. Connect Spotify to see your own music and covers.';
+  const me = $('.me'); me.className = S.live ? 'me' : 'me join'; me.hidden = !S.live && S.loading; me.textContent = S.live ? S.me[0].toUpperCase() : 'Log in'; me.title = S.live ? S.me : 'Log in with Spotify';
+  $('.src').textContent = S.live ? 'Music data from Spotify.' : '';
   $('#cform').hidden = !!S.live; $('#cout').hidden = !S.live;
   $('#back').disabled = S.hi === 0; $('#fwd').disabled = S.hi === S.hist.length - 1;
   if (document.activeElement !== $('#q')) $('#q').value = v.v === 'search' ? v.q : '';
@@ -155,7 +156,7 @@ function paintAll() {
 function go(v) { S.hist = [...S.hist.slice(0, S.hi + 1), v]; S.hi++; S.sel.clear(); if (!wide()) S.panel = false; render(); }
 
 function play(id, ctx) {
-  if (id !== S.now) S.recent = [S.now, ...S.recent.filter(x => x !== S.now && x !== id)].slice(0, 50);
+  if (id !== S.now) S.recent = [S.now, ...S.recent.filter(x => x !== S.now && x !== id)].filter(x => x !== 'none').slice(0, 50);
   if (ctx && LISTS[ctx]) { const l = shownOf(LISTS[ctx]).filter(x => !TRACKS[x].gone), i = l.indexOf(id); S.queue = [...l.slice(i + 1), ...l.slice(0, i)]; }
   S.queue = S.queue.filter(x => x !== id);
   if (ctx) { S.ctx = ctx; way = 1; }
@@ -164,7 +165,7 @@ function play(id, ctx) {
 function next() { way = 1; if (!S.queue.length && S.repeat === 'context' && LISTS[S.ctx]) S.queue = shownOf(LISTS[S.ctx]).slice(); if (!S.queue.length) { S.playing = false; S.pos = 0; return render(); }
   const i = S.shuffle && !S.remote ? Math.floor(Math.random() * S.queue.length) : 0, [id] = S.queue.splice(i, 1); play(id); }
 function prev() { way = -1; if (S.pos > 3 || !S.recent.length) { S.pos = 0; return render(); }
-  const id = S.recent.shift(); S.queue.unshift(S.now); Object.assign(S, { now: id, pos: 0, playing: true }); render(); }
+  const id = S.recent.shift(); if (!idle()) S.queue.unshift(S.now); Object.assign(S, { now: id, pos: 0, playing: true }); render(); }
 
 let toastT; const toast = (m, label, fn) => { const t = $('.toast'); t.replaceChildren(m); if (label) { const b = document.createElement('button'); b.textContent = label; b.onclick = () => { t.classList.remove('show'); fn(); }; t.append(b); } t.classList.toggle('ask', !!label); t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), label ? 5200 : 2200); };
 
@@ -180,17 +181,18 @@ const ACT = {
   back: () => { S.hi--; render(); }, fwd: () => { S.hi++; render(); },
   'focus-search': () => { if (view().v !== 'search') go({ v: 'search', q: '' }); $('#q').focus(); },
   devices: () => { const d = $('#devices'); if (d.matches(':popover-open')) return d.hidePopover();
-    d.innerHTML = `<h3>Play on</h3>${(S.devs?.map(d => d.name) || DEVICES).map(x => `<button data-act="device:${encodeURIComponent(x)}" aria-pressed="${x === S.device}">${ic(dev(x))}${esc(x)}</button>`).join('')}${window.speaker && S.live && !S.free && !window.speaker.lossless ? `<button data-act="sound">${ic('vol')}Get lossless sound</button>` : ''}`;
+    d.innerHTML = `<h3>Play on</h3>${(S.devs?.map(d => d.name) || [HERE]).map(x => `<button data-act="device:${encodeURIComponent(x)}" aria-pressed="${x === S.device}">${ic(dev(x))}${esc(x)}</button>`).join('')}${window.speaker && S.live && !S.free && !window.speaker.lossless ? `<button data-act="sound">${ic('vol')}Get lossless sound</button>` : ''}`;
     const r = $('.dev').getBoundingClientRect(); d.showPopover(); d.style.left = `${Math.max(8, Math.min(innerWidth - d.offsetWidth - 8, r.left))}px`; d.style.top = `${r.top - d.offsetHeight - 10}px`; d.querySelector('button').focus(); },
   device: d => { d = decodeURIComponent(d); S.device = S.chosen = d; $('#devices').hidePopover(); render(); $('.dev').focus(); toast(`Playing on ${d}`); out('device', d); },
   launch: () => openLaunch(),
 };
 
 let sel = 0;
-ACT.connect = () => { $('#connect').showModal(); };
+ACT.connect = () => { $('#launch').close(); if (!$('#connect').open) $('#connect').showModal(); };
 ACT.leave = () => { store.set('past', []); net.leave(); };
 function openLaunch() { $('#lq').value = ''; sel = 0; launchList(); $('#launch').showModal(); $('#lq').focus(); }
 function launchItems(q) {
+  if (!S.live) return [['connect', 'dawn', 'Log in with Spotify', 'to search and play']];
   const key = q.trim().toLowerCase(), near = id => +!TRACKS[id].title.toLowerCase().startsWith(key);
   const r = q.trim() ? find(q) : { tracks: S.recent.slice(0, 3), lists: HOME.quick.slice(0, 3) };
   return [...(key ? [...r.tracks].sort((a, b) => near(a) - near(b)) : r.tracks).slice(0, 5).map(id => [`play:${id}:search`, TRACKS[id].cover, TRACKS[id].title, TRACKS[id].artist]), ...r.lists.slice(0, 4).map(id => [`open:${id}`, LISTS[id].cover, LISTS[id].name, LISTS[id].kind])];
@@ -281,6 +283,7 @@ let wasWide = wide();
 addEventListener('resize', () => { if (S.mini) corner(mp.cx, mp.cy, true); if (wide() !== wasWide) { wasWide = wide(); S.panel = wasWide; render(); } });
 
 function tick(only) {
+  if (idle()) return level(only);
   const t = TRACKS[S.now], s = $('#seek');
   if (S.pos >= t.sec) { if (S.remote || S.free) S.pos = t.sec - .05; else { S.pos = 0; if (S.repeat !== 'track') return next(); } }
   if (!only && !s.matches(':active')) s.value = S.pos;
@@ -290,3 +293,5 @@ function tick(only) {
 window.addEventListener('load', render);
 setInterval(() => { if (S.playing) tick(); drowsy(); }, 500);
 $('#back').innerHTML = ic('back'); $('#fwd').innerHTML = ic('fwd'); $('.find').insertAdjacentHTML('afterbegin', ic('search'));
+
+$('.quicklaunch kbd').textContent = HERE === 'This Mac' ? '⌘K' : 'Ctrl K';
