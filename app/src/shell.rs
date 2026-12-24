@@ -26,6 +26,7 @@ pub struct Now {
     seconds: f64,
     position: f64,
     playing: bool,
+    shared: bool,
 }
 
 pub fn act(app: &AppHandle, act: &str) {
@@ -137,7 +138,7 @@ pub fn now(app: AppHandle, now: Now) {
             let _ = title.set_text(clip(&format!("{}, {}", now.title, now.artist)));
             let _ = toggle.set_text(if now.playing { "Pause" } else { "Play" });
         }
-        media::set(&now);
+        if now.shared { media::set(&now) } else { media::clear() }
     });
 }
 
@@ -252,6 +253,22 @@ mod media {
         });
     }
 
+    pub fn clear() {
+        CONTROLS.with_borrow_mut(|c| {
+            let Some((c, last)) = c else { return };
+            if std::mem::take(last).is_empty() {
+                return;
+            }
+            let _ = c.set_playback(MediaPlayback::Stopped);
+            #[cfg(target_os = "macos")]
+            unsafe {
+                use objc2::{class, msg_send, runtime::AnyObject};
+                let center: *mut AnyObject = msg_send![class!(MPNowPlayingInfoCenter), defaultCenter];
+                let _: () = msg_send![center, setNowPlayingInfo: std::ptr::null_mut::<AnyObject>()];
+            }
+        });
+    }
+
     fn secs(s: f64) -> Duration {
         Duration::try_from_secs_f64(s).unwrap_or_default()
     }
@@ -261,6 +278,7 @@ mod media {
     use super::*;
     pub fn attach(_: &AppHandle) {}
     pub fn set(_: &Now) {}
+    pub fn clear() {}
 }
 
 #[cfg(test)]

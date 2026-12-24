@@ -187,7 +187,7 @@ function alunKey(e) {
 
 document.addEventListener('pointerover', e => {
   const li = e.target.closest('.lib li,.tracks li,.mini li'), ul = li?.parentElement;
-  if (ul) { ul.style.setProperty('--hy', li.offsetTop + 'px'); ul.style.setProperty('--hh', li.offsetHeight + 'px'); ul.style.setProperty('--ho', 1); }
+  if (ul) { const y = li.offsetTop, h = li.offsetHeight, cold = ul.style.getPropertyValue('--ho') !== '1'; if (cold) ul.classList.add('snap'); ul.style.setProperty('--hy', y + 'px'); ul.style.setProperty('--hh', h + 'px'); if (cold) { void getComputedStyle(ul, '::before').transform; ul.classList.remove('snap'); } ul.style.setProperty('--ho', 1); }
   const g = e.target.closest('[data-ghost]'); g ? ghost.show(LISTS[g.dataset.ghost]) : ghost.hide();
 });
 document.addEventListener('pointerout', e => { const ul = e.target.closest('.lib,.tracks,.mini'); if (ul && !ul.contains(e.relatedTarget)) ul.style.setProperty('--ho', 0); });
@@ -233,14 +233,33 @@ document.addEventListener('pointerdown', e => {
     const gx = 1 + 44 / r.width, gy = 1 + 44 / r.height; s.animate([{ transform: 'none', opacity: .55 }, { transform: `scale(${gx},${gy})`, opacity: 0 }], { duration: 640, delay: i * 130, easing: 'cubic-bezier(.2,.6,.3,1)', fill: 'both' }).finished.finally(() => s.remove()); }
 });
 
-let swell = null;
+const swell = {
+  ul: null, cards: [], x: 0, vx: 0, to: 0, on: 0, von: 0, up: 0, raf: 0,
+  over(ul, x) {
+    if (this.ul !== ul || !this.cards[0]?.el.isConnected) { this.drop(); this.ul = ul; this.measure(); this.on = 0; }
+    if (this.on < .02) { this.x = x; this.vx = 0; } this.to = x; this.up = 1; this.run();
+  },
+  measure() { const left = e => e ? e.offsetLeft + left(e.offsetParent) : 0; this.cards = [...this.ul.querySelectorAll('.card')].map(el => ({ el, x: left(el) + el.offsetWidth / 2 })); },
+  drop() { this.cards.forEach(c => { c.el.style.transform = ''; }); this.cards = []; this.ul = null; },
+  run() {
+    if (this.raf) return; let last = performance.now();
+    const step = t => {
+      const dt = clamp((t - last) / 1000, .004, .032); last = t;
+      this.vx += (-260 * (this.x - this.to) - 32 * this.vx) * dt; this.x += this.vx * dt;
+      this.von += (-150 * (this.on - this.up) - 24.5 * this.von) * dt; this.on += this.von * dt;
+      for (const c of this.cards) { const d = (this.x - c.x) / 190, k = Math.exp(-d * d) * this.on; c.el.style.transform = `translate3d(${(-d * Math.exp(-d * d * .8) * this.on * 13).toFixed(2)}px,${(-k * 12).toFixed(2)}px,0) scale(${(1 + k * .07).toFixed(4)})`; }
+      if (!this.up && Math.abs(this.on) < .003 && Math.abs(this.von) < .02) { this.raf = this.on = this.von = 0; return this.drop(); }
+      this.raf = Math.abs(this.x - this.to) > .1 || Math.abs(this.vx) > 1 || Math.abs(this.on - this.up) > .002 || Math.abs(this.von) > .01 ? requestAnimationFrame(step) : 0;
+    };
+    this.raf = requestAnimationFrame(step);
+  },
+};
 document.addEventListener('pointermove', e => {
   const ul = !calm.matches && e.pointerType === 'mouse' && e.target.closest?.('.recent');
-  if (!ul) { if (swell) { swell.forEach(s => { s.el.style.transform = ''; }); swell = null; } return; }
-  if (!swell || !swell[0]?.el.isConnected) swell = [...ul.querySelectorAll('.card')].map(el => { const b = el.getBoundingClientRect(); return { el, x: b.left + b.width / 2, w: b.width }; });
-  for (const s of swell) { const d = (e.clientX - s.x) / 190, k = Math.exp(-d * d); s.el.style.transform = `translate(${(-Math.sign(d) * k * Math.min(1, Math.abs(d)) * 12).toFixed(1)}px,${(-k * 12).toFixed(1)}px) scale(${(1 + k * .07).toFixed(3)})`; }
+  if (ul) swell.over(ul, e.clientX); else if (swell.up) { swell.up = 0; swell.run(); }
 });
-document.addEventListener('scroll', () => { swell = null; }, true);
+document.documentElement.addEventListener('pointerleave', () => { if (swell.up) { swell.up = 0; swell.run(); } });
+addEventListener('resize', () => { if (swell.ul) swell.measure(); });
 
 const bubble = $('.bubble');
 document.addEventListener('pointermove', e => {
@@ -250,4 +269,6 @@ document.addEventListener('pointermove', e => {
   const w = bubble.offsetWidth / 2; bubble.style.transform = `translate(${clamp(e.clientX, w + 10, innerWidth - w - 10) - w}px,${b.top - bubble.offsetHeight - 10}px)`; bubble.classList.add('on');
 });
 
-document.addEventListener('pointermove', e => { if (calm.matches || S.idleSky) return; S.idleSky = requestAnimationFrame(() => { S.idleSky = 0; sea.querySelector('.sky').style.transform = `translate(${((.5 - e.clientX / innerWidth) * 26).toFixed(1)}px,${((.5 - e.clientY / innerHeight) * 16).toFixed(1)}px)`; }); }, { passive: true });
+const drift = { x: 0, y: 0, tx: 0, ty: 0, raf: 0,
+  run() { if (this.raf) return; let last = performance.now(); const step = t => { const f = 1 - Math.exp(-Math.min(.05, (t - last) / 1000) * 6); last = t; this.x += (this.tx - this.x) * f; this.y += (this.ty - this.y) * f; sea.querySelector('.sky').style.transform = `translate3d(${this.x.toFixed(2)}px,${this.y.toFixed(2)}px,0)`; this.raf = Math.hypot(this.tx - this.x, this.ty - this.y) > .05 ? requestAnimationFrame(step) : 0; }; this.raf = requestAnimationFrame(step); } };
+document.addEventListener('pointermove', e => { if (calm.matches || !S.stage || isDay()) return; drift.tx = (.5 - e.clientX / innerWidth) * 26; drift.ty = (.5 - e.clientY / innerHeight) * 16; drift.run(); }, { passive: true });

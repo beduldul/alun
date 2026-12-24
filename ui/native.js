@@ -85,6 +85,8 @@ window.speaker = TA && { get on() { return soloist.ready ? soloist : sdk; }, get
 const speakUp = () => { if (TA) sdk.start().catch(() => setTimeout(speakUp, 15000)); };
 
 const EMBED = 'https://open.spotify.com';
+const nameFrames = () => { const t = TRACKS[S.now], song = S.ad ? { title: 'Advertisement', artist: 'Spotify' } : { title: t.title, artist: t.artist, cover: COVERS[t.cover].hd || null }; document.querySelectorAll('iframe').forEach(f => f.contentWindow?.postMessage({ alun: song }, '*')); };
+let shared = false;
 const free = {
   box: null, frame: null, uri: null, ready: false, last: 0, dur: 0, told: false, began: 0, over: 0,
   url: id => `${EMBED}/embed/${uriOf(id).split(':').slice(1).join('/')}?utm_source=iframe-api`,
@@ -95,7 +97,7 @@ const free = {
   },
   stop() { this.box?.remove(); this.box = this.frame = this.uri = null; S.free = S.off = S.ad = false; document.documentElement.classList.remove('free'); },
   say(command, more) { this.frame?.contentWindow.postMessage({ command, ...more }, EMBED); },
-  load() { this.uri = uriOf(S.now); this.ready = false; this.last = this.dur = 0; S.ad = S.off = false; this.began = performance.now(); this.frame.src = this.url(S.now); },
+  load() { this.uri = uriOf(S.now); this.ready = this.named = false; this.last = this.dur = 0; S.ad = S.off = false; this.began = performance.now(); this.frame.src = this.url(S.now); },
   async send(what, a) {
     if (S.ad && ['next', 'prev', 'play', 'context', 'seek'].includes(what)) toast('Your music is back after this ad');
     if (what === 'device' || what === 'vol' || what === 'shuffle' || what === 'repeat' || what === 'add') return;
@@ -109,7 +111,8 @@ const free = {
     if (type === 'ready') { this.ready = true; this.say('load_complete_ack'); if (S.playing) { this.began = performance.now(); this.say('play'); } return; }
     if (type !== 'playback_update' || !p || !this.ready || performance.now() < this.over) return;
     const ad = !!p.playingURI?.startsWith('spotify:ad'), was = S.ad;
-    if (ad !== was) { S.ad = ad; S.off = ad || S.off; document.documentElement.classList.toggle('ad', ad); if (ad) toast('Your music is back after this ad'); else { S.off = false; if (uriOf(S.now) !== this.uri) return this.load(); } }
+    if (ad !== was) { S.ad = ad; S.off = ad || S.off; nameFrames(); document.documentElement.classList.toggle('ad', ad); if (ad) toast('Your music is back after this ad'); else { S.off = false; if (uriOf(S.now) !== this.uri) return this.load(); } }
+    if (!this.named) { this.named = true; nameFrames(); }
     if (ad || !p.duration || p.isBuffering) return;
     const pos = p.position / 1000, sec = TRACKS[S.now].sec, cut = p.duration < sec * 600; this.dur = p.duration;
     if (cut !== !!S.off) { S.off = cut; syncLyrics(true); }
@@ -122,6 +125,7 @@ const free = {
 };
 window.freeNet = free;
 if (TA) {
+  addEventListener('message', e => { if (['next', 'prev'].includes(e.data?.alunAct) && [...document.querySelectorAll('iframe')].some(f => f.contentWindow === e.source)) ACT[e.data.alunAct](); });
   addEventListener('message', e => { if (e.origin === EMBED && free.frame && e.source === free.frame.contentWindow && e.data?.type) free.hear(e.data); });
   ACT.webin = () => invoke('web_login').catch(e => toast(String(e)));
   TA.event.listen('web-login', () => { store.set('web', true); free.told = false; if (S.free) { S.playing = true; free.load(); render(); } });
@@ -135,8 +139,9 @@ if (TA) {
   const list = () => asked != null && emitTo('launcher', 'float-list', { q: asked, items: launchItems(asked).map(([act, c, n, sub]) => ({ act, src: new URL(COVERS[c].src, location.href).href, n, sub })) });
   window.appear = () => { const c = document.createElement('canvas').getContext('2d'); c.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--field'); c.fillRect(0, 0, 1, 1); invoke('ready', { color: [...c.getImageData(0, 0, 1, 1).data.slice(0, 3)] }); };
   window.told = () => {
-    const f = face(), key = [f.id, f.artist, f.playing, f.mode, f.ad, f.vars.field, Math.round(f.playing ? f.pos - performance.now() / 1000 : f.pos)].join(); if (key === lastNow) return; lastNow = key;
-    if (!idle()) invoke('now', { now: { title: f.title, artist: f.artist, cover: f.src.startsWith('https:') ? f.src : null, seconds: f.sec, position: Math.max(0, f.pos), playing: f.playing } });
+    const f = face(), key = [f.id, f.artist, S.free, sdk.active, SND.active, S.remote, f.playing, f.mode, f.ad, f.vars.field, Math.round(f.playing ? f.pos - performance.now() / 1000 : f.pos)].join(); if (key === lastNow) return; lastNow = key;
+    const inside = S.free || sdk.active && !SND.active; shared = !inside && !!(shared || SND.active || (S.remote && S.playing)); if (inside) nameFrames();
+    if (!idle()) invoke('now', { now: { shared, title: f.title, artist: f.artist, cover: f.src.startsWith('https:') ? f.src : null, seconds: f.sec, position: Math.max(0, f.pos), playing: f.playing } });
     if (window.afloat) emitTo('mini', 'float-state', f); if (asked != null) emitTo('launcher', 'float-state', f);
   };
   window.found = list;

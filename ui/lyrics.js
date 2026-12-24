@@ -72,6 +72,7 @@ const now = () => S.pos - S.loff;
 function syncLyrics(jump) {
   clearTimeout(L.timer); if (L.state !== 'synced') return; if (S.off) { if (L.i !== -1) { L.i = -1; light(true, -1); peek(); } return; }
   const p = now(); let i = L.lines.length - 1; while (i >= 0 && L.lines[i].t > p + .02) i--;
+  if (L.i > 0 && i === L.i - 1 && L.lines[L.i].t - p < .8) i = L.i;
   if (i !== L.i || jump) { const same = i === L.i; L.i = i; light(jump, p, same); peek(); }
   $('.lx').classList.toggle('hold', !S.playing);
   const nxt = L.lines[i + 1]; if (S.playing && nxt) L.timer = setTimeout(syncLyrics, Math.max(16, (nxt.t - p) * 1000));
@@ -95,7 +96,10 @@ function peek() {
   const el = $('.peek'); if (!el) return;
   const l = L.state === 'synced' ? L.lines[L.i] : null, txt = l && !l.dots ? l.text : '';
   el.classList.toggle('mute', L.state !== 'synced'); if (el.dataset.t === txt && el.firstChild) return; el.dataset.t = txt;
-  const s = document.createElement('span'); s.textContent = txt || (L.state === 'synced' ? '•••' : ''); el.replaceChildren(s); move(s, [{ transform: 'translateY(80%)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 420 });
+  const s = document.createElement('span'); s.textContent = txt || (L.state === 'synced' ? '•••' : ''); const old = el.lastElementChild; [...el.children].forEach(x => x !== old && x.remove());
+  if (!old?.textContent || still()) return el.replaceChildren(s);
+  el.append(s); old.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translate3d(0,-14px,0)' }], { duration: 180, easing: 'ease-in', fill: 'forwards' }).finished.catch(() => {}).finally(() => old.remove());
+  move(s, [{ opacity: 0, transform: 'translate3d(0,16px,0)' }, { opacity: 1, transform: 'none' }], { duration: 460, delay: 130, fill: 'backwards' });
 }
 
 Object.assign(ACT, {

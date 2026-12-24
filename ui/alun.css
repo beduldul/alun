@@ -70,13 +70,13 @@
 [data-look=alun] .rec .cov{box-shadow:0 22px 44px -16px var(--shade)}
 [data-look=alun] .disc{transition:transform .9s var(--ease)}[data-look=alun] .lead .out .disc{transform:translateX(26%)}
 .big-rec:hover .out .disc{transform:translateX(36%)!important}
-.peek{display:block;width:100%;height:44px;margin:0 0 20px;overflow:hidden;font:680 22px/44px var(--font);letter-spacing:-.025em;color:var(--acc)}
-.peek span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.peek{display:block;position:relative;width:100%;height:44px;margin:0 0 20px;overflow:hidden;font:680 22px/44px var(--font);letter-spacing:-.025em;color:var(--acc)}
+.peek span{display:block;position:absolute;inset:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 [data-look=alun] .quick{gap:10px}[data-look=alun] .quick button{padding:7px;border-radius:14px;background:var(--fieldbox);transition:transform .3s var(--ease)}
 [data-look=alun] .quick button:hover{background:var(--hover);transform:translateY(-3px)}[data-look=alun] .quick button:active{transform:scale(.97)}
 [data-look=alun] .quick .cov{width:52px;height:52px}
 [data-look=alun] .recent{display:flex;align-items:flex-end;gap:18px}
-[data-look=alun] .recent .card{flex:1 1 0;min-width:0;transform-origin:50% 100%;transition:transform .32s var(--ease)}
+[data-look=alun] .recent .card{flex:1 1 0;min-width:0;transform-origin:50% 100%;will-change:transform}
 [data-look=alun] .recent .card:nth-child(1){flex-grow:2.5}[data-look=alun] .recent .card:nth-child(2){flex-grow:1.95}[data-look=alun] .recent .card:nth-child(3){flex-grow:1.55}[data-look=alun] .recent .card:nth-child(4){flex-grow:1.25}
 [data-look=alun] .names{color:var(--ink)}[data-look=alun] .names button{transition:color .2s,opacity .25s}[data-look=alun] .names:hover button:not(:hover){opacity:.32}
 .sleeves .rec{display:block;transition:transform .45s var(--ease)}[data-look=alun] .sleeves{gap:34px;padding-right:60px}
@@ -88,7 +88,7 @@
 .ghost.on img{opacity:1;transform:none}
 
 [data-look=alun] :is(.lib,.tracks,.mini){position:relative}
-[data-look=alun] :is(.lib,.tracks,.mini)::before{content:"";position:absolute;left:0;right:0;top:0;height:var(--hh,48px);border-radius:12px;background:var(--hover);opacity:var(--ho,0);transform:translateY(var(--hy,0));transition:transform .32s var(--ease),height .3s var(--ease),opacity .2s;pointer-events:none}
+[data-look=alun] :is(.lib,.tracks,.mini)::before{content:"";position:absolute;left:0;right:0;top:0;height:var(--hh,48px);border-radius:12px;background:var(--hover);opacity:var(--ho,0);transform:translateY(var(--hy,0));transition:transform .26s var(--ease),height .26s var(--ease),opacity .2s;pointer-events:none}[data-look=alun] .snap::before{transition:opacity .2s}
 [data-look=alun] :is(.lib,.tracks,.mini) li{position:relative}
 [data-look=alun] :is(.lib button:hover,.tracks li:hover,.mini button:hover){background:none}
 [data-look=alun] .side [aria-current=page]{background:var(--fieldbox)}[data-look=alun] .side button{border-radius:12px}
@@ -194,7 +194,7 @@ button.ln:hover{opacity:.85;filter:blur(0)}button.ln.on:hover{opacity:1}
 .ltools{display:flex;gap:10px;align-items:center;margin-bottom:12px}.lfind{display:flex;gap:9px;align-items:center;max-width:300px;color:var(--soft)}.lfind svg{width:17px;height:17px}.lfind input{flex:1;min-width:0;outline:0;color:var(--ink);text-overflow:ellipsis}
 .sortb{display:flex;align-items:center;gap:7px;margin-left:auto;padding:8px 10px;border-radius:12px;color:var(--soft);font-weight:600}.sortb:hover{color:var(--ink);background:var(--hover)}
 .empty.more{margin:16px 10px}.copy{margin-top:26px;font-size:12.5px;line-height:1.6;color:var(--soft)}
-.card{position:relative}.card .open .nm{padding-right:0}.card .go{position:absolute;right:0;bottom:3px;width:36px;height:36px;border-radius:50%;background:var(--acc);color:var(--onacc)!important;opacity:0;transform:translateY(6px) scale(.9);transition:opacity .18s,transform .3s var(--ease)}.card:is(:hover,:focus-within) .go{opacity:1;transform:none}.card:is(:hover,:focus-within) .open :is(.nm,.sub){padding-right:42px}.recent .card:nth-child(n+5) .go{display:none}.recent .card:nth-child(n+5) .open :is(.nm,.sub){padding-right:0!important}
+.card{position:relative}.card .go{position:absolute;right:8px;top:0;margin-top:calc(100% - 44px);box-shadow:0 6px 16px -4px #0006;width:36px;height:36px;border-radius:50%;background:var(--acc);color:var(--onacc)!important;opacity:0;transform:translateY(6px) scale(.9);transition:opacity .18s,transform .3s var(--ease)}.card:is(:hover,:focus-within) .go{opacity:1;transform:none}.recent .card:nth-child(n+5) .go{display:none}
 .pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:4px 14px}.pick button{width:100%;display:flex;gap:12px;align-items:center;padding:6px;border-radius:12px}.pick button:hover{background:var(--hover)}
 .found{display:grid;grid-template-columns:minmax(200px,250px) minmax(0,1fr);gap:0 40px}.found>:only-child{grid-column:1/-1}.found section{margin-top:0}
 .best .open{display:block;width:100%}.best .rec{width:min(100%,200px)}.best .nm{margin-top:16px;font:760 24px/1.1 var(--font);letter-spacing:-.03em;white-space:normal;text-wrap:balance}.best .sub{margin-top:5px}.best .open:hover .disc{transform:translateX(24%)}
@@ -241,3 +241,6 @@ dialog[open]{animation:pop .24s var(--ease)}
 @media (min-width:821px) and (max-width:1119px){.player{grid-template-columns:minmax(0,1.2fr) minmax(260px,1.3fr) auto}.ext2 .dev span{display:none}}
 @media (min-width:821px){.side .skel li{grid-template-columns:44px minmax(0,1fr);padding:0 7px}.side .skel i{grid-column:1}.side .skel :is(b,s){grid-column:2}}
 #connect .quiet{padding:11px 18px;border-radius:24px;background:var(--fieldbox);font-weight:700}#connect .acts{margin-top:16px}
+.card .tx{display:block}.tracks .hov{transition:opacity .16s}[data-look=alun] .quick button{transition:transform .3s var(--ease),background .2s}:is(.nav button,.chip,.pick button,.dev,.quiet,.sortb,.ib,.pop button,.quicklaunch){transition:background .18s,color .18s,transform .22s var(--ease)}
+@media (min-width:821px){[data-look=alun] .recent{display:grid;grid-template-columns:2.5fr 1.95fr 1.55fr 1.25fr 1fr 1fr;grid-template-rows:auto auto;gap:0 18px;padding-top:12px}.recent .card,.recent .open{display:grid;grid-row:1/3;grid-template-rows:subgrid;grid-template-columns:minmax(0,1fr);align-content:end}.recent .cov{align-self:end}.recent .tx{align-self:start;text-align:left}}
+.card .nm{transition:color .18s}@media (min-width:821px){.recent .card .go{grid-area:1/1/2/2;top:auto;bottom:8px;margin:0}}

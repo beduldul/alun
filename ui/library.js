@@ -22,7 +22,7 @@ const NOART = COVERS.none = { src: 'data:image/svg+xml,' + encodeURIComponent('<
 
 const artId = n => Object.values(LISTS).find(p => p.kind === 'Artist' && p.name === n)?.id;
 const albId = t => t.al || Object.values(LISTS).find(p => p.kind === 'Album' && p.name === t.album)?.id;
-const people = t => t.ep ? [{ id: t.al, name: t.artist, show: true }] : t.ars || t.artist.split(', ').map(name => ({ id: artId(name), name }));
+const people = t => t.ep ? [{ id: t.al, name: t.artist, show: true }] : (t.ars || t.artist.split(', ').map(name => ({ id: artId(name), name }))).filter((a, i, all) => !all.some(b => b !== a && b.name.split(' & ').includes(a.name)));
 const who = (t, tag = 'span') => people(t).map(a => a.id ? `<${tag} class="lnk" data-act="${a.show ? 'show' : 'artist'}:${a.id}">${esc(a.name)}</${tag}>` : esc(a.name)).join(', ');
 const where = t => albId(t) ? `<span class="lnk" data-act="${t.ep ? 'show' : 'album'}:${albId(t)}">${esc(t.album)}</span>` : esc(t.album);
 
@@ -100,7 +100,7 @@ function list(id) {
   }
   return head + tools + body;
 }
-const card = id => { const p = LISTS[id]; return `<li class="card" data-id="${id}"><button class="open" data-act="open:${id}" data-k="c-${id}">${cov(p.cover, 'big')}<span class="nm">${esc(p.name)}</span><span class="sub">${p.kind === 'Album' ? [p.date?.slice(0, 4), esc(p.by)].filter(Boolean).join(', ') : sub(p)}</span></button>${btn(`playlist:${id}`, 'play', `Play ${p.name}`, { cls: 'go', k: `cp-${id}` })}</li>`; };
+const card = id => { const p = LISTS[id]; return `<li class="card" data-id="${id}"><button class="open" data-act="open:${id}" data-k="c-${id}">${cov(p.cover, 'big')}<span class="tx"><span class="nm">${esc(p.name)}</span><span class="sub">${p.kind === 'Album' ? [p.date?.slice(0, 4), esc(p.by)].filter(Boolean).join(', ') : sub(p)}</span></span></button>${btn(`playlist:${id}`, 'play', `Play ${p.name}`, { cls: 'go', k: `cp-${id}` })}</li>`; };
 const pick = (id, ctx) => { const t = TRACKS[id]; return `<li class="${id === S.now ? 'on' : ''}" data-id="${id}"><button data-act="play:${id}:${ctx}" data-k="k-${ctx}-${id}">${cov(t.cover)}<span class="ti"><span class="nm">${esc(t.title)}</span><span class="sub">${who(t)}</span></span></button></li>`; };
 
 const RANGES = { short_term: 'Last 4 weeks', medium_term: 'Last 6 months', long_term: 'Last year' }, TOPS = {};

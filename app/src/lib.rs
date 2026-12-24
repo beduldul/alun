@@ -108,7 +108,11 @@ fn client() -> Spotify {
         let saved = store::Saved { refresh: "fake".into(), client_id: "fake".into(), scope: std::env::var("ALUN_SCOPE").unwrap_or_default() };
         return Spotify::new(format!("{url}/v1"), url, Store::Memory(Some(saved).into()));
     }
-    Spotify::new("https://api.spotify.com/v1".into(), "https://accounts.spotify.com".into(), Store::System)
+    #[cfg(debug_assertions)]
+    let store = if testing() { Store::Memory(None.into()) } else { Store::System };
+    #[cfg(not(debug_assertions))]
+    let store = Store::System;
+    Spotify::new("https://api.spotify.com/v1".into(), "https://accounts.spotify.com".into(), store)
 }
 
 pub use player::stand_guard;
@@ -169,6 +173,7 @@ pub fn run() {
                 .position(x, y)
                 .min_inner_size(width.min(900.0), height.min(620.0))
                 .visible(false)
+                .initialization_script_for_all_frames(include_str!("frame.js"))
                 .background_color(Color(27, 36, 48, 255));
             #[cfg(target_os = "macos")]
             {

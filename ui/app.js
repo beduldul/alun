@@ -68,8 +68,9 @@ function player() {
 function morph(a, b) {
   if (a.nodeType !== b.nodeType || a.nodeName !== b.nodeName) return a.replaceWith(b);
   if (a.nodeType !== 1) { if (a.data !== b.data) a.data = b.data; return; }
+  if (a.matches('.peek') && b.matches('.peek')) return;
   const same = a.dataset.fit != null && a.dataset.fit === b.dataset.fit;
-  const own = a.matches('.lib,.tracks,.mini'); if (own && a.style.padding !== b.style?.padding) a.style.padding = b.style.padding;
+  const own = a.matches('.lib,.tracks,.mini,.recent .card'); if (own && a.style.padding !== b.style?.padding) a.style.padding = b.style.padding;
   for (const { name } of [...a.attributes]) if (!b.hasAttribute(name) && name !== 'data-dry' && !((same || own) && name === 'style')) a.removeAttribute(name);
   for (const { name, value } of [...b.attributes]) if (a.getAttribute(name) !== value && !(own && name === 'style')) a.setAttribute(name, value);
   if (a.nodeName === 'INPUT' && !a.matches(':active')) a.value = b.getAttribute('value') ?? '';
