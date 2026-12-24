@@ -1,24 +1,21 @@
 <!DOCTYPE html>
-<html lang="en" data-arah="glass">
+<html lang="en" data-arah="alun">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Alun mockup</title>
+<title>Alun</title>
 <link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="more.css">
+<link rel="stylesheet" href="alun.css">
 </head>
 <body>
-<div class="pick" role="group" aria-label="Design direction">
-  <button data-arah="glass">Glass</button><button data-arah="noir">Noir</button><button data-arah="deck">Deck</button><button data-arah="gallery">Gallery</button><button data-arah="sleeve">Sleeve</button><button data-arah="studio">Studio</button><i></i><button data-arah="tide">Tide</button><button data-arah="daylight">Daylight</button><button data-arah="stacks">Stacks</button>
-  <p></p>
-</div>
 <div class="app">
+  <div class="sea" aria-hidden="true"><div class="sky"><div class="stars"></div><div class="stars"></div></div><div class="orb"></div><div class="lv"><i></i><i></i><b></b></div></div>
   <div class="top">
     <span class="lights" aria-hidden="true"><i></i><i></i><i></i></span>
     <button class="ib" id="back" data-act="back" aria-label="Back" title="Back"></button>
     <button class="ib" id="fwd" data-act="fwd" aria-label="Forward" title="Forward"></button>
-    <div class="topnav"></div>
     <label class="find"><input id="q" type="search" placeholder="Songs, artists, albums" aria-label="Search" autocomplete="off" spellcheck="false"></label>
+    <button class="ib" id="mode" data-act="mode"></button>
     <button class="quicklaunch" data-act="launch" aria-label="Quick search">Quick search <kbd>⌘K</kbd></button>
     <button class="me" data-act="connect"></button>
   </div>
@@ -26,6 +23,7 @@
   <main class="main"><div class="view"></div><p class="src">Music data from Spotify. Covers here are placeholders.</p></main>
   <aside class="panel" aria-label="Queue"></aside>
   <div class="stage" aria-label="Now playing"></div>
+  <div class="lyrics" aria-label="Lyrics"><div class="lx"></div></div>
   <footer class="player" aria-label="Player"></footer>
 </div>
 <div class="minip" aria-label="Mini player" hidden></div>
@@ -42,15 +40,19 @@
     </ol>
     <label for="cid">Client ID</label><input id="cid" autocomplete="off" spellcheck="false" required></div>
     <button class="main-play">Log in with Spotify</button>
-    <p class="fine">You log in on Spotify’s own page. This mockup can read your library but can’t change it.</p>
+    <p class="fine">You log in on Spotify’s own page. Alun can read your library and control playback. It can’t change your library.</p>
   </form>
   <div id="cout" hidden><p class="fine">Your library is loaded. Disconnecting removes it from this tab.</p><button class="main-play" data-act="leave">Disconnect</button></div>
   <p id="cmsg" role="status"></p>
 </dialog>
+<div class="bubble" aria-hidden="true"></div>
+<div class="ghost" aria-hidden="true"><img alt=""></div>
+<dialog id="keys" aria-labelledby="ktitle"><h2 id="ktitle">Shortcuts</h2><dl><dt>Space</dt><dd>Play or pause</dd><dt>← →</dt><dd>Back or forward 5 seconds</dd><dt>L</dt><dd>Lyrics</dd><dt>F</dt><dd>Full view</dd><dt>N</dt><dd>Day, night or automatic</dd><dt>⌘K</dt><dd>Quick search</dd></dl></dialog>
 <div class="toast" role="status"></div>
 <script src="data.js"></script>
-<script src="homes.js"></script>
 <script src="app.js"></script>
+<script src="alun.js"></script>
+<script src="lyrics.js"></script>
 <script src="local.js"></script>
 <script src="spotify.js"></script>
 </body>

@@ -34,7 +34,8 @@ Alasannya: aplikasi Spotify terasa berat. Alun harus sangat ringan, tetapi tetap
 - Nama tidak boleh diawali "Spot" atau mirip Spotify, jadi "Rustify" tidak dipakai.
 - Cover ditampilkan utuh: tidak dipotong, diblur, dianimasikan, atau ditimpa teks dan tombol. Sudutnya 4 px (kecil) atau 8 px (besar). Mengambil warna cover untuk latar diperbolehkan.
 - Konten selalu disertai logo Spotify dan tautan ke halaman aslinya.
-- Tidak ada lirik dari layanan lain, visualizer yang disinkronkan ke lagu, crossfade buatan sendiri, kontrol suara, atau analisis kebiasaan mendengar.
+- Aturan Spotify melarang lirik dari layanan lain. Pemilik meminta lirik, jadi mockup memakai LRCLIB. Ini risiko untuk akun developer dan perlu diputuskan sebelum aplikasi dibagikan ke orang lain.
+- Tidak ada visualizer yang disinkronkan ke lagu, crossfade buatan sendiri, kontrol suara, atau analisis kebiasaan mendengar.
 - Pencarian maksimal 10 hasil per permintaan. Isi playlist milik orang lain tidak tersedia, jadi yang tampil hanya nama, cover, tombol putar, dan tautan.
 - Tidak tersedia untuk aplikasi baru: Top Mixes, Made For You, Jam, dan rilisan baru. Beranda diisi terakhir diputar, playlist, album tersimpan, serta artis dan lagu teratas.
 
@@ -110,7 +111,16 @@ Target aplikasi jadi, termasuk Soloist:
 
 ## Arah tampilan
 
-Mockup ada di `docs/mockups`. Tide, Daylight, dan Stacks ditolak pemilik karena belum cocok. Arah baru: Glass, Noir, Deck, Gallery, Sleeve, dan Studio. Pemilik belum memilih.
+Desain dipilih pemilik pada 24 Desember 2026: **Alun**, gabungan Tide dan Daylight. Mockup ada di `docs/mockups`. Arah lain sudah dihapus dan hanya ada di riwayat git.
+
+- Cover terang memunculkan suasana siang, cover gelap memunculkan malam. Bisa juga dikunci lewat tombol di bilah atas.
+- Air naik dan matahari atau bulan melintas sepanjang lagu, dalam satu animasi yang dijalankan GPU.
+- Ganti lagu: ombak menutup seluruh layar, lalu tema diganti di bawahnya. Jangan pakai View Transitions untuk ini, karena terekam maju mundur dan berkedip.
+- Lirik terisi per kata. LRCLIB hanya memberi waktu per baris, jadi waktu per kata adalah perkiraan.
+- Animasi hanya memakai transform dan opacity. Lapisan bergerak yang sangat lebar harus dipotong kecil: di WebKit, satu lapisan lebar menaikkan CPU dari sekitar 5% ke 22%.
+- WKWebView membatasi halaman ke 60 fps. Untuk 120 fps, fitur `PreferPageRenderingUpdatesNear60FPSEnabled` harus dimatikan lewat API privat.
+
+Terukur di WebKit, layar 120 Hz, data contoh, tanpa suara: diam 120 fps, lirik 119 fps, ganti lagu 114–116 fps, buka playlist 100 fps, buka lirik 103 fps. CPU proses aplikasi di beranda sekitar 5,4%.
 
 - Tidak memakai gaya hijau-hitam, tata letak, atau huruf Spotify.
 - Latar mengambil warna dari cover dan berubah lembut saat lagu berganti. Kontras teks selalu dijaga.
@@ -156,7 +166,7 @@ Skill yang dipakai sebagai acuan: `taste-skill` untuk arah visual, `emilkowalski
 
 ## Tidak termasuk versi pertama
 
-Windows, Linux, iPhone, App Store, lirik, equalizer, dan unduhan offline.
+Windows, Linux, iPhone, App Store, equalizer, dan unduhan offline.
 
 ## Urutan pengerjaan
 
