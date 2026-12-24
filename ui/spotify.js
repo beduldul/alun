@@ -43,7 +43,7 @@ const net = window.nativeNet || webNet;
 async function api(path) {
   const { status, body } = await net.request('GET', path);
   if (status >= 200 && status < 300) return status === 204 ? null : body;
-  throw Object.assign(Error(status === 0 ? 'You’re offline. Alun will catch up when you’re back.' : status === 401 ? 'Your Spotify session ended. Connect again.' : status === 404 ? 'Spotify doesn’t share this one.'
+  throw Object.assign(Error(status === 0 ? 'You’re offline. Alun will catch up when you’re back.' : status === 401 ? 'Your Spotify session ended. Log in again.' : status === 404 ? 'Spotify doesn’t share this one.'
     : status === 403 ? path.startsWith('/playlists/') ? 'Spotify doesn’t share this playlist’s songs. You can still play it.' : 'Spotify blocked this account. Ask the person who shared Alun with you to add your account’s email in the Spotify dashboard.'
     : status === 429 ? 'Spotify is limiting requests. Try again in a minute.' : `Spotify returned an error (${status}).`), { status });
 }
@@ -201,7 +201,7 @@ $('#cform').addEventListener('submit', async e => {
 ACT.login = () => { ACT.connect(); say(''); if (window.CLIENT_ID) $('#cform').requestSubmit(); };
 for (const a of ['toggle', 'next', 'prev', 'stage', 'sing', 'mini']) { const go = ACT[a]; ACT[a] = (...x) => !S.live ? S.loading || ACT.connect() : idle() ? toast('Pick a song first') : go(...x); }
 for (const a of ['newlist', 'devices', 'shuffle', 'repeat', 'sleep']) { const go = ACT[a]; ACT[a] = (...x) => !S.live ? S.loading || ACT.connect() : go(...x); }
-function offline() { toast('You’re offline. Alun will load your library when you’re back.'); const again = async () => { removeEventListener('online', again); clearTimeout(t); try { await enterSpotify(); } catch (e) { if (e.status === 0) offline(); else { $('#connect').showModal(); say(e.message); } } }; const t = setTimeout(again, 8000); addEventListener('online', again); }
+function offline() { if (!S.offline) { S.offline = true; render(); } const again = async () => { removeEventListener('online', again); clearTimeout(t); try { await enterSpotify(); S.offline = false; } catch (e) { if (e.status === 0) return offline(); S.offline = S.loading = false; render(); ACT.connect(); say(e.message); } }; const t = setTimeout(again, 8000); addEventListener('online', again); }
 
 let hush = 0, polling = 0, heardAt = -1e9, stale = null, qFor = null;
 async function follow() {
@@ -238,7 +238,7 @@ let told = false;
 async function sendCmd(what, a, ctx) {
   if (S.free) return window.freeNet.send(what, a);
   const quick = window.speaker?.active && S.remote;
-  if (!quick && !net.session()?.scope?.includes('user-modify-playback-state')) { if (!told) { told = true; toast('Disconnect and log in again to control playback'); } return; }
+  if (!quick && !net.session()?.scope?.includes('user-modify-playback-state')) { if (!told) { told = true; toast('Log out and log in again to control playback'); } return; }
   hush = performance.now() + 1500; clearTimeout(polling);
   if (what === 'add') hush = 0; if (['play', 'next', 'prev'].includes(what) && S.recent[0] !== S.now) stale = { id: what === 'prev' ? S.queue[0] : S.recent[0], until: performance.now() + 6000 };
   if (quick && await window.speaker.send(what, what === 'seek' ? Math.round(a * 1000) : a)) { hush = 0; polling = setTimeout(follow, 4000); return; }

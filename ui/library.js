@@ -144,7 +144,7 @@ let enterT; const enter = () => { const v = $('.view'); v.classList.add('enter')
 const NEED = { lib: 'user-library-modify', pl: 'playlist-modify-private', follow: 'user-follow-modify' };
 function may(what) {
   if (!S.live || net.session()?.scope?.includes(NEED[what])) return true;
-  $('#connect').showModal(); $('#cform').hidden = false; $('#cout').hidden = true; say('Log in once more so Alun can change your library and playlists.'); return false;
+  $('#connect').showModal(); $('#cform').hidden = false; $('#cout').hidden = true; $('#ctitle').textContent = 'Log in to Spotify'; say('Log in once more so Alun can change your library and playlists.'); return false;
 }
 async function commit(undo, ...calls) {
   if (!S.live) return true;

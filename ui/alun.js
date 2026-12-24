@@ -109,7 +109,7 @@ function dive(el, fn) {
 
 const shortcuts = () => { const mac = /Mac/.test(navigator.userAgent), k = window.nativeNet ? [[mac ? '⌥ Space' : 'Alt Shift Space', 'Find a song from any app']] : []; return [...k, [mac ? '⌘ K' : 'Ctrl K', 'Quick search'], ['Space', 'Play or pause'], ['L', 'Lyrics'], ['F', 'Full view'], ['N', 'Day or night']]; };
 function welcome() {
-  if (S.loading) return `<section class="lead"><div class="words">${big('Loading your library')}<p class="by">This takes a few seconds.</p></div><div class="big-rec">${rec('dawn', true)}</div></section><ul class="quick skelq">${'<li></li>'.repeat(8)}</ul>${skeleton}`;
+  if (S.loading) return `<section class="lead"><div class="words">${big(S.offline ? 'You’re offline' : 'Loading your library')}<p class="by">${S.offline ? 'Your library loads as soon as you’re back.' : 'This takes a few seconds.'}</p></div><div class="big-rec">${rec('dawn', true)}</div></section><ul class="quick skelq">${'<li></li>'.repeat(8)}</ul>${skeleton}`;
   return `<section class="lead"><div class="words">${big('Log in and press play')}<p class="by">Your Spotify playlists, albums and artists, with colors that follow every song.</p>
       <div class="acts"><button class="main-play" data-act="login" data-k="lead-in">Log in with Spotify</button></div></div>
       <div class="big-rec">${rec('dawn', true)}</div></section>

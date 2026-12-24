@@ -6,7 +6,7 @@
 [data-look=alun]{--font:"Mona Sans",sans-serif;--head:"Mona Sans",sans-serif;--hw:840;--hs:122%;--ht:-.05em;--hl:.92;
   --bg:var(--field);--sidebg:none;--panelbg:none;--barbg:none;--field2:var(--glow);--onacc:var(--field)}
 [data-look=alun][data-mode=day]{--hover:#ffffff8c;--fieldbox:#ffffff80;--pop:color-mix(in oklab,var(--field) 45%,#fff);--glass:#ffffff9e;--line:#ffffffd9;--shade:oklch(.4 .05 250/.22)}
-[data-look=alun][data-mode=night]{--hover:#ffffff1c;--fieldbox:#ffffff17;--pop:color-mix(in oklab,var(--field) 80%,#fff 9%);--glass:color-mix(in oklab,var(--sea2) 62%,transparent);--line:#ffffff30;--shade:#0000006b}
+[data-look=alun][data-mode=night]{--hover:#ffffff1c;--fieldbox:#ffffff17;--pop:color-mix(in oklab,var(--field) 90%,#fff);--glass:color-mix(in oklab,var(--sea2) 62%,transparent);--line:#ffffff30;--shade:#0000006b}
 [data-look=alun] #mode{display:grid}[data-look=alun] .sea{display:block}
 
 [data-look=alun] .app{--field:inherit;background:none;grid-template-rows:58px minmax(0,1fr) 0}
@@ -241,3 +241,4 @@ dialog[open]{animation:pop .24s var(--ease)}
 @media (min-width:821px){.player{grid-template-columns:minmax(0,1fr) minmax(260px,1fr) minmax(0,1fr)}.vol input{width:50px}}
 @media (min-width:821px) and (max-width:1119px){.player{grid-template-columns:minmax(0,1.2fr) minmax(260px,1.3fr) auto}.ext2 .dev span{display:none}}
 @media (min-width:821px){.side .skel li{grid-template-columns:44px minmax(0,1fr);padding:0 7px}.side .skel i{grid-column:1}.side .skel :is(b,s){grid-column:2}}
+#connect .quiet{padding:11px 18px;border-radius:24px;background:var(--fieldbox);font-weight:700}#connect .acts{margin-top:16px}

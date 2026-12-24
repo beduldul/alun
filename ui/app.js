@@ -147,7 +147,7 @@ function paintAll() {
   if (kept) for (const [el, y] of kept) { const d = y - el.getBoundingClientRect().top; if (el.isConnected && Math.abs(d) > 1) move(el, [{ transform: `translateY(${d}px)` }, { transform: 'none' }], { duration: 620 }); }
   const me = $('.me'); me.className = S.live ? 'me' : 'me join'; me.hidden = !S.live && S.loading; me.textContent = S.live ? S.me[0].toUpperCase() : 'Log in'; me.title = S.live ? S.me : 'Log in with Spotify';
   $('.src').textContent = S.live ? 'Music data from Spotify.' : '';
-  $('#cform').hidden = !!S.live; $('#cout').hidden = !S.live;
+  $('#cform').hidden = !!S.live; $('#cout').hidden = !S.live; $('#ctitle').textContent = S.live ? S.me : 'Log in to Spotify';
   $('#back').disabled = S.hi === 0; $('#fwd').disabled = S.hi === S.hist.length - 1;
   if (document.activeElement !== $('#q')) $('#q').value = v.v === 'search' ? v.q : '';
   selbar(); alunAfter(); window.told?.();
@@ -188,6 +188,7 @@ const ACT = {
 };
 
 let sel = 0;
+ACT.keys = () => { $('#connect').close(); $('#keys').showModal(); };
 ACT.connect = () => { $('#launch').close(); if (!$('#connect').open) $('#connect').showModal(); };
 ACT.leave = () => { store.set('past', []); net.leave(); };
 function openLaunch() { $('#lq').value = ''; sel = 0; launchList(); $('#launch').showModal(); $('#lq').focus(); }

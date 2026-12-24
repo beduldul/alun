@@ -17,7 +17,7 @@ You see those warnings because the app isn't signed yet.
 
 ## Log in
 
-Choose **Connect Spotify**, then **Log in with Spotify**. That's all the setup there is.
+Choose **Log in with Spotify** and sign in on Spotify's own page. That's all the setup there is.
 
 Spotify limits this app to five people, and each one has to be added first. If your login is refused, ask the owner to add the email of your Spotify account.
 
