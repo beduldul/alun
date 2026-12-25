@@ -150,6 +150,9 @@ impl Spotify {
                 None if method == reqwest::Method::GET => req,
                 None => req.header("Content-Length", "0"),
             };
+            if method != reqwest::Method::GET {
+                req = req.timeout(Duration::from_secs(12));
+            }
             let Ok(reply) = req.send().await else { return Reply::only(0) };
             let status = reply.status().as_u16();
             if status == 401 && rejected.is_none() {

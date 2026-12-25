@@ -12,7 +12,7 @@ function known(m) {
 const slim = id => { const t = TRACKS[id], c = COVERS[t.cover]; return { id, title: t.title, artist: t.artist, ars: t.ars, al: t.al, album: t.album, uri: t.uri, sec: t.sec, cv: t.cover, src: c.src, tiny: c.tiny, hd: c.hd }; };
 const marks = () => {
   const t = TRACKS[S.now]; if (t.idle || !S.live) return ''; const at = s => (s / t.sec * 100).toFixed(2) + '%', l = S.loop?.id === S.now ? S.loop : null;
-  return `${l ? `<i class="span" style="left:${at(l.a)};width:${at((l.b ?? l.a + .6) - l.a)}"></i>` : ''}${momentsOf().filter(m => m.id === S.now).map(m => `<button class="mk" style="left:${at(m.pos)}" data-act="jumpto:${m.at}" aria-label="Go to ${mmss(m.pos)}" title="${mmss(m.pos)}"></button>`).join('')}`;
+  return `${l ? `<i class="span" style="left:${at(l.a)};width:${at((l.b ?? l.a + .6) - l.a)}"></i>` : ''}${momentsOf().filter(m => m.id === S.now).map(m => `<button class="mk" style="left:${at(m.pos)}" data-act="jumpto:${m.at}" aria-label="Go to ${mmss(m.pos)}" title="${mmss(m.pos)}. Right-click to remove"></button>`).join('')}`;
 };
 function momentList() {
   const l = momentsOf(); if (!l.length) return '<p class="empty">Press B while a song plays to save that exact moment. It shows up here and on the seek bar.</p>';
@@ -36,7 +36,7 @@ setInterval(() => {
 
 Object.assign(ACT, {
   moment: () => {
-    if (!S.live || idle()) return; const l = momentsOf(), pos = Math.max(0, Math.floor(S.pos)); if (l.some(m => m.id === S.now && Math.abs(m.pos - pos) < 2)) return toast('You already saved this moment');
+    if (!S.live || idle()) return; const l = momentsOf(), pos = Math.max(0, Math.floor(S.pos)); if (l.some(m => m.id === S.now && Math.abs(m.pos - pos) < 2)) return toast('You already saved this moment', 'Remove it', () => ACT.unmoment(l.find(m => m.id === S.now && Math.abs(m.pos - pos) < 2).at));
     const at = Date.now(); keepMoments([{ ...slim(S.now), pos, at }, ...l]); render(); move($(`.mk[data-act="jumpto:${at}"]`), [{ transform: 'translateY(-26px) scale(2.2)', opacity: 0 }, { transform: 'translateY(2px) scale(.9)', opacity: 1, offset: .6 }, { transform: 'none' }], { duration: 560 });
     toast(`Saved ${mmss(pos)}`, 'See moments', () => { if (S.stage) S.stage = false; S.tab = 'moments'; S.panel = true; render(); });
   },
@@ -50,3 +50,4 @@ Object.assign(ACT, {
     render();
   },
 });
+document.addEventListener('contextmenu', e => { const m = e.target.closest?.('.mk'); if (!m) return; e.preventDefault(); e.stopPropagation(); ACT.unmoment(m.dataset.act.split(':')[1]); }, true);

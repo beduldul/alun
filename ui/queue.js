@@ -17,22 +17,47 @@ function passOver(id) {
   setTimeout(() => { if (S.now === id) { ACT.next(); if (!cut) toast(`Skipped ${TRACKS[id].title}`); } });
 }
 
+let plan = [], lined = [], moves = 0, straight = -1e9;
+const atHome = () => !!window.speaker && !S.free && (!S.chosen || isAlun(S.chosen));
+const orderOf = p => shownOf(p).filter(playable);
+function orderly(id, ctx) {
+  const p = LISTS[ctx]; if (!KIND[p?.kind] || ctx === 'liked' || p.kind === 'Artist' || p.q || p.sort) return false; if (!S.own && S.shuffle) return true;
+  const i = p.tracks.indexOf(id); if (S.shuffle || i < 0) return false; const ahead = p.tracks.slice(i + 1).filter(playable), mine = S.queue.filter(x => !lined.includes(x)); return ahead.slice(0, 40).every((x, k) => x === mine[k]);
+}
+function setList(id, ctx) {
+  moves++; const p = LISTS[ctx]; S.drop = new Set(lined.filter((x, i) => S.queue[i] !== x));
+  if (orderly(id, ctx)) { plan = S.shuffle ? [] : [...lined, ...p.tracks.slice(p.tracks.indexOf(id) + 1).filter(x => !TRACKS[x].gone)]; return { context_uri: uriList(p), offset: { uri: uriOf(id) } }; }
+  if (!S.guess) S.own = true; const l = [id, ...S.queue.filter(x => x !== id && !lined.includes(x))].slice(0, 100); plan = S.guess ? [] : [...lined, ...l.slice(1)]; return { uris: l.map(uriOf), offset: { position: 0 } };
+}
+function along(id) {
+  const i = lined.indexOf(id), at = plan.indexOf(id); if (i >= 0) lined = lined.slice(i + 1);
+  if (at > 0) { const past = plan.slice(0, at), here = S.queue.indexOf(id), gone = here < 0 ? [] : S.queue.slice(0, here).filter(x => past.includes(x)); S.qn -= S.queue.slice(0, S.qn).filter(x => gone.includes(x)).length; S.queue = S.queue.filter(x => !gone.includes(x)); }
+  if (at >= 0) plan = plan.slice(at + 1);
+}
 function reshuffle() {
-  if (S.remote) return; const own = S.queue.slice(0, S.qn), rest = S.queue.slice(S.qn), p = LISTS[S.ctx];
-  if (S.shuffle) { S.queue = [...own, ...shuffled(rest)]; return; }
-  if (!p) return; const l = shownOf(p); S.fed = p.tracks.length; S.queue = [...own, ...l.slice(l.indexOf(S.now) + 1).filter(x => playable(x) && !own.includes(x))];
+  const p = LISTS[S.ctx], fed = lined.length && S.queue[S.qn] === lined[0] ? 1 : 0, first = S.queue.slice(0, S.qn + fed), left = x => x !== S.now && !first.includes(x);
+  if (S.radio || !p?.tracks.length) { if (S.shuffle) S.queue = [...first, ...shuffled(S.queue.slice(first.length))]; return; }
+  const l = orderOf(p); S.fed = p.tracks.length; S.queue = [...first, ...(S.shuffle ? shuffled(l) : l.slice(l.indexOf(S.now) + 1)).filter(left)];
+}
+function goRound() {
+  const p = LISTS[S.ctx], l = p ? orderOf(p) : []; if (l.length < 2) return false; S.fed = p.tracks.length; S.queue = S.shuffle ? shuffled(l.filter(x => x !== S.now)) : l; return true;
+}
+function straighten() {
+  if (!S.own || !S.mixed || performance.now() - straight < 4000) return; straight = performance.now();
+  if (!S.shuffle) { S.shuffle = true; reshuffle(); settle(); }
+  out('shuffle', false);
 }
 
 async function topUp() {
-  const want = S.shuffle ? 150 : 15; if (!S.free || S.radio || topUp.busy || S.queue.length >= want) return; topUp.busy = true;
+  const want = 15; if (!(S.free || S.own) || S.radio || topUp.busy) return; topUp.busy = true;
   try {
-    const ctx = S.ctx, p = LISTS[ctx], fresh = l => l.filter(x => x !== S.now && playable(x) && !S.queue.includes(x));
-    if (p?.get && !p.q && !p.sort) while (S.ctx === ctx && S.queue.length < want) {
-      const from = Math.min(S.fed ?? p.tracks.length, p.tracks.length);
+    const ctx = S.ctx, p = LISTS[ctx], fresh = l => l.filter(x => x !== S.now && playable(x) && !S.queue.includes(x)), short = () => S.shuffle ? S.fed < p.tracks.length || (!p.done && p.tracks.length < 800) : S.queue.length < want;
+    if (p?.get && !p.q && !p.sort) while (S.ctx === ctx && !S.radio && short()) {
+      const from = S.fed = Math.min(S.fed ?? p.tracks.length, p.tracks.length);
       if (from === p.tracks.length) { if (p.done) break; await fill(ctx, false, true); if (S.ctx !== ctx) break; if (p.tracks.length === from) { if (p.done) break; await new Promise(r => setTimeout(r, 400)); continue; } }
-      const more = fresh(p.tracks.slice(from)); S.fed = p.tracks.length; S.queue.push(...(S.shuffle ? shuffled(more) : more)); settle();
+      const more = fresh(p.tracks.slice(S.fed)); S.fed = p.tracks.length; if (S.shuffle) for (const x of more) { const low = Math.min(S.queue.length, S.qn + 2); S.queue.splice(low + Math.floor(Math.random() * (S.queue.length - low + 1)), 0, x); } else S.queue.push(...more); settle();
     }
-    if (S.ctx === ctx && S.queue.length < 3 && (!p?.get || p.done) && !S.radio) tuneTo(S.now);
+    if (S.ctx === ctx && S.queue.length < (S.free ? 3 : 1) && S.repeat === 'off' && (!p?.get || p.done) && !S.radio) tuneTo(S.now);
   } catch {} finally { topUp.busy = false; }
 }
 
@@ -72,7 +97,7 @@ async function similar(id) { return gather(await poolFor(id), 24, x => x !== id)
 
 function tuneTo(id) {
   const t = TRACKS[id]; S.radio = null; if (!S.live || !SET.more || t.idle || t.ep || S.repeat === 'track') return;
-  const r = S.radio = { seed: id, pool: null, sent: new Set([id]), had: new Set([keyOf(id)]), busy: null }; stock(r, 8);
+  const r = S.radio = { seed: id, pool: null, had: new Set([keyOf(id)]), busy: null }; stock(r, 8);
 }
 function stock(r, want) {
   return r.busy ||= (async () => {
@@ -84,11 +109,11 @@ function stock(r, want) {
   })().catch(() => {}).finally(() => { r.busy = null; if (S.radio === r) { r.dry = S.queue.length ? 0 : performance.now() + 20000; settle(); } });
 }
 function keepGoing() {
-  const r = S.radio; if (!S.live || idle() || !S.playing) return;
-  if (!r) { if (S.remote && S.ours && !S.queue.length && S.repeat === 'off' && TRACKS[S.now].sec - S.pos < 45) tuneTo(S.now); return; }
-  if (S.queue.length < 5 && !r.busy && !(r.dry > performance.now())) stock(r, 5);
-  const id = S.queue[0]; if (!S.remote || !id || S.qn || r.sent.has(id) || r.feeding || r.rest > performance.now() || TRACKS[S.now].sec - S.pos > 45) return;
-  r.feeding = true; command('POST', '/me/player/queue?' + new URLSearchParams({ uri: uriOf(id) })).then(() => { r.sent.add(id); }, () => { r.rest = performance.now() + 8000; }).finally(() => { r.feeding = false; });
+  if (!S.live || idle() || !S.playing || S.free && !S.radio) return; const r = S.radio, left = TRACKS[S.now].sec - S.pos;
+  if (r) { if (S.queue.length < 5 && !r.busy && !(r.dry > performance.now())) stock(r, 5); }
+  else if (S.own && !S.queue.length) { if (S.repeat === 'context') { if (goRound()) settle(); } else if (S.repeat === 'off' && left < 45) tuneTo(S.now); }
+  const id = S.queue[0]; if (!S.own || !S.remote || !id || plan[0] === id || lined.length || S.repeat === 'track' || clock.wait || keepGoing.busy || keepGoing.rest > performance.now() || left > 40) return;
+  keepGoing.busy = true; moves++; command('POST', '/me/player/queue?' + new URLSearchParams({ uri: uriOf(id) })).then(() => { lined.push(id); plan.unshift(id); if (S.queue[0] !== id) S.drop.add(id); }, () => { keepGoing.rest = performance.now() + 5000; }).finally(() => { keepGoing.busy = false; });
 }
 
 async function lull() {

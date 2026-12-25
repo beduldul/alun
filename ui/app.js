@@ -35,7 +35,7 @@ const I = {
   close: '<path class="l" d="m6 6 12 12M18 6 6 18"/>',
 };
 const isAlun = d => d === 'Alun' || d === 'Alun Lossless';
-const dev = d => d === HERE || S.types?.[d] === 'Computer' ? 'mac' : S.types?.[d] === 'Speaker' ? 'vol' : 'device';
+const dev = d => d === HERE || isAlun(d) || S.types?.[d] === 'Computer' ? 'mac' : S.types?.[d] === 'Speaker' ? 'vol' : 'device';
 const ic = n => `<svg viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
 const shuffled = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const btn = (act, icon, label, o = {}) => `<button class="ib ${o.cls || ''}" data-act="${act}" data-k="${o.k || act}" aria-label="${esc(label)}" title="${esc(label)}"${o.on == null ? '' : ` aria-pressed="${o.on}"`}${o.off ? ' disabled' : ''}>${ic(icon)}</button>`;
@@ -50,10 +50,10 @@ const rec = (c, on) => `<div class="rec ${on ? 'out' : ''}"><i class="disc"><b><
 const parts = t => { const m = t.match(/^(.+?)\s*[([]((?:feat|ft|with)\b.*?)[)\]]/i) || t.match(/^(.+?) - (.+)$/); return m ? [m[1], m[2]] : [t, '']; };
 const big = (t, tag = 'h1') => { const [a, f] = parts(t); return `<${tag} class="fit" data-fit="${esc(a)}" aria-label="${esc(t)}">${esc(a)}</${tag}>${f ? `<p class="feat">${esc(f)}</p>` : ''}`; };
 function panel() {
-  const t = TRACKS[S.now], ids = S.tab === 'queue' ? S.queue : S.recent, from = LISTS[S.ctx], like = S.radio && TRACKS[S.radio.seed];
+  const t = TRACKS[S.now], all = S.tab === 'queue' ? S.queue : S.recent, ids = all.slice(0, 80), from = LISTS[S.ctx], like = S.radio && TRACKS[S.radio.seed];
   return `<div class="tabs"><button data-act="tab:queue" data-k="tab-q" aria-pressed="${S.tab === 'queue'}">Queue</button><button data-act="tab:recent" data-k="tab-r" aria-pressed="${S.tab === 'recent'}">Recent</button><button data-act="tab:moments" data-k="tab-m" aria-pressed="${S.tab === 'moments'}">Moments</button>${btn('panel', 'close', 'Close', { k: 'panel-x' })}</div>
   <div class="scroll">${S.tab === 'queue' && !t.idle ? `<h3>Playing${from ? ` from <button class="lnk" data-act="open:${from.id}">${esc(from.name)}</button>` : ''}</h3><div class="np">${cov(t.cover)}<div class="ti words"><span class="nm">${esc(t.title)}</span><span class="sub">${who(t)}</span></div></div><div class="hd"><h3>Next up</h3>${ids.length ? '<span><button class="morebtn" data-act="saveq" data-k="saveq">Save</button><button class="morebtn" data-act="clearq" data-k="clearq">Clear</button></span>' : ''}</div>${like && S.now !== like.id ? `<p class="seed">Songs like ${esc(parts(like.title)[0])}</p>` : ''}` : ''}
-  ${S.tab === 'moments' ? momentList() : ids.length ? `<ul class="mini ${S.tab === 'queue' ? 'q' : ''}">${ids.map((id, i) => { const x = TRACKS[id]; return `<li data-id="${id}"><button data-act="${S.tab === 'queue' ? `jump:${i}` : `play:${id}:recent`}" data-k="p-${i}-${id}">${cov(x.cover)}<span class="ti"><span class="nm">${esc(x.title)}</span><span class="sub">${esc(x.artist)}</span></span></button>${S.tab === 'queue' ? btn(`unqueue:${i}`, 'close', `Remove ${x.title} from the queue`, { k: `uq-${i}-${id}`, cls: 'hov' }) : ''}</li>`; }).join('')}</ul>` : `<p class="empty">${S.tab === 'queue' ? t.idle ? 'Songs you queue show up here.' : S.radio?.busy ? 'Finding songs like this one…' : 'Nothing queued. Right-click a song to add it.' : 'Songs you play show up here.'}</p>`}</div>`;
+  ${S.tab === 'moments' ? momentList() : ids.length ? `<ul class="mini ${S.tab === 'queue' ? 'q' : ''}">${ids.map((id, i) => { const x = TRACKS[id]; return `<li data-id="${id}"><button data-act="${S.tab === 'queue' ? `jump:${i}` : `play:${id}:recent`}" data-k="p-${i}-${id}">${cov(x.cover)}<span class="ti"><span class="nm">${esc(x.title)}</span><span class="sub">${esc(x.artist)}</span></span></button>${S.tab === 'queue' ? btn(`unqueue:${i}`, 'close', `Remove ${x.title} from the queue`, { k: `uq-${i}-${id}`, cls: 'hov' }) : ''}</li>`; }).join('')}</ul>${all.length > ids.length ? `<p class="empty">And ${songs(all.length - ids.length)} more</p>` : ''}` : `<p class="empty">${S.tab === 'queue' ? t.idle ? 'Songs you queue show up here.' : S.radio?.busy ? 'Finding songs like this one…' : 'Nothing queued. Right-click a song to add it.' : 'Songs you play show up here.'}</p>`}</div>`;
 }
 
 const mini = () => { const t = TRACKS[S.now]; return `${cov(t.cover)}<div class="ti"><span class="nm">${esc(t.title)}</span><span class="sub">${esc(t.artist)}</span></div>${btn('toggle', S.playing ? 'pause' : 'play', S.playing ? 'Pause' : 'Play', { k: 'm-toggle' })}${btn('next', 'next', 'Next', { k: 'm-next' })}${btn('mini', 'close', 'Close mini player', { k: 'm-x' })}`; };
@@ -62,7 +62,7 @@ function player() {
   const t = TRACKS[S.now], pos = t.idle ? 0 : S.pos, sec = t.idle ? 0 : t.sec;
   return `<div class="cur${t.idle ? ' none' : ''}"><button class="up" data-act="stage" data-k="stage" aria-label="Expand" title="Expand" aria-expanded="${!!S.stage}">${cov(t.cover)}</button><div class="ti"><span class="nm">${albId(t) ? `<button class="lnk" data-act="${t.ep ? 'show' : 'album'}:${albId(t)}" title="Go to ${esc(t.album)}">${esc(t.title)}</button>` : esc(t.title)}</span><span class="sub">${t.idle ? S.live ? 'Pick a song to start' : S.loading ? '' : 'Log in to start' : who(t, 'button')}</span></div>${t.idle ? '' : btn(`like:${S.now}`, 'heart', S.liked.has(S.now) ? 'Remove from Liked songs' : 'Add to Liked songs', { on: S.liked.has(S.now), k: 'like-now' }) + btn(`song:${S.now}`, 'more', 'More', { k: 'more-now' })}</div>
   <div class="ctl"><div class="bs">${t.ep ? btn('hop:-15', 'back15', 'Back 15 seconds') : btn('shuffle', 'shuffle', 'Shuffle', { on: S.shuffle })}${btn('prev', 'prev', 'Previous')}${btn('toggle', S.playing ? 'pause' : 'play', S.playing ? 'Pause' : 'Play', { cls: 'pp' })}${btn('next', 'next', 'Next')}${t.ep ? btn('hop:15', 'fwd15', 'Forward 15 seconds') : btn('repeat', S.repeat === 'track' ? 'once' : 'repeat', { off: 'Repeat', context: 'Repeating this list', track: 'Repeating this song' }[S.repeat], { on: S.repeat !== 'off' })}</div>
-  <div class="seek"><span id="pos">${mmss(pos)}</span><div class="track"><span class="wv"><span class="run"><span><i class="wave"></i></span></span><span class="left"></span></span><input id="seek" type="range" min="0" max="${t.sec}" step=".1" value="${pos}" ${t.idle ? 'disabled' : ''} aria-label="Seek" data-k="seek">${marks()}<span class="knob"><b></b></span></div><span>${mmss(sec)}</span></div></div>
+  <div class="seek"><span id="pos">${mmss(pos)}</span><div class="track"><span class="wv"><span class="run"><span><i class="wave"></i></span></span><span class="left"></span></span><input id="seek" type="range" min="0" max="${t.sec}" step=".1" value="${pos}" ${t.idle ? 'disabled' : ''} aria-label="Seek" data-k="seek"><span class="marks">${marks()}</span><span class="knob"><b></b></span></div><span>${mmss(sec)}</span></div></div>
   <div class="ext2">${S.sleep ? `<button class="dev" data-act="sleep" data-k="sleep" title="Sleep timer">${ic('timer')}<span>${sleepLeft()}</span></button>` : ''}<button class="dev" data-act="devices" data-k="devices" aria-haspopup="true">${ic(dev(S.device))}<span class="${S.hifi && S.device === 'Alun Lossless' ? 'hifi' : ''}" title="${esc(S.device === 'Alun Lossless' && S.hifi || S.device)}">${S.hifi && S.device === 'Alun Lossless' ? esc(S.hifi.split(',')[0]) : esc(S.device)}</span></button>${btn('mini', 'mini', 'Mini player', { on: !!S.mini, k: 'mini-btn' })}${btn('panel', 'queue', 'Queue', { on: paneOn(), k: 'panel-btn' })}<span class="vol ${S.novol ? 'off' : ''}">${btn('mute', S.vol ? 'vol' : 'mute', S.vol ? 'Mute' : 'Unmute')}<input id="vol" type="range" min="0" max="100" value="${S.vol}" ${S.novol ? 'disabled title="This device sets its own volume"' : ''} aria-label="Volume" data-k="vol" style="--p:${S.vol}%"></span></div>`;
 }
 
@@ -165,13 +165,14 @@ function go(v) { S.hist = [...S.hist.slice(0, S.hi + 1), v]; S.hi++; S.sel.clear
 function play(id, ctx) {
   if (id !== S.now) S.recent = [S.now, ...S.recent.filter(x => x !== S.now && x !== id)].filter(x => x !== 'none').slice(0, 50);
   const solo = ctx && !LISTS[ctx]; if (ctx) S.radio = null; if (solo) S.queue = S.queue.slice(0, S.qn);
-  if (ctx && LISTS[ctx]) { const l = shownOf(LISTS[ctx]).filter(playable), own = S.queue.slice(0, S.qn), rest = S.shuffle && !S.remote ? shuffled(l) : l.slice(l.indexOf(id) + 1); S.queue = [...own, ...rest.filter(x => !own.includes(x))]; }
+  if (ctx) { S.own = !S.free && (solo || atHome()); S.guess = !S.free && !S.own && S.shuffle; }
+  if (ctx && LISTS[ctx]) { const l = orderOf(LISTS[ctx]), own = S.queue.slice(0, S.qn), rest = S.shuffle ? shuffled(l) : l.slice(l.indexOf(id) + 1); S.queue = [...own, ...rest.filter(x => !own.includes(x))]; }
   if (ctx || S.qn) { const at = S.queue.indexOf(id); if (at >= 0 && at < S.qn) S.qn--; }
   S.queue = S.queue.filter(x => x !== id);
   if (ctx) { S.ctx = ctx; S.fed = LISTS[ctx]?.tracks.length; way = 1; }
-  Object.assign(S, { now: id, pos: 0, playing: true }); render(); if (solo) tuneTo(id); topUp();
+  S.drop.delete(id); Object.assign(S, { now: id, pos: 0, playing: true }); render(); if (solo) tuneTo(id); topUp();
 }
-function next() { way = 1; if (!S.queue.length && S.repeat === 'context' && LISTS[S.ctx]) { S.fed = LISTS[S.ctx].tracks.length; S.queue = (S.shuffle ? shuffled : x => [...x])(shownOf(LISTS[S.ctx]).filter(playable)); } if (!S.queue.length) { S.playing = false; S.pos = 0; return render(); }
+function next() { way = 1; if (!S.queue.length && S.repeat === 'context') goRound(); if (!S.queue.length) { S.playing = false; S.pos = 0; return render(); }
   const id = S.queue.shift(); if (S.qn) S.qn--; play(id); }
 function prev() { way = -1; if (S.pos > 3 || !S.recent.length) { S.pos = 0; return render(); }
   const id = S.recent.shift(); if (!idle()) { S.queue.unshift(S.now); if (S.qn) S.qn++; } Object.assign(S, { now: id, pos: 0, playing: true }); render(); }
@@ -219,19 +220,26 @@ let toastT; const toast = (m, label, fn) => { const t = $('.toast'); t.replaceCh
 
 const fillDevices = () => {
   const d = $('#devices'), r = $('.dev[data-act=devices]').getBoundingClientRect();
-  d.innerHTML = `<h3>Play on</h3>${(S.devs?.map(d => d.name) || [HERE]).map(x => `<button data-act="device:${encodeURIComponent(x)}" aria-pressed="${x === S.device}">${ic(dev(x))}${esc(x)}</button>`).join('')}${window.speaker && S.live && !S.free && !window.speaker.lossless ? `<button data-act="sound">${ic('vol')}Get lossless sound</button>` : ''}`;
+  d.innerHTML = `<h3>Play on</h3>${(S.devs?.length ? S.devs.map(d => d.name) : [S.device]).map(x => `<button data-act="device:${encodeURIComponent(x)}" aria-pressed="${x === S.device}">${ic(dev(x))}${esc(x)}</button>`).join('')}${window.speaker && S.live && !S.free && !window.speaker.lossless ? `<button data-act="sound">${ic('vol')}Get lossless sound</button>` : ''}`;
   d.style.left = `${Math.max(8, Math.min(innerWidth - d.offsetWidth - 8, r.left))}px`; d.style.top = `${r.top - d.offsetHeight - 10}px`;
 };
 
 const ACT = {
-  go: v => { if (v === 'top') loadTop(S.range); if (S.stage) S.stage = false; go({ v }); }, open: (id, el) => { $('#launch').close(); if (LISTS[id]?.kind === 'Top') return ACT.go('top'); if (!LISTS[id]) return; fill(id); if (view().id === id && !S.stage) return; dive(el, () => { S.stage = false; go({ v: 'list', id }); }); },
-  play: (id, ctx) => { $('#launch').close(); if (TRACKS[id].gone) return toast('Spotify can’t play this one'); if (barred(id)) return refuse(id); if (id === S.now && ctx === S.ctx) return ACT.toggle(); play(id, ctx); return out('play', id, ctx); }, toggle: () => { S.playing = !S.playing; render(); out(S.playing ? 'resume' : 'pause'); },
+  go: v => { if (v === 'top') loadTop(S.range); if (S.stage) S.stage = false; go({ v }); }, open: (id, el) => { $('#launch').close(); if (LISTS[id]?.kind === 'Top') return ACT.go('top'); const p = LISTS[id]; if (!p) return; fill(id); if (p.tracks.length) know(p.tracks); if (p.kind === 'Album' && p.artists?.[0]) loadDisco(p.artists[0].id, 'album'); if (view().id === id && !S.stage) return; dive(el, () => { S.stage = false; go({ v: 'list', id }); }); },
+  play: (id, ctx) => { $('#launch').close(); if (TRACKS[id].gone) return toast('Spotify can’t play this one'); if (barred(id)) return refuse(id); if (id === S.now && ctx === S.ctx) return ACT.toggle(); bookmark(); play(id, ctx); return out('play', id, ctx); }, toggle: () => { S.playing = !S.playing; render(); out(S.playing ? 'resume' : 'pause'); },
   next: () => {
-    const id = S.queue[0], r = S.radio; if (r?.busy && !id) { toast('Finding songs like this one…'); return r.busy.then(() => { if (S.radio === r && S.queue.length) ACT.next(); }); }
-    const own = r && S.remote && id && !S.qn && !r.sent.has(id); next(); out(own ? 'play' : 'next', id);
-  }, prev: () => { const again = S.pos > 3; prev(); again ? out('seek', 0) : out('prev'); },
-  jump: i => { const [id] = S.queue.splice(+i, 1); if (+i < S.qn) S.qn--; play(id); out('play', id); },
-  shuffle: () => { S.shuffle = !S.shuffle; reshuffle(); render(); out('shuffle', S.shuffle); },
+    const id = S.queue[0], was = S.now; if (!id && S.own && !S.radio && S.repeat !== 'context') tuneTo(was);
+    const r = S.radio; if (!id && r?.busy) { toast('Finding songs like this one…'); return r.busy.then(() => { if (S.radio === r && S.now === was && S.queue.length) ACT.next(); }); }
+    if (S.guess && S.remote) return out('next'); const known = plan[0] === id && !starting && !clock.wait && !goal; bookmark(); next(); if (S.free) return out('next', id);
+    if (S.now === was && !S.playing) return out(S.own ? 'pause' : 'next'); return known || !S.own && S.remote ? out('next', S.now) : begin(S.now);
+  }, prev: () => { const again = S.pos > 3 || !S.recent.length, theirs = S.remote && !S.own && !S.free && S.shuffle; if (!again && theirs) { S.guess = true; pullSoon(); return out('prev'); } if (!again) bookmark(); prev(); again ? out('seek', 0) : begin(S.now); },
+  jump: i => { bookmark(); const [id] = S.queue.splice(+i, 1); if (+i < S.qn) S.qn--; play(id); begin(id); },
+  shuffle: async () => {
+    const on = S.shuffle = !S.shuffle, p = LISTS[S.ctx], away = S.remote && !S.free && !S.own && !isAlun(S.device); straight = performance.now(); render();
+    if (!away && !S.free && !S.radio && !S.own && p?.get && !p.tracks.length && !p.err) { S.own = true; await fill(S.ctx); S.own = p.tracks.length > 0; } if (S.shuffle !== on) return;
+    if (away || S.remote && !S.free && !S.radio && !p?.tracks.length && !S.own) { S.own = false; S.guess = true; await out('shuffle', on); return pullSoon(); }
+    if (S.remote) S.own = !S.free; reshuffle(); render(); topUp(); if (S.remote && S.mixed && !S.free) { await out('shuffle', false); pullSoon(); }
+  },
   stage: () => { if (S.sheet) { leavePanel(); S.sheet = false; $('.app').classList.remove('sheet'); } glide(() => { S.stage = !S.stage; paintAll(); $(S.stage ? '[data-k="stage-x"]' : '[data-k="stage"]')?.focus({ preventScroll: true }); }); },
   mini: () => { S.mini = !S.mini; render(); if (S.mini) { corner(1, 1, true); move($('.minip'), [{ opacity: 0, scale: .92 }, { opacity: 1, scale: 1 }]); } },
   tab: t => { S.tab = t; render(); }, panel: () => { S.stage ? slideSheet() : slidePanel(() => { S.panel = !S.panel; render(); }); if (!paneOn()) $('[data-k="panel-btn"]').focus({ preventScroll: true }); },
@@ -268,7 +276,8 @@ function beat(el) {
   move(el.querySelector('svg'), [{ scale: .7 }, { scale: 1.32, offset: .45 }, { scale: 1 }], { duration: 420 });
 }
 
-const reorder = (i, to) => { if (i !== to && S.live && !reorder.told) { reorder.told = true; toast('Spotify keeps its own queue order. This only changes the list here.'); } S.queue.splice(to, 0, ...S.queue.splice(i, 1)); render(); };
+const begin = id => { if (!S.remote && atHome()) S.own = true; return out('play', id, S.ctx, true); };
+const reorder = (i, to) => { if (i !== to && S.remote && !S.own && !reorder.told) { reorder.told = true; toast('Spotify keeps its own queue order. This only changes the list here.'); } S.queue.splice(to, 0, ...S.queue.splice(i, 1)); render(); };
 let dq = null;
 document.addEventListener('pointerdown', e => { const li = !e.target.closest('.hov') && e.target.closest('.mini.q li'); if (li && !e.button) dq = { li, y: e.clientY, all: [...li.parentElement.children], i: [...li.parentElement.children].indexOf(li), h: li.offsetHeight }; });
 document.addEventListener('pointermove', e => {
@@ -357,7 +366,7 @@ function tick(only) {
   level(only); if (only) { syncLyrics(!L.glide); window.told?.(); }
 }
 window.addEventListener('load', render);
-setInterval(() => { if (S.playing) tick(); keepGoing(); drowsy(); }, 500);
+setInterval(() => { if (S.playing) tick(); insist(); keepGoing(); drowsy(); }, 500);
 $('#back').innerHTML = ic('back'); $('#fwd').innerHTML = ic('fwd'); $('.find').insertAdjacentHTML('afterbegin', ic('search'));
 
 $('.quicklaunch kbd').textContent = HERE === 'This Mac' ? '⌘K' : 'Ctrl K';

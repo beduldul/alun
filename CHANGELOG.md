@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.5.2
+
+- Shuffle plays every song in the album or playlist, each one once, and the queue shows the order you really hear
+- The shuffle button next to play works, also in the middle of a song and before anything plays
+- Previous goes back to the song you came from, every time
+- On a slow connection a skip stays on the song you asked for. Alun keeps trying until it plays, and no song gets lost
+- Albums and playlists open the moment you click them, with their songs, and the cover flies into place
+- Alun is where music plays from the start. No more asking to open Spotify on your phone first
+- When your phone is the one playing, skip, previous, pause and play stay on the phone
+- Moving, adding and removing songs in the queue changes what plays next
+- The marker on the time bar no longer freezes after you save a moment or start a loop. Right-click a saved moment on the bar to remove it
+- Repeat goes back to the start of the list instead of moving on to similar songs
+- A list that failed to load tries again when you open it
+
 ## 0.5.1
 
 - Songs start faster. The player gets ready while your library is still loading, and the title changes the moment you press play

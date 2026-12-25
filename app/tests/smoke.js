@@ -15,6 +15,11 @@ if (self === top) {
     for (const at of [0, 1, 2, 3, 4]) { hello(at); await wait(500); const pic = document.querySelector('.hpic img'), go = document.querySelector('.hwords .main-play').getBoundingClientRect(); await say(pic?.complete && pic.naturalWidth && document.elementFromPoint(go.left + go.width / 2, go.top + go.height / 2)?.closest('.main-play') ? 'welcome ok' : 'FAIL welcome', at); }
     helloOff(); await wait(600); ACT.toggle(); await wait(400); await say(HELLO.on && S.now === 'none' ? 'login asked' : 'FAIL login not asked'); helloOff(); await wait(600);
     for (const v of ['top', 'new', 'mixes', 'settings', 'home']) { ACT.go(v); await wait(500); }
+    const songs = Array.from({ length: 30 }, (_, i) => 'zz' + i), kept = [S.now, S.queue, S.ctx, S.shuffle], from = document.querySelector('.player .up');
+    songs.forEach((id, i) => { TRACKS[id] = { ...TRACKS.none, id, title: `Song ${i}`, artist: 'Nobody', album: 'Nothing', sec: 200, idle: false }; }); LISTS.zz = { id: 'zz', kind: 'Mix', name: 'Smoke', by: 'Alun', cover: 'dawn', tracks: songs };
+    const t1 = performance.now(); ACT.open('zz', from); while (!document.querySelector('.view .hero') && performance.now() - t1 < 3000) await new Promise(r => requestAnimationFrame(r)); const took = Math.round(performance.now() - t1); await say(took < 400 && document.querySelectorAll('.view .tracks li').length ? 'list opens ok' : 'FAIL list opens', took, 'ms'); await wait(900);
+    Object.assign(S, { now: 'zz3', ctx: 'zz', queue: [], shuffle: true }); reshuffle(); const mixed = new Set(S.queue); S.shuffle = false; reshuffle(); await say(mixed.size === 29 && !mixed.has('zz3') && S.queue.length === 26 && S.queue[0] === 'zz4' ? 'shuffle ok' : 'FAIL shuffle', mixed.size, S.queue.length);
+    [S.now, S.queue, S.ctx, S.shuffle] = kept; ACT.go('home'); await wait(700); songs.forEach(id => delete TRACKS[id]); delete LISTS.zz;
     S.stage = S.sing = true; render(); await wait(900);
     const covered = [...document.querySelectorAll('.tools button')].filter(b => { const r = b.getBoundingClientRect(); return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest('button') !== b; });
     await say(covered.length ? 'FAIL covered buttons' : 'lyrics buttons ok', covered.map(b => b.dataset.act));

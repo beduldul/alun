@@ -101,7 +101,7 @@ const artistOf = a => list0({ id: a.id, kind: 'Artist', name: a.name, by: 'Artis
   if (full) artistOf(full); const l = r.tracks.items.filter(Boolean), own = l.filter(t => t.artists.some(x => x.id === a.id)); return { ids: uniq((own.length ? own : l).map(t => track(t))) }; } });
 const albumOf = a => list0({ id: a.id, kind: 'Album', name: a.name, by: (a.artists || []).map(x => x.name).join(', '), artists: a.artists?.map(x => ({ id: x.id, name: x.name })), type: a.album_type, date: a.release_date, cover: cover(a.id, a.images), total: a.total_tracks, get: async off => {
   if (off) { const r = await api(`/albums/${a.id}/tracks?limit=50&offset=${off}`), p = LISTS[a.id]; return { ids: r.items.map(t => track(t, { id: a.id, name: p.name }) || blank(t.name)), n: r.items.length, next: r.next, total: r.total }; }
-  const f = await api('/albums/' + a.id); albumOf(f); LISTS[a.id].copy = [...new Set([...(f.copyrights || []).map(c => c.text), f.label])].filter(Boolean).slice(0, 2); if (f.artists?.[0]) loadDisco(f.artists[0].id, 'album');
+  const f = await api('/albums/' + a.id); albumOf(f); LISTS[a.id].copy = [...new Set([...(f.copyrights || []).map(c => c.text), f.label])].filter(Boolean).slice(0, 2); if (f.artists?.[0] && view().id === a.id) loadDisco(f.artists[0].id, 'album');
   return { ids: f.tracks.items.map(t => track(t, f) || blank(t.name)), n: f.tracks.items.length, next: f.tracks.next, total: f.tracks.total }; } });
 const showOf = s => list0({ id: s.id, kind: 'Podcast', name: s.name, by: s.publisher || 'Podcast', note: plain(s.description).slice(0, 280), cover: cover(s.id, s.images), total: s.total_episodes, get: async off => {
   let f = s; if (!s.images) { f = await api('/shows/' + s.id); showOf(f); } const r = await api(`/shows/${s.id}/episodes?limit=50&offset=${off}`);
@@ -114,7 +114,7 @@ const playlistOf = p => { const own = p.owner?.id === ME.id || p.collaborative;
 async function loadDisco(aid, g, more) {
   if (!S.live || !aid) return; const d = DISCO[aid + g] ||= { ids: [], off: 0 }; if (d.busy || d.done || (d.off && !more)) return; d.busy = true;
   try { const r = await api(`/artists/${aid}/albums?` + new URLSearchParams({ include_groups: g, limit: 10, offset: d.off })); d.ids = uniq([...d.ids, ...r.items.filter(Boolean).map(albumOf)]); d.off += r.items.length; d.done = !r.next; } catch { d.done = true; }
-  d.busy = false; render(); if (!d.ids.length && g === 'album' && !LISTS[aid]?.grp && LISTS[aid]) { LISTS[aid].grp = 'single'; loadDisco(aid, 'single'); }
+  d.busy = false; if (view().v === 'list') settle(); if (!d.ids.length && g === 'album' && !LISTS[aid]?.grp && LISTS[aid]) { LISTS[aid].grp = 'single'; loadDisco(aid, 'single'); }
 }
 async function loadTop(r) {
   if (!S.live || TOPS[r]) return;
@@ -143,7 +143,7 @@ async function loadSpotify() {
   SIDE.splice(0, SIDE.length, 'liked', ...uniq([...pl, ...al, ...fo, ...sh])); S.have = new Set(SIDE); S.played = ctx;
   HOME.quick = uniq(['liked', ...ctx, ...pl, ...al]).slice(0, 8); HOME.top = top;
   HOME.rows = [['', '', uniq([...ctx, ...pl]).slice(0, 6)], ['', '', ar.slice(0, 7)], ['', '', al.slice(0, 12)]];
-  Object.assign(S, { live: true, loading: false, panel: wide(), now, playing: false, pos: 0, queue: q.length ? q.slice(0, 20) : LISTS.liked.tracks.filter(x => x !== now).slice(0, 20), recent: rec.filter(x => x !== now), hist: [{ v: 'home' }], hi: 0, ctx: null, res: null });
+  Object.assign(S, { live: true, loading: false, panel: wide(), device: window.speaker ? window.speaker.label : S.device, now, playing: false, pos: 0, queue: q.length ? q.slice(0, 20) : LISTS.liked.tracks.filter(x => x !== now).slice(0, 20), recent: rec.filter(x => x !== now), hist: [{ v: 'home' }], hi: 0, ctx: null, res: null });
   await prep(nowCover()); sizes.clear(); lastView = ''; lastV = null; render(); follow(); know([now, ...rec, ...top].filter(x => x !== 'none'));
   loadEpisodes();
   for (const [r, path, make] of [[lists, '/me/playlists', playlistOf], [albums, '/me/albums', i => albumOf(i.album)], [shows, '/me/shows', i => showOf(i.show)]])
@@ -160,13 +160,14 @@ async function know(ids) {
 
 async function fill(id, all, more) {
   const p = LISTS[id]; if (!S.live || !p?.get) return; if (p.busy) { await p.busy; if (!all) return; }
+  if (p.again && !more) { p.again = p.done = false; p.err = null; }
   if (p.done || (p.tracks.length && !all && !more)) return;
   const need = () => !p.done && p.tracks.length < 5000;
   p.busy = (async () => { do {
     const first = !p.tracks.length;
-    try { const r = await p.get(p.off || 0); p.off = (p.off || 0) + (r.n || 0); p.tracks.push(...r.ids); if (r.total != null) p.total = r.total; if (r.at) Object.assign(p.at ||= {}, r.at); p.done = !r.next; know(r.ids); }
-    catch (e) { p.done = true; if (first) p.err = e.message; else toast(e.message); }
-    if (first && view().id === id) enter(); if (view().id === id || !first) render();
+    try { const r = await p.get(p.off || 0); p.off = (p.off || 0) + (r.n || 0); p.tracks.push(...r.ids); if (r.total != null) p.total = r.total; if (r.at) Object.assign(p.at ||= {}, r.at); p.done = !r.next; if (view().id === id || S.ctx === id || id === 'liked') know(r.ids); }
+    catch (e) { p.done = true; p.again = e.status !== 403 && e.status !== 404; if (first) p.err = e.message; else if (view().id === id) toast(e.message); }
+    if (view().id === id) { if (first) enter(); render(); } else if (!first) settle();
   } while (all && need()); })(); await p.busy; p.busy = null;
   if (view().id === id) rewin();
   const uri = KIND[p.kind] && id !== 'liked' && !mine(p) && !S.have.has(id) && !p.asked && uriList(p);
@@ -200,7 +201,7 @@ ownForm(!!WHO.own);
 const refused = e => { if (e.status === 403 && !WHO.own) ownForm(true); say(e.message); };
 ACT.ownid = () => { say(''); ownForm(!WHO.open); if (WHO.open) $('#cid').focus(); };
 ACT.copyuri = () => navigator.clipboard.writeText(REDIRECT).then(() => say('Copied'), () => say('Select the address and copy it.'));
-const enterSpotify = async () => { if (window.nativeNet) speakUp(); const load = loadSpotify(); load.then(() => window.nativeNet && speakUp(), () => {}); await load; store.set('been', true); helloOff(); setTimeout(deepen, 4000); setTimeout(loadNews, 15000); say(''); $('#connect').close(); };
+const enterSpotify = async () => { if (window.nativeNet) speakUp(); const load = loadSpotify(); load.then(() => window.nativeNet && speakUp(), () => {}); await load; store.set('been', true); helloOff(); setTimeout(foresee, 1200); setTimeout(deepen, 6000); setTimeout(loadNews, 15000); say(''); $('#connect').close(); };
 $('#cform').addEventListener('submit', e => {
   e.preventDefault(); enterWith(WHO.open ? $('#cid').value.trim() : window.CLIENT_ID, WHO.open);
 });
@@ -222,78 +223,138 @@ for (const a of ['newlist', 'devices', 'shuffle', 'repeat', 'sleep']) { const go
 const recall = () => { const v = view(), q = v.v === 'search' && v.q.trim(); if (q && S.res?.q !== q.toLowerCase()) remote(q, v.tile || q); };
 function offline() { if (!S.offline) { S.offline = true; render(); } const again = async () => { removeEventListener('online', again); clearTimeout(t); try { await enterSpotify(); S.offline = false; } catch (e) { if (e.status === 0) return offline(); S.offline = S.loading = false; render(); ACT.connect(); refused(e); } }; const t = setTimeout(again, 8000); addEventListener('online', again); }
 
-let hush = 0, polling = 0, heardAt = -1e9, stale = null, qFor = null;
+let hush = 0, polling = 0, heardAt = -1e9, stale = null, qFor = null, arrived = false;
 async function follow() {
   clearTimeout(polling); if (!S.live || !net.session() || S.free) return;
   let wait = 4000;
   if (window.speaker?.active && performance.now() - heardAt < 20000) wait = 12000;
   else if ((!document.hidden || window.afloat) && performance.now() > hush) try {
     const sent = performance.now(), p = await api('/me/player?additional_types=track,episode');
-    if (performance.now() > hush && !clock.held && !(window.speaker?.active && !isAlun(p?.device?.name))) if (adopt(p, (performance.now() - sent) / 2000) === 'again') wait = 500;
+    if (performance.now() > hush && !clock.held && !(window.speaker?.active && !isAlun(p?.device?.name))) { if (adopt(p, (performance.now() - sent) / 2000) === 'again') wait = goal && performance.now() - goal.from > 6000 ? 1500 : 500; comeHome(); }
   } catch (e) { if (!net.session()) { S.remote = false; return toast(e.message); } wait = 15000; }
   const left = TRACKS[S.now].sec - S.pos; if (S.remote && S.playing && left < 4) wait = Math.max(500, left * 1000 + 350);
-  polling = setTimeout(follow, wait);
+  clearTimeout(polling); polling = setTimeout(follow, wait);
 }
+async function comeHome() {
+  const box = window.speaker; if (arrived || !box || !atHome()) return; if (S.playing || starting) { arrived = true; return; }
+  if (!box.ready || !S.remote) return; arrived = true; if (!box.active) await box.wake().catch(() => {});
+}
+function kin(id, from) {
+  if (id === S.now || S.queue.includes(id)) return id; if (from && TRACKS[from] && (from === S.now || S.queue.includes(from))) return from;
+  const t = TRACKS[id], near = [S.now, ...S.queue.slice(0, 6), ...S.recent.slice(0, 4)]; if (near.includes(id) || !t) return id; const key = keyOf(id); return near.find(x => !TRACKS[x].idle && Math.abs(TRACKS[x].sec - t.sec) < 3 && keyOf(x) === key) || id;
+}
+const again = () => { hush = 0; return 'again'; };
 function adopt(p, lag) {
-  if (S.free) return; const id = p?.known || track(p?.item); if (!id) { S.remote = false; return; }
-  if (performance.now() < surely && id !== S.now && (id === lastHeard || firm && S.recent.slice(0, 8).includes(id))) { hush = 0; return 'again'; }
-  if (stale && id !== stale.id) stale = null;
-  if (stale && id !== S.now && performance.now() < stale.until) { hush = 0; return 'again'; }
-  if (clock.wait && S.playing && id === S.now && !p.is_playing && performance.now() < surely) { hush = 0; return 'again'; }
-  const waited = clock.wait; hold(false); lastHeard = id; surely = 0; S.wasOn = p.is_playing; const pos = (p.progress_ms || 0) / 1000 + (p.is_playing ? lag : 0), fresh = id !== S.now;
-  let dirty = fresh || p.is_playing !== S.playing || (p.device?.name && p.device.name !== S.device) || p.shuffle_state !== S.shuffle || p.repeat_state !== S.repeat || (p.device?.supports_volume === false) !== !!S.novol || ctxOf(p.context) !== S.ctx;
-  if (fresh && S.radio) { const twin = S.queue.find(x => x === id || keyOf(x) === keyOf(id)); if (ctxOf(p.context) || (!twin && !S.radio.sent.has(id))) S.radio = null; else if (twin) { if (S.queue.indexOf(twin) < S.qn) S.qn--; S.radio.sent.add(id); S.queue = S.queue.filter(x => x !== twin); } }
-  if (fresh) { const at = S.queue.indexOf(id); if (at >= 0 && at < S.qn) S.qn--; S.recent = [S.now, ...S.recent.filter(x => x !== S.now && x !== id)].filter(x => x !== 'none').slice(0, 50); S.queue = S.queue.filter(x => x !== id); way = 1; S.now = id; know([id]); if (p.is_playing) passOver(id); }
-  if (!stale) S.ctx = ctxOf(p.context) || (fresh ? null : S.ctx);
+  if (S.free) return; const real = p?.known || track(p?.item); if (!real) { S.remote = false; return; }
+  const id = kin(real, p.from || p.item?.linked_from?.id), now = performance.now();
+  if (goal) {
+    if (id !== S.now && (id === lastHeard || id === goal.back.now || !goal.soft && (now < goal.from + 2500 || S.recent.slice(0, 8).includes(id) || S.queue.slice(0, 8).includes(id)))) return again();
+    if (id === S.now && !S.playing && p.is_playing) { goal = null; surely = 0; hold(false); along(id); lastHeard = id; S.wasOn = S.remote = true; out('pause'); return; }
+    if (id === S.now && S.playing && !p.is_playing && now < goal.from + 9000) return again();
+  } else if (id !== S.now && S.own && S.playing && (starting || now < shaky) && S.pos < TRACKS[S.now].sec - 6 && (S.queue.slice(0, 3).includes(id) || S.recent.slice(0, 3).includes(id))) { begin(S.now); return again(); }
+  if (now < surely) {
+    if (anyone && id === lastHeard) return again();
+    if (clock.wait && S.playing && id === S.now && !p.is_playing) return again();
+  }
+  const waited = clock.wait, fresh = id !== S.now, from = ctxOf(p.context), away = !p.is_playing && !isAlun(p.device?.name) && hereNow(), name = away ? window.speaker.label : p.device?.name;
+  goal = null; hold(false); if (id !== lastHeard) { if (fresh && S.own && !S.queue.includes(id) && !plan.includes(id)) { S.own = false; S.radio = null; } along(id); } lastHeard = id; surely = 0; stale = null; anyone = false; S.wasOn = p.is_playing; if (p.is_playing && p.device?.name && !isAlun(p.device.name)) lent = now; S.mixed = !!p.shuffle_state;
+  const pos = (p.progress_ms || 0) / 1000 + (p.is_playing ? lag : 0), mixed = S.own ? S.shuffle : S.mixed, novol = !away && p.device?.supports_volume === false;
+  if (S.want && p.is_playing) { const w = S.want; S.want = null; if (w !== p.repeat_state) { p.repeat_state = w; out('repeat', w); } }
+  const loop = S.want || p.repeat_state || 'off', dirty = fresh || p.is_playing !== S.playing || (name && name !== S.device) || mixed !== S.shuffle || loop !== S.repeat || novol !== !!S.novol || (!S.own && from !== S.ctx);
+  if (fresh) {
+    const at = S.queue.indexOf(id); if (at >= 0 && at < S.qn) S.qn--; if (S.radio && at >= 0) S.radio.had.add(keyOf(id));
+    S.recent = [S.now, ...S.recent.filter(x => x !== S.now && x !== id)].filter(x => x !== 'none').slice(0, 50); S.queue = S.queue.filter(x => x !== id); way = 1; S.now = id; know([id]); if (p.is_playing) passOver(id); topUp();
+  }
+  if (!S.own) S.ctx = from || (fresh ? null : S.ctx);
   S.remote = true; S.playing = p.is_playing; if (fresh || waited || Math.abs(S.pos - pos) > .6) { S.pos = pos; if (!fresh) syncLyrics(true); }
-  if (p.device?.name) (S.types ||= {})[p.device.name] = p.device.type; S.device = p.device?.name || S.device; S.shuffle = !!p.shuffle_state; S.repeat = p.repeat_state || 'off'; S.novol = p.device?.supports_volume === false; if (p.device?.volume_percent != null && !$('#vol')?.matches(':active')) S.vol = p.device.volume_percent;
+  if (p.device?.name) (S.types ||= {})[p.device.name] = p.device.type; S.device = name || S.device; S.shuffle = mixed; S.repeat = loop; S.novol = novol; if (p.device?.volume_percent != null && !away && !$('#vol')?.matches(':active')) S.vol = p.device.volume_percent;
   if (qFor !== id) { qFor = id; pullQueue(); }
-  if (dirty) render();
+  straighten(); if (dirty) render();
 }
-const pullQueue = () => S.free || S.radio || api('/me/player/queue').then(q => { if (track(q?.currently_playing) !== S.now) return; const l = uniq((q.queue || []).map(t => track(t))).filter(x => x !== S.now && playable(x) && !S.drop.has(x)).slice(0, 20); know(l); if (l.length && l.join() !== S.queue.join()) { S.queue = l; settle(); } }).catch(() => {});
+let lent = -1e9; const hereNow = () => atHome() && performance.now() - lent > 6e5;
+let soonT; const pullSoon = () => { clearTimeout(soonT); soonT = setTimeout(pullQueue, 700); };
+async function pullQueue(tries = 3) {
+  if (S.free || !S.remote) return; const at = moves, id = S.now;
+  try {
+    const q = await api('/me/player/queue'), now = track(q?.currently_playing); if (at !== moves || id !== S.now || S.free) return;
+    if (!now || kin(now, q.currently_playing.linked_from?.id) !== id) { if (tries > 0) setTimeout(() => moves === at && S.now === id && pullQueue(tries - 1), 900); return; }
+    const all = (q.queue || []).map(t => [track(t), t?.linked_from?.id]).filter(x => x[0]).map(x => kin(...x)); plan = all; lined = lined.filter(x => all.includes(x)); if (S.own) return;
+    const l = uniq(all).filter(x => x !== S.now && playable(x) && !S.drop.has(x)).slice(0, 20), was = S.guess; S.guess = false; know(l); if ((l.length || was) && l.join() !== S.queue.join()) { S.queue = l; settle(); }
+  } catch {}
+}
 async function command(method, path, body) {
   let r = await net.request(method, path, body); if ((r.status === 0 || r.status >= 500) && method === 'PUT') { await new Promise(ok => setTimeout(ok, 350)); r = await net.request(method, path, body); } if (r.status >= 200 && r.status < 300) return r.body; const why = r.body?.error?.reason;
   throw Object.assign(Error(why || r.status), { status: r.status, why });
 }
 const uriOf = id => TRACKS[id]?.uri || `spotify:track:${id}`;
-const mineNow = l => { S.ours = true; if (S.radio) l.forEach(x => S.radio.sent.add(x)); return l.map(uriOf); };
-const hold = on => window.freeNet?.hold(on), starts = what => what === 'play' || what === 'context';
-let told = false, surely = 0, firm = false, lastHeard = null, turn = 0, line = Promise.resolve();
-async function sendCmd(what, a, ctx) {
+const hold = on => window.freeNet?.hold(on), starts = what => what === 'play' || what === 'context' || what === 'resume', delay = ms => new Promise(ok => setTimeout(ok, ms));
+let told = false, surely = 0, goal = null, shaky = 0, anyone = false, lastHeard = null, turn = 0, starting = 0, line = Promise.resolve();
+const aimAt = (what, stay) => {
+  hold(true); surely = performance.now() + (what === 'next' ? 4000 : 6000); anyone = what === 'context' || (what === 'next' || what === 'prev') && !!S.guess; stale = { id: lastHeard };
+  if (what !== 'play' && (what !== 'next' || S.guess || !S.playing)) { goal = null; return; } if (goal?.id === S.now) return;
+  const now = performance.now(); if (goal) shaky = now + 10000; goal = { id: S.now, soft: what === 'next' && !S.own, stay: stay || what === 'next', from: now, at: now, tries: 0, back: backed || goal?.back || { now: lastHeard, queue: [...S.queue], recent: S.recent, qn: S.qn } }; backed = null;
+};
+let backed = null; const bookmark = () => { if (!goal) backed = { now: S.now, queue: [...S.queue], recent: [...S.recent], qn: S.qn, ctx: S.ctx, own: S.own, radio: S.radio, pos: S.pos }; };
+function insist() {
+  if (S.free || !S.live) return; const now = performance.now(), g = goal;
+  if (!g) { if (clock.wait && !starting && now > surely) { hold(false); surely = 0; anyone = false; stale = null; heardAt = -1e9; hush = 0; follow(); } return; } if (g.id !== S.now) { goal = null; return; }
+  if (!S.playing) return; hold(true); if (now - g.at < (g.tries ? 5000 : 5500) || starting > 1) return;
+  if (g.soft && S.shuffle) return now - g.from > 15000 ? giveUp() : undefined;
+  if (g.tries < 7) { g.tries++; g.at = now; shaky = now + 12000; if (g.tries === 2) toast('Slow connection. Still trying…'); return void out('play', g.id, S.ctx, g.stay); }
+  giveUp();
+}
+function giveUp(why = 'Spotify isn’t answering. Check your connection and try again.') {
+  const b = goal?.back; goal = null; turn++; surely = 0; stale = null; hold(false); if (b && TRACKS[b.now] && b.now !== 'none') { way = -1; Object.assign(S, b, { playing: false }); plan = []; moves++; }
+  S.playing = false; toast(why); render(); hush = 0; heardAt = -1e9; setTimeout(follow, 300);
+}
+addEventListener('online', () => { if (goal) goal.at = -1e9; });
+async function sendCmd(what, a, ctx, stay) {
   if (S.free) return window.freeNet.send(what, a);
-  const quick = window.speaker?.active && S.remote;
-  if (!quick && !net.session()?.scope?.includes('user-modify-playback-state')) { if (!told) { told = true; toast('Log out and log in again to control playback'); } return; }
-  hush = performance.now() + 1500; clearTimeout(polling); if (what === 'context' || what === 'play') S.ours = false;
-  if (what === 'pause') hold(false); if (S.playing && ['play', 'next', 'prev', 'context'].includes(what) || what === 'resume' && !quick) { hold(true); surely = performance.now() + 6000; firm = what === 'play'; }
-  if (what === 'add') hush = 0; if (['play', 'next', 'prev'].includes(what) && S.recent[0] !== S.now) stale = { id: what === 'prev' ? S.queue[0] : S.recent[0], until: performance.now() + 6000 };
-  if (quick && await window.speaker.send(what, what === 'seek' ? Math.round(a * 1000) : a)) { hush = 0; polling = setTimeout(follow, 4000); return; }
-  const q = o => '?' + new URLSearchParams(o);
-  if (['play', 'resume', 'context'].includes(what) && window.speaker && !window.speaker.ready && !S.wasOn && (!S.chosen || isAlun(S.chosen))) await window.speaker.wait(7000);
-  if (S.free) return window.freeNet.send(what, a);
-  const mine = starts(what) ? ++turn : turn, before = line; let done; line = new Promise(ok => { done = ok; }); await Promise.race([before, new Promise(ok => setTimeout(ok, 2500))]); if (starts(what) && mine !== turn) return done();
-  const here = ['play', 'context'].includes(what) && window.speaker?.better || (window.speaker?.ready && !window.speaker.active && (!S.remote || !S.wasOn) && (!S.chosen || isAlun(S.chosen)) ? window.speaker.id : null);
-  const run = async (dev = {}) => {
-    const l = LISTS[ctx];
-    if (what === 'play') return command('PUT', '/me/player/play' + (dev.device_id ? q(dev) : ''), KIND[l?.kind] && ctx !== 'liked' && l.kind !== 'Artist' && !l.q && !l.sort ? { context_uri: uriList(l), offset: { uri: uriOf(a) } } : { uris: mineNow([a, ...S.queue].slice(0, 100)) });
-    if (what === 'context') return command('PUT', '/me/player/play' + (dev.device_id ? q(dev) : ''), { context_uri: uriList(LISTS[a]) });
-    if (what === 'resume') return command('PUT', '/me/player/play' + (dev.device_id ? q(dev) : ''), S.remote ? undefined : { uris: mineNow([S.now, ...S.queue].slice(0, 50)), position_ms: Math.round(S.pos * 1000) });
+  const box = window.speaker, quick = () => box?.active && S.remote, home = atHome() && !((stay || what === 'resume') && S.remote && !isAlun(S.device) && !hereNow()); let go = starts(what);
+  if (!quick() && !net.session()?.scope?.includes('user-modify-playback-state')) { if (!told) { told = true; toast('Log out and log in again to control playback'); } return; }
+  if (!S.remote && !starting && performance.now() > surely && !go && what !== 'device') { if (what === 'repeat') S.want = a; if (what === 'vol' && box) box.send('vol', a); return; }
+  hush = performance.now() + 1500; clearTimeout(polling); if (what === 'pause') { hold(false); surely = 0; stale = null; } if (what === 'add') hush = 0;
+  if (what === 'resume' && goal) { what = 'play'; a = goal.id; ctx = S.ctx; goal.at = performance.now(); }
+  if (what === 'play' || what === 'context' || what === 'next' || what === 'prev' || what === 'resume' && !quick()) aimAt(what, stay);
+  if (!go && what !== 'vol' && starting) await Promise.race([line, delay(4000)]);
+  if (quick() && what !== 'shuffle' && what !== 'repeat' && await box.send(what, what === 'seek' ? Math.round(a * 1000) : a)) { hush = 0; clearTimeout(polling); polling = setTimeout(follow, clock.wait ? 2500 : 4000); return; }
+  if (goal && what !== 'play') goal.at = performance.now();
+  const q = o => '?' + new URLSearchParams(o), mine = go ? ++turn : turn, before = line, old = () => go && mine !== turn; let done; line = new Promise(ok => { done = ok; }); if (go) starting++;
+  const run = async id => {
+    const on = id ? q({ device_id: id }) : '';
+    if (what === 'play' || what === 'context') { if (!S.own && !S.free && !!S.mixed !== !!S.shuffle && (S.remote || id)) await command('PUT', '/me/player/shuffle' + q({ state: !!S.shuffle, ...(id && { device_id: id }) })).catch(() => {}); return command('PUT', '/me/player/play' + on, what === 'play' ? setList(a, ctx) : (moves++, plan = [], { context_uri: uriList(LISTS[a]) })); }
+    if (what === 'resume') { if (S.remote) return id ? command('PUT', '/me/player', { device_ids: [id], play: true }) : command('PUT', '/me/player/play'); return command('PUT', '/me/player/play' + on, { ...setList(S.now, S.ctx), position_ms: Math.round(S.pos * 1000) }); }
     if (what === 'pause') return command('PUT', '/me/player/pause');
     if (what === 'next' || what === 'prev') return command('POST', `/me/player/${what === 'next' ? 'next' : 'previous'}`);
     if (what === 'seek') return command('PUT', '/me/player/seek' + q({ position_ms: Math.round(a * 1000) }));
     if (what === 'vol') return command('PUT', '/me/player/volume' + q({ volume_percent: a }));
-    if (what === 'shuffle') return command('PUT', '/me/player/shuffle' + q({ state: a }));
+    if (what === 'shuffle') { await command('PUT', '/me/player/shuffle' + q({ state: a })); S.mixed = a; return; }
     if (what === 'repeat') return command('PUT', '/me/player/repeat' + q({ state: a }));
-    if (what === 'add') return command('POST', '/me/player/queue' + q({ uri: uriOf(a) }));
+    if (what === 'add') { await command('POST', '/me/player/queue' + q({ uri: uriOf(a) })); plan.splice(lined.length, 0, a); lined.push(a); moves++; return; }
     if (what === 'device') { const d = S.devs?.find(x => x.name === a); if (d) return command('PUT', '/me/player', { device_ids: [d.id], play: S.playing }); }
   };
-  try { if (here && what === 'resume' && S.remote) await command('PUT', '/me/player', { device_ids: [here], play: true }); else await run(here && ['play', 'resume', 'context'].includes(what) ? { device_id: here } : {}); }
-  catch (e) {
-    try {
-      if (e.status !== 404 || !['play', 'resume', 'context'].includes(what)) throw e;
-      const d = (await api('/me/player/devices'))?.devices?.filter(x => !x.is_restricted).sort((x, y) => isAlun(y.name) - isAlun(x.name))[0]; if (!d) throw e; await run({ device_id: d.id });
-    } catch (x) { hold(false); if (x.status === 404 && window.speaker?.blocked && !window.speaker.ready) toast('Nothing to play on yet', 'Set up the player', ACT.sound); else toast(x.status === 404 ? 'Open Spotify on your phone or computer, then press play' : x.why === 'PREMIUM_REQUIRED' ? 'Spotify needs Premium for this' : x.status === 0 ? 'Couldn’t reach Spotify. Check your connection and try again.' : 'Spotify didn’t accept that. Try again.'); }
-  }
-  done(); clearTimeout(polling); const soon = clock.wait; if (soon) hush = 0; polling = setTimeout(follow, soon ? 350 : 1600);
+  const seat = async () => { if (!go || !home) return null; if (!box.ready && !box.blocked) { await box.wait(15000); if (!old()) aimAt(what); } return box.better || (box.active ? null : box.id || await box.find()); };
+  try {
+    await Promise.race([before, delay(4000)]); if (old()) return;
+    if (what === 'resume' && !S.remote && home) S.own = true;
+    for (let tries = 0; ; tries++) {
+      try { const id = await seat(); if (!old() && !S.free) await run(id); break; }
+      catch (e) {
+        if (e.status !== 404 || !go) throw e; if (old()) break;
+        if (home && !box.blocked && tries < 12) { await delay(300 + tries * 50); if (old()) break; aimAt(what); if (tries % 4 === 3) box.forget(); continue; }
+        const d = (await api('/me/player/devices'))?.devices?.filter(x => !x.is_restricted).sort((x, y) => (y.name === S.chosen) - (x.name === S.chosen) || isAlun(y.name) - isAlun(x.name))[0]; if (!d || home && !box.blocked && !isAlun(d.name)) throw e; await run(d.id); break;
+      }
+    }
+    if (go && !old() && clock.wait) surely = performance.now() + 6000; if (goal && starting > 1) shaky = performance.now() + 10000;
+  } catch (x) {
+    const weak = x.status === 0 || x.status === 429 || x.status >= 500; if (!old() && !(goal && weak)) {
+      hold(false); surely = 0; stale = null; heardAt = -1e9; goal = null;
+      if (x.status === 404 && go) { S.playing = false; render(); if (box?.blocked && !box.ready) toast('Nothing to play on yet', 'Set up the player', ACT.sound); else if (box) { toast('Alun’s player didn’t start. Check your connection.', 'Try again', () => begin(S.now)); box.retry(); } else toast('Open Spotify on your phone or computer, then press play'); }
+      else if (x.status !== 404 || !['seek', 'vol', 'shuffle', 'repeat', 'pause'].includes(what)) toast(x.status === 404 ? 'Nothing is playing right now' : x.why === 'PREMIUM_REQUIRED' ? 'Spotify needs Premium for this' : x.status === 0 ? 'Couldn’t reach Spotify. Check your connection and try again.' : 'Spotify didn’t accept that. Try again.');
+    }
+  } finally { if (go) starting--; done(); }
+  if (old()) return; if (S.free) return window.freeNet.send(what, a);
+  clearTimeout(polling); const soon = clock.wait; if (soon) hush = 0; polling = setTimeout(follow, soon ? 350 : 1600);
 }
 document.addEventListener('click', e => { if (S.live && e.target.closest('[data-act=devices]')) api('/me/player/devices').then(d => { S.devs = d.devices.filter(x => !x.is_restricted); S.types = Object.fromEntries(S.devs.map(x => [x.name, x.type])); if ($('#devices').matches(':popover-open')) fillDevices(); }).catch(() => {}); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) follow(); });

@@ -36,7 +36,7 @@ function shift(fn) {
 }
 function sail() {
   const jobs = waiting.splice(0); shifting = true; document.documentElement.classList.add('gliding');
-  vt = document.startViewTransition(() => { jobs.forEach(f => f()); shifting = false; });
+  vt = document.startViewTransition(() => { try { jobs.forEach(f => f()); } finally { shifting = false; } });
   vt.ready.catch(() => {}); vt.finished.catch(() => {}).finally(() => { shifting = false; vt = null; if (waiting.length) return sail(); document.documentElement.classList.remove('gliding'); render(); });
 }
 
@@ -167,8 +167,8 @@ function release(list) {
 let star = null; const crown = el => { if (star) star.style.viewTransitionName = ''; star = el; if (el) el.style.viewTransitionName = 'hero'; };
 function dive(el, fn) {
   const from = el?.querySelector?.('.cov'); if (!from) return fn();
-  crown(from);
-  shift(() => { crown(null); fn(); const to = $('.hero .cov'); if (to) { crown(to); setTimeout(() => { if (star === to) crown(null); }, 900); } });
+  const b = from.getBoundingClientRect(), seen = b.top > 40 && b.bottom < $('.player').getBoundingClientRect().top + 30; crown(seen ? from : null);
+  shift(() => { crown(null); fn(); paintAll(); const to = seen && $('.hero .cov'); if (to) { crown(to); setTimeout(() => { if (star === to) crown(null); }, 900); } });
 }
 
 const shortcuts = () => { const mac = /Mac/.test(navigator.userAgent), k = window.nativeNet ? [[mac ? '⌥ Space' : 'Alt Shift Space', 'Find a song from any app']] : []; return [...k, [mac ? '⌘ K' : 'Ctrl K', 'Quick search'], ['Space', 'Play or pause'], ['L', 'Lyrics'], ['F', 'Full view'], ['N', 'Day or night']]; };
@@ -215,8 +215,8 @@ let sky = null, bar = null;
 const SLIDE = { '.run': x => x - 100, '.run>span': x => 100 - x, '.left': x => x, '.knob': x => x }, across = x => ({ transform: `translate3d(${x}%,0,0)` });
 function flowBar() {
   const box = $('.player .track'); if (!box) return; const t = TRACKS[S.now], none = idle(), sec = t.sec, at = none ? 0 : Math.min(S.pos, sec), key = [S.now, sec].join(), held = $('#seek').matches(':active') || !!scratch, on = !none && S.playing && !clock.wait && !document.hidden && !held;
-  const fresh = bar?.box !== box || bar.key !== key, was = bar && fresh && bar.box === box ? bar.runs[0].currentTime / 1000 / bar.sec : fresh ? null : bar.runs[0].currentTime / 1000 / sec;
-  if (fresh) { bar?.runs.forEach(a => a.cancel()); bar = { box, key, sec, runs: Object.entries(SLIDE).map(([q, f]) => box.querySelector(q).animate([across(f(0)), across(f(100))], { duration: sec * 1000, fill: 'both' })) }; bar.runs.forEach(a => { a.pause(); a.currentTime = at * 1000; }); }
+  const fresh = bar?.box !== box || bar.key !== key || !bar.knob.isConnected, was = bar && fresh && bar.box === box ? bar.runs[0].currentTime / 1000 / bar.sec : fresh ? null : bar.runs[0].currentTime / 1000 / sec;
+  if (fresh) { bar?.runs.forEach(a => a.cancel()); bar = { box, key, sec, knob: box.querySelector('.knob'), runs: Object.entries(SLIDE).map(([q, f]) => box.querySelector(q).animate([across(f(0)), across(f(100))], { duration: sec * 1000, fill: 'both' })) }; bar.runs.forEach(a => { a.pause(); a.currentTime = at * 1000; }); }
   const slip = at - bar.runs[0].currentTime / 1000, far = fresh ? was != null : held || !on ? Math.abs(slip) > .02 : Math.abs(slip) > 1.4;
   if (far) { bar.runs.forEach(a => { a.currentTime = at * 1000; }); const d = (was - at / sec) * 100; if (!held && !still() && Math.abs(d) > .4) Object.entries(SLIDE).forEach(([q, f]) => box.querySelector(q).animate([across((f(1) - f(0)) * d), across(0)], { duration: 420, easing: DRIFT, composite: 'add' })); }
   const rate = far || Math.abs(slip) < .08 ? 1 : clamp(1 + slip / 1.5, .3, 2);
