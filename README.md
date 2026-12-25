@@ -2,7 +2,7 @@
 
 A light, good-looking music app for your Spotify library. Built with Rust, for Windows and macOS.
 
-The colors, the sea and the sun or moon follow the song that's playing. There are synced lyrics, a quick launcher and a mini player, and the whole app is about 6 MB.
+The colors, the sea and the sun or moon follow the song that's playing. There are synced lyrics that light up word by word, a quick launcher and a mini player, and the whole app is about 6 MB.
 
 ![Alun playing a song](docs/img/home.webp)
 

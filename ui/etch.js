@@ -28,7 +28,7 @@ const drop = cv => { cv.remove(); cv.width = cv.height = 0; };
 async function print() {
   const on = !!S.stage && !idle(), c = nowCover(), want = on ? [S.now, isDay(), innerWidth, innerHeight].join() : ''; if (!on || !sea) return;
   const box = sea; if (box.print === want) return; box.print = want; const cut = c.deep || await (c.carving ||= carve(c)); if (!cut || box.print !== want) return;
-  await new Promise(r => requestAnimationFrame(r)); if (box.print !== want || !box.isConnected) return; const cv = document.createElement('canvas'), old = box.querySelector('.etch'); cv.className = 'etch'; engrave(cv, c, isDay()); box.querySelector('.sky').after(cv);
+  await new Promise(r => requestAnimationFrame(r)); if (box.print !== want || !box.isConnected) return; const cv = document.createElement('canvas'), old = box.querySelector('.etch'); cv.className = 'etch'; engrave(cv, c, isDay()); box.append(cv);
   move(cv, [{ opacity: 0 }, { opacity: getComputedStyle(cv).opacity }], { duration: 900 }); if (old) move(old, [{ opacity: getComputedStyle(old).opacity }, { opacity: 0 }], { duration: 500, fill: 'forwards' })?.finished.catch(() => {}).finally(() => drop(old)) ?? drop(old);
   const next = TRACKS[S.queue[0]] && COVERS[TRACKS[S.queue[0]].cover]; if (next && !next.deep) setTimeout(() => { next.carving ||= carve(next); }, 1800);
 }

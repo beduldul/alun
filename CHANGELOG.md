@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.5.0
+
+- Lyrics move like water: every line glides on its own spring, and words light up exactly when they're sung on songs with word timing
+- Alun finds lyrics for many more songs, and tries again by itself when the lyrics service is busy
+- Lyrics without timing now move too. Click the line you hear and the rest lines up, and Alun remembers it for that song
+- The full view is redrawn: the title sits right under the cover, with the next song beside it
+- The sea is alive in the full view, with light on the water, deep swells and the cover engraved across the waves
+- The title no longer jumps in size. It grows and shrinks smoothly when you open and close the lyrics
+- The time bar glides instead of moving in small steps
+- Songs without words show the cover engraving at full strength
+
 ## 0.4.2
 
 - Alun no longer uses more and more memory the longer you listen

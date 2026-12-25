@@ -5,7 +5,10 @@ Alun is a full music app for a Spotify library: library, home, search, queue, ly
 ## Look
 
 - The current song sets the colors. Alun finds the main colors of the cover and blends them into the sky and the sea. A gray cover gives a gray sea. By day the sea carries a sun, by night a moon.
-- Behind the lyrics, the cover is engraved in waves. Lines get thicker where the cover stands out from its background.
+- Behind the lyrics, the cover is engraved in waves, across the sky and the sea. Lines get thicker where the cover stands out from its background.
+- In the full view the title sits right under the cover. The sun or moon leaves a path of light on the water, and slow swells move below the surface.
+- Lyric lines move on springs that keep their speed when the next line comes early. Words follow the song's own word timing when there is one.
+- Lyrics without timing get an estimate from the length of the song and its lines. Clicking a line corrects it.
 - On a song change the content never disappears. New colors rise behind it as a wave, and each piece of text changes color as the wave passes.
 - Covers are shown whole, without crops, blur or text on top.
 - All text is short, plain English.

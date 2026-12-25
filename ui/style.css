@@ -157,9 +157,11 @@ input[type=range]:is(:hover,:focus-visible)::-webkit-slider-thumb{opacity:1}
 .hero.live>div:last-child{transform:translateX(clamp(24px,4vw,44px));padding-right:clamp(24px,4vw,44px)}
 .up{border-radius:4px;transition:transform .16s var(--ease)}.up:active{transform:scale(.95)}
 .track{position:relative;height:18px}
-.track input{position:absolute;inset:0;background:linear-gradient(color-mix(in oklab,var(--ink) 24%,transparent) 0 0) 100% 50%/calc(100% - var(--p)) 4px no-repeat}
-.track input::-webkit-slider-thumb{opacity:1;width:5px;height:16px;border-radius:3px}
-.wv{position:absolute;inset:0;overflow:hidden;width:var(--p);pointer-events:none}
+.track input{position:absolute;inset:0;background:none}
+.track input::-webkit-slider-thumb{opacity:0!important;width:5px;height:16px}
+.wv,.wv span{position:absolute;inset:0;overflow:hidden;pointer-events:none}.wv span{will-change:transform}
+.wv .left::before{content:"";position:absolute;left:0;right:0;top:7px;height:4px;background:color-mix(in oklab,var(--ink) 24%,transparent)}
+.knob{position:absolute;inset:1px 5px 1px 0;pointer-events:none;will-change:transform}.knob b{position:absolute;left:0;top:0;width:5px;height:16px;border-radius:3px;background:var(--ink);transition:transform .2s var(--ease)}.track:hover .knob b,.track input:focus-visible~.knob b{transform:scale(1.25,1.12)}
 .wave{position:absolute;left:0;top:3px;width:1200px;height:12px;will-change:transform}
 .wave path{fill:none;stroke:var(--acc);stroke-width:3;vector-effect:non-scaling-stroke;transform:scaleY(.04);transform-origin:0 6px;transition:transform .45s var(--ease)}
 

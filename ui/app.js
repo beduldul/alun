@@ -62,7 +62,7 @@ function player() {
   const t = TRACKS[S.now], pos = t.idle ? 0 : S.pos, sec = t.idle ? 0 : t.sec;
   return `<div class="cur${t.idle ? ' none' : ''}"><button class="up" data-act="stage" data-k="stage" aria-label="Expand" title="Expand" aria-expanded="${!!S.stage}">${cov(t.cover)}</button><div class="ti"><span class="nm">${albId(t) ? `<button class="lnk" data-act="${t.ep ? 'show' : 'album'}:${albId(t)}" title="Go to ${esc(t.album)}">${esc(t.title)}</button>` : esc(t.title)}</span><span class="sub">${t.idle ? S.live ? 'Pick a song to start' : S.loading ? '' : 'Log in to start' : who(t, 'button')}</span></div>${t.idle ? '' : btn(`like:${S.now}`, 'heart', S.liked.has(S.now) ? 'Remove from Liked songs' : 'Add to Liked songs', { on: S.liked.has(S.now), k: 'like-now' }) + btn(`song:${S.now}`, 'more', 'More', { k: 'more-now' })}</div>
   <div class="ctl"><div class="bs">${t.ep ? btn('hop:-15', 'back15', 'Back 15 seconds') : btn('shuffle', 'shuffle', 'Shuffle', { on: S.shuffle })}${btn('prev', 'prev', 'Previous')}${btn('toggle', S.playing ? 'pause' : 'play', S.playing ? 'Pause' : 'Play', { cls: 'pp' })}${btn('next', 'next', 'Next')}${t.ep ? btn('hop:15', 'fwd15', 'Forward 15 seconds') : btn('repeat', S.repeat === 'track' ? 'once' : 'repeat', { off: 'Repeat', context: 'Repeating this list', track: 'Repeating this song' }[S.repeat], { on: S.repeat !== 'off' })}</div>
-  <div class="seek"><span id="pos">${mmss(pos)}</span><div class="track" style="--p:${pos / t.sec * 100}%"><span class="wv"><i class="wave"></i></span><input id="seek" type="range" min="0" max="${t.sec}" value="${pos}" ${t.idle ? 'disabled' : ''} aria-label="Seek" data-k="seek">${marks()}</div><span>${mmss(sec)}</span></div></div>
+  <div class="seek"><span id="pos">${mmss(pos)}</span><div class="track"><span class="wv"><span class="run"><span><i class="wave"></i></span></span><span class="left"></span></span><input id="seek" type="range" min="0" max="${t.sec}" step=".1" value="${pos}" ${t.idle ? 'disabled' : ''} aria-label="Seek" data-k="seek">${marks()}<span class="knob"><b></b></span></div><span>${mmss(sec)}</span></div></div>
   <div class="ext2">${S.sleep ? `<button class="dev" data-act="sleep" data-k="sleep" title="Sleep timer">${ic('timer')}<span>${sleepLeft()}</span></button>` : ''}<button class="dev" data-act="devices" data-k="devices" aria-haspopup="true">${ic(dev(S.device))}<span class="${S.hifi && S.device === 'Alun Lossless' ? 'hifi' : ''}" title="${esc(S.device === 'Alun Lossless' && S.hifi || S.device)}">${S.hifi && S.device === 'Alun Lossless' ? esc(S.hifi.split(',')[0]) : esc(S.device)}</span></button>${btn('mini', 'mini', 'Mini player', { on: !!S.mini, k: 'mini-btn' })}${btn('panel', 'queue', 'Queue', { on: S.panel, k: 'panel-btn' })}<span class="vol ${S.novol ? 'off' : ''}">${btn('mute', S.vol ? 'vol' : 'mute', S.vol ? 'Mute' : 'Unmute')}<input id="vol" type="range" min="0" max="100" value="${S.vol}" ${S.novol ? 'disabled title="This device sets its own volume"' : ''} aria-label="Volume" data-k="vol" style="--p:${S.vol}%"></span></div>`;
 }
 
@@ -89,7 +89,7 @@ function kids(a, b) {
   y.forEach((n, i) => x[i] ? morph(x[i], n) : a.append(n));
   x.slice(y.length).forEach(n => n.remove());
 }
-const paint = (sel, html) => { const t = document.createElement('template'); t.innerHTML = html; kids($(sel), t.content); };
+const paint = (sel, html) => { const el = $(sel), under = S.stage && !ebb && /side|view|panel/.test(sel); if (under && el.html === html) return; el.html = under ? html : ''; const t = document.createElement('template'); t.innerHTML = html; kids(el, t.content); };
 
 const quiet = matchMedia('(prefers-reduced-motion:reduce)');
 const calm = { get matches() { return SET.still ?? (HERE === 'This Mac' && quiet.matches); } };
@@ -104,7 +104,7 @@ const sizes = new Map();
 function measure(txt) { if (!sizes.has(txt)) { ruler.textContent = txt; sizes.set(txt, ruler.offsetWidth / 100); } return sizes.get(txt); }
 function fit() {
   document.querySelectorAll('.fit:not(.going)').forEach(el => {
-    const W = el.clientWidth, H = parseFloat(getComputedStyle(el).getPropertyValue('--max')) || 120, txt = el.dataset.fit, w = txt.split(' ');
+    const W = el.clientWidth, top = parseFloat(getComputedStyle(el).getPropertyValue('--max')) || 120, H = el.closest('.now') ? Math.min(top, innerHeight * .17) : top, txt = el.dataset.fit, w = txt.split(' ');
     if (!W) return; const key = [txt, W, H, sizes.size && measure(txt)].join('|'); if (el.done === key && el.firstElementChild) return; el.done = key;
     let best = [Math.min(H, W / measure(txt)), [txt]];
     for (let i = 1; i < w.length; i++) { const l = [w.slice(0, i).join(' '), w.slice(i).join(' ')], z = Math.min(H * .74, W / Math.max(...l.map(measure))); if (z > best[0] * 1.12) best = [z, l]; }
@@ -131,7 +131,7 @@ function paintAll() {
   const key = document.activeElement?.dataset?.k, v = view(), sig = JSON.stringify([v.v, v.id, v.tile]), app = $('.app'), before = places();
   const changed = S.now !== lastNow, old = changed && !still() ? capture() : null, kept = old && [...[...document.querySelectorAll('.view>*')].slice(1), ...document.querySelectorAll('.lead .acts')].map(el => [el, el.getBoundingClientRect().top]);
   if (!preparing) tint(nowCover());
-  app.classList.toggle('has-panel', S.panel); app.classList.toggle('staged', !!S.stage || ebb); app.classList.toggle('playing', S.playing);
+  app.classList.toggle('has-panel', S.panel); app.classList.toggle('staged', !!S.stage || ebb); app.classList.toggle('playing', S.playing); app.classList.toggle('sing', !!S.sing);
   app.dataset.view = v.v;
   paint('.side', side());
   if (sig !== lastView) { if (lastV) { lastV.top = $('.main').scrollTop; lastV.win = win; } win = v.win || [0, 44]; lastV = v; }
@@ -272,6 +272,7 @@ document.addEventListener('click', e => {
   if (b.closest('#ctx')) $('#ctx').hidePopover();
   const [a, ...r] = b.dataset.act.split(':'); ACT[a](...r, b);
 });
+document.addEventListener('change', e => { if (e.target.id === 'seek') setTimeout(level); });
 document.addEventListener('input', e => {
   const t = e.target;
   if (t.id === 'q' || t.id === 'lq') remote(t.value);
@@ -295,6 +296,7 @@ document.addEventListener('keydown', e => {
   if (alunKey(e)) return;
   if (e.key === 'Escape' && S.sel.size) return ACT.selx();
   if (e.key === 'Escape' && S.stage) return ACT.stage();
+  if (e.target.id === 'seek' && /^Arrow(Left|Right|Up|Down)$/.test(e.key)) { e.preventDefault(); return nudge(/Right|Up/.test(e.key) ? 5 : -5); }
   if ((e.metaKey || e.ctrlKey) && e.key === ',') { e.preventDefault(); return ACT.settings(); }
   const typing = e.target.closest('input,textarea');
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'a' && !typing && rowsNow && $('.view .tracks')) { e.preventDefault(); S.sel = new Set(rowsNow.ids); return render(); }
@@ -312,8 +314,8 @@ function tick(only) {
   const t = TRACKS[S.now], s = $('#seek');
   if (S.pos >= t.sec) { if (S.remote || S.free) S.pos = t.sec - .05; else { S.pos = 0; if (S.repeat !== 'track') return next(); } }
   if (!only && !s.matches(':active')) s.value = S.pos;
-  s.parentElement.style.setProperty('--p', S.pos / t.sec * 100 + '%'); $('#pos').textContent = mmss(S.pos);
-  level(only); if (only) { syncLyrics(true); window.told?.(); }
+  $('#pos').textContent = mmss(S.pos); clearTimeout(tick.next); if (S.playing) tick.next = setTimeout(() => { if (!idle()) $('#pos').textContent = mmss(Math.min(S.pos, TRACKS[S.now].sec)); }, (1 - S.pos % 1) * 1000 + 12);
+  level(only); if (only) { syncLyrics(!L.glide); window.told?.(); }
 }
 window.addEventListener('load', render);
 setInterval(() => { if (S.playing) tick(); drowsy(); }, 500);
