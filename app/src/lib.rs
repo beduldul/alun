@@ -228,11 +228,42 @@ fn landed(app: AppHandle) {
         clear(&w, 1.0);
     }
     let _ = std::fs::write(sign, "");
+    #[cfg(target_os = "macos")]
+    std::thread::spawn(update::outlive);
 }
 
 #[tauri::command]
 fn ready(app: AppHandle, color: [u8; 3]) {
     appear(&app, Some(color));
+}
+
+fn settle(player: Arc<Player>) {
+    let (done, wait) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        if let Ok(own) = tokio::runtime::Builder::new_current_thread().enable_time().build() {
+            std::mem::forget(own.block_on(player.rest()));
+        }
+        let _ = done.send(());
+    });
+    let _ = wait.recv_timeout(Duration::from_millis(1500));
+}
+
+pub(crate) fn leave(app: &AppHandle) {
+    must_end();
+    for w in app.webview_windows().into_values() {
+        let _ = w.hide();
+    }
+    app.exit(0);
+}
+
+pub(crate) fn must_end() {
+    unsafe extern "C" {
+        fn _exit(code: i32) -> !;
+    }
+    std::thread::spawn(|| {
+        std::thread::sleep(Duration::from_secs(5));
+        unsafe { _exit(0) }
+    });
 }
 
 fn testing() -> bool {
@@ -265,7 +296,7 @@ pub fn run() {
             }
             if let ("main", WindowEvent::CloseRequested { api, .. }) = (w.label(), e) {
                 if !cfg!(target_os = "macos") {
-                    return w.app_handle().exit(0);
+                    return leave(w.app_handle());
                 }
                 api.prevent_close();
                 let _ = if w.is_fullscreen().unwrap_or(false) { w.set_fullscreen(false) } else { w.hide() };
@@ -370,7 +401,10 @@ pub fn run() {
         .build(context)
         .expect("Alun could not start")
         .run(|app, event| match event {
-            RunEvent::Exit => std::mem::forget(tauri::async_runtime::block_on(app.state::<Arc<Player>>().inner().rest())),
+            RunEvent::Exit => {
+                must_end();
+                settle(app.state::<Arc<Player>>().inner().clone());
+            }
             #[cfg(target_os = "macos")]
             RunEvent::Reopen { .. } => shell::show_main(app),
             _ => {}
@@ -379,7 +413,22 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
-    use super::{fit, free_name, picture_name};
+    use super::{fit, free_name, picture_name, player::Player, settle};
+    use std::{sync::Arc, time::{Duration, Instant}};
+
+    #[test]
+    fn closing_never_waits_for_a_blocked_worker() {
+        let dir = tempfile::tempdir().unwrap();
+        let player = Player::new(dir.path().into(), Arc::new(|_, _| {}));
+        let busy = tokio::runtime::Builder::new_multi_thread().worker_threads(1).enable_all().build().unwrap();
+        let _held = busy.block_on(player.rest());
+        busy.spawn(async { std::thread::sleep(Duration::from_secs(6)) });
+        std::thread::sleep(Duration::from_millis(200));
+        let start = Instant::now();
+        settle(player.clone());
+        assert!(start.elapsed() < Duration::from_secs(3));
+        busy.shutdown_background();
+    }
 
     #[test]
     fn window_keeps_its_size_on_a_large_screen() {

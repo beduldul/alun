@@ -106,7 +106,7 @@ pub async fn update_install(app: AppHandle, fresh: State<'_, Fresh>, spotify: St
     let failed = "Couldn’t install the update. Get it from GitHub instead.";
     let update = fresh.found.lock().unwrap().clone().ok_or(failed)?;
     let bytes = fresh.bytes.lock().unwrap().clone().ok_or(failed)?;
-    let _rest = player.rest().await;
+    let rest = player.rest().await;
     let held = spotify.hold().await;
     let path = carried(&app).ok_or(failed)?;
     let login = held.saved.clone().filter(|_| cfg!(target_os = "macos"));
@@ -118,11 +118,13 @@ pub async fn update_install(app: AppHandle, fresh: State<'_, Fresh>, spotify: St
     let done = tauri::async_runtime::spawn_blocking(move || update.install(bytes)).await;
     if matches!(done, Ok(Ok(()))) {
         #[cfg(target_os = "macos")]
-        if hand_over(&app).await {
-            app.exit(0);
-            return Ok(());
-        }
-        app.restart();
+        let open = hand_over(&app).await;
+        #[cfg(not(target_os = "macos"))]
+        let open = false;
+        drop(rest);
+        std::mem::forget(held);
+        if open { crate::leave(&app) } else { app.request_restart() }
+        return Ok(());
     }
     if moved {
         held.put_back();
@@ -152,6 +154,24 @@ pub async fn hand_over(app: &AppHandle) -> bool {
     tokio::time::sleep(Duration::from_millis(220)).await;
     let _ = fs::remove_file(sign);
     true
+}
+
+#[cfg(target_os = "macos")]
+pub fn outlive() {
+    use std::{os::unix::process::parent_id, process::Command, time::Duration};
+    let old = parent_id();
+    let id = old.to_string();
+    let name = Command::new("ps").args(["-o", "comm=", "-p", &id]).output().map(|o| String::from_utf8_lossy(&o.stdout).to_lowercase()).unwrap_or_default();
+    if old < 2 || !name.trim_end().ends_with("/alun") {
+        return;
+    }
+    for _ in 0..30 {
+        std::thread::sleep(Duration::from_millis(100));
+        if parent_id() != old {
+            return;
+        }
+    }
+    let _ = Command::new("kill").args(["-9", &id]).status();
 }
 
 pub const RELAY: &str = "ALUN_RELAY";

@@ -264,7 +264,7 @@ function adopt(p, lag) {
   const loop = S.want || p.repeat_state || 'off', dirty = fresh || p.is_playing !== S.playing || (name && name !== S.device) || mixed !== S.shuffle || loop !== S.repeat || novol !== !!S.novol || (!S.own && from !== S.ctx);
   if (fresh) {
     const at = S.queue.indexOf(id); if (at >= 0 && at < S.qn) S.qn--; if (S.radio && at >= 0) S.radio.had.add(keyOf(id));
-    S.recent = [S.now, ...S.recent.filter(x => x !== S.now && x !== id)].filter(x => x !== 'none').slice(0, 50); S.queue = S.queue.filter(x => x !== id); way = 1; S.now = id; know([id]); if (p.is_playing) passOver(id); topUp();
+    way = S.recent[0] === id && S.queue[0] !== id ? -1 : 1; S.recent = [S.now, ...S.recent.filter(x => x !== S.now && x !== id)].filter(x => x !== 'none').slice(0, 50); S.queue = S.queue.filter(x => x !== id); S.now = id; know([id]); if (p.is_playing) passOver(id); topUp();
   }
   if (!S.own) S.ctx = from || (fresh ? null : S.ctx);
   S.remote = true; S.playing = p.is_playing; if (fresh || waited || Math.abs(S.pos - pos) > .6) { S.pos = pos; if (!fresh) syncLyrics(true); }

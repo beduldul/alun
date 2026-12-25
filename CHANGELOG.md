@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.5
+
+- The moon and sun now light the water the way they do at sea: a path of light that starts narrow at the horizon, widens towards you and glitters with the waves
+- The sky and the sea keep moving while you open a list or a song, and no longer jump when Spotify corrects the time
+- Going back to the previous song now sends the wave the other way, down from the top
+- Pages change more cleanly: the old one leaves before the new one arrives, and a cover flies in front of its record
+- Fixed Alun freezing when you quit it, and the old Alun staying open next to the new one after an update
+- Closing Alun hides it at once on Mac and Windows
+
 ## 0.5.4
 
 - Recent searches: click the search box to see the songs, albums, artists, playlists and podcasts you found before, with their covers. They're still there after you close Alun

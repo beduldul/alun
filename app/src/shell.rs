@@ -181,7 +181,7 @@ pub fn setup(app: &AppHandle) -> tauri::Result<()> {
         .show_menu_on_left_click(cfg!(target_os = "macos"))
         .on_menu_event(|app, e| match e.id().as_ref() {
             "show" => show_main(app),
-            "quit" => app.exit(0),
+            "quit" => crate::leave(app),
             "launcher" => drop(toggle_launcher(app)),
             id => act(app, id),
         })
@@ -232,7 +232,7 @@ mod media {
             E::SetPosition(p) => act(&app, &format!("seek:{}", p.0.as_secs_f64())),
             E::SeekBy(d, by) => act(&app, &format!("nudge:{}", if d == SeekDirection::Forward { by.as_secs_f64() } else { -by.as_secs_f64() })),
             E::Raise => show_main(&app),
-            E::Quit => app.exit(0),
+            E::Quit => crate::leave(&app),
             _ => {}
         });
         if heard.is_ok() {

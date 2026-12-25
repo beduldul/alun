@@ -169,8 +169,8 @@ function play(id, ctx) {
   if (ctx && LISTS[ctx]) { const l = orderOf(LISTS[ctx]), own = S.queue.slice(0, S.qn), rest = S.shuffle ? shuffled(l) : l.slice(l.indexOf(id) + 1); S.queue = [...own, ...rest.filter(x => !own.includes(x))]; }
   if (ctx || S.qn) { const at = S.queue.indexOf(id); if (at >= 0 && at < S.qn) S.qn--; }
   S.queue = S.queue.filter(x => x !== id);
-  if (ctx) { S.ctx = ctx; S.fed = LISTS[ctx]?.tracks.length; way = 1; }
-  S.drop.delete(id); Object.assign(S, { now: id, pos: 0, playing: true }); render(); if (solo) tuneTo(id); topUp();
+  if (ctx) { S.ctx = ctx; S.fed = LISTS[ctx]?.tracks.length; }
+  way = 1; S.drop.delete(id); Object.assign(S, { now: id, pos: 0, playing: true }); render(); if (solo) tuneTo(id); topUp();
 }
 function next() { way = 1; if (!S.queue.length && S.repeat === 'context') goRound(); if (!S.queue.length) { S.playing = false; S.pos = 0; return render(); }
   const id = S.queue.shift(); if (S.qn) S.qn--; play(id); }

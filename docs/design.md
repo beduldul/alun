@@ -9,7 +9,8 @@ Alun is a full music app for a Spotify library: library, home, search, queue, ly
 - In the full view the title sits right under the cover. The sun or moon leaves a path of light on the water, and slow swells move below the surface.
 - Lyric lines move on springs that keep their speed when the next line comes early. Words follow the song's own word timing when there is one.
 - Lyrics without timing get an estimate from the length of the song and its lines. Clicking a line corrects it.
-- On a song change the content never disappears. New colors rise behind it as a wave, and each piece of text changes color as the wave passes.
+- On a song change the content never disappears. New colors rise behind it as a wave, and each piece of text changes color as the wave passes. Going back to the previous song sends the wave down from the top instead.
+- The moon and sun light the water below them. The path of light is drawn once from the shape of small waves, then two different layers of it slide against each other so it glitters without being redrawn.
 - Covers are shown whole, without crops, blur or text on top.
 - All text is short, plain English.
 - Animations run on the GPU, pause when the window is hidden, and respect Reduce Motion.
