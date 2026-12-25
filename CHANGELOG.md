@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.5.1
+
+- Songs start faster. The player gets ready while your library is still loading, and the title changes the moment you press play
+- Pressing a few songs in a row always ends on the last one, and the time waits until you hear the music
+- Play a single song and the queue fills with songs like it, instead of whatever was there before
+- The queue button works in the full view and slides in over the lyrics
+- Opening and closing the queue moves everything on the page together, on every page
+- The title grows and shrinks word by word when you open and close the lyrics, with no blink
+- Pressing the device button, the menu button or the sea sounds button again closes them
+- The waves on the update screen never run out
+- Artist names under a big title can be clicked again
+
 ## 0.5.0
 
 - Lyrics move like water: every line glides on its own spring, and words light up exactly when they're sung on songs with word timing

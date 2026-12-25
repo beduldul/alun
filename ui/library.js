@@ -137,8 +137,8 @@ function search(q) {
 const remember = () => { const q = view().v === 'search' ? view().q.trim() : $('#launch').open ? $('#lq').value.trim() : ''; if (q.length > 1) store.set('past', [q, ...store.get('past', []).filter(x => x.toLowerCase() !== q.toLowerCase())].slice(0, 8)); };
 
 function flip(sel, fn) {
-  const m = new Map(); document.querySelectorAll(sel).forEach(el => m.set(el.dataset.id, el.getBoundingClientRect().top)); fn();
-  document.querySelectorAll(sel).forEach(el => { const y = m.get(el.dataset.id); if (y == null) return void move(el, [{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 360 }); const d = y - el.getBoundingClientRect().top; if (Math.abs(d) > 1) move(el, [{ transform: `translateY(${clamp(d, -700, 700)}px)` }, { transform: 'none' }], { duration: 440 }); });
+  const m = new Map(); document.querySelectorAll(sel).forEach(el => m.set(el.dataset.id, el.getBoundingClientRect())); fn();
+  document.querySelectorAll(sel).forEach(el => { const was = m.get(el.dataset.id); if (!was) return void move(el, [{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 360 }); const b = el.getBoundingClientRect(), x = was.left - b.left, y = clamp(was.top - b.top, -700, 700); if (Math.abs(x) + Math.abs(y) > 1) move(el, [{ transform: `translate(${x}px,${y}px)` }, { transform: 'none' }], { duration: 440 }); });
 }
 let enterT; const enter = () => { const v = $('.view'); v.classList.add('enter'); clearTimeout(enterT); enterT = setTimeout(() => v.classList.remove('enter'), 950); };
 

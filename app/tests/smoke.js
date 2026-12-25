@@ -17,7 +17,10 @@ if (self === top) {
     for (const v of ['top', 'new', 'mixes', 'settings', 'home']) { ACT.go(v); await wait(500); }
     S.stage = S.sing = true; render(); await wait(900);
     const covered = [...document.querySelectorAll('.tools button')].filter(b => { const r = b.getBoundingClientRect(); return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest('button') !== b; });
-    await say(covered.length ? 'FAIL covered buttons' : 'lyrics buttons ok', covered.map(b => b.dataset.act)); S.stage = false; render(); await wait(300);
+    await say(covered.length ? 'FAIL covered buttons' : 'lyrics buttons ok', covered.map(b => b.dataset.act));
+    ACT.panel(); await wait(800); const sheet = document.querySelector('.panel').getBoundingClientRect(), shown = document.elementFromPoint(sheet.left + 60, sheet.top + 80)?.closest('.panel') && S.sheet; ACT.panel(); await wait(800); await say(shown && !S.sheet && !document.querySelector('.leaving') ? 'queue in full view ok' : 'FAIL queue in full view');
+    const flood = document.querySelector('.flood'); flood.hidden = false; const wide = Math.max(...[...flood.querySelectorAll('.rise s')].map(x => x.offsetWidth)); flood.hidden = true; await say(wide > 0 && wide < 1000 ? 'update waves ok' : 'FAIL update waves', wide);
+    S.stage = false; render(); await wait(300);
     for (const open of [true, false]) {
       let c = 0, run = true; const t = performance.now(); (function f() { c++; if (run) requestAnimationFrame(f); })();
       glide(() => { S.stage = open; paintAll(); }); await wait(1200); run = false;

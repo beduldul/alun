@@ -46,8 +46,8 @@ const floatAt = () => MIX.hue === 'gray' ? 'left:0;opacity:0' : `left:${(MIX.hue
 let glancing = false;
 async function glance() {
   if (glancing || MIX.done) return; glancing = true; const todo = uniq(pool().map(id => TRACKS[id].cover)).map(c => COVERS[c]).filter(c => c && !c.seen && c.tiny).slice(0, 400); let n = 0;
-  const work = async () => { for (let c; c = todo.shift();) { await c.job; c.seen = true; if (++n % 12 === 0) rehue(); } };
-  await Promise.all(Array.from({ length: 5 }, work)); MIX.done = true; glancing = false; rehue();
+  const work = async () => { for (let c; c = todo.shift();) { await c.job; c.seen = true; if (++n % 12 === 0) flip('.huelist li', rehue); } };
+  await Promise.all(Array.from({ length: 5 }, work)); MIX.done = true; glancing = false; flip('.huelist li', rehue);
 }
 const rehue = () => { const el = $('.huelist'); if (!el) return; const t = document.createElement('template'); t.innerHTML = hueList(); kids(el, t.content); };
 let hueRaf = 0;

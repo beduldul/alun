@@ -71,7 +71,7 @@ const sdk = {
   id: null, active: false, blocked: false, coming: false, player: null,
   get ready() { return !!this.id; },
   async start() {
-    if (this.player || soloist.best || S.free) return; if (ME?.product && ME.product !== 'premium') return free.start(); if (ME?.product) { store.set('free', false); if (free.box) free.stop(); } if (!session?.scope?.includes('streaming')) return;
+    if (this.player || soloist.best || S.free) return; if (ME?.product && ME.product !== 'premium') return free.start(); if (!ME && store.get('free') !== false) return; if (ME?.product) { store.set('free', false); if (free.box) free.stop(); } if (!session?.scope?.includes('streaming')) return;
     this.coming = true;
     if (!window.Spotify) await new Promise((ok, no) => { window.onSpotifyWebPlaybackSDKReady = ok; const s = document.createElement('script'); s.src = 'https://sdk.scdn.co/spotify-player.js'; s.onerror = () => { s.remove(); this.coming = false; no(); }; document.head.append(s); });
     const p = this.player = new Spotify.Player({ name: 'Alun', volume: store.get('vol', 60) / 100, getOAuthToken: async ok => { const t = await invoke('token'); if (t) ok(t); } });
@@ -79,7 +79,7 @@ const sdk = {
     p.addListener('player_state_changed', s => this.hear(s));
     p.addListener('initialization_error', () => { this.blocked = true; this.stop(); if (!SND.logged_in) toast('Sound can’t play in Alun on this computer. Songs play on your other Spotify devices.'); });
     p.addListener('authentication_error', () => { if (this.player !== p) return; this.stop(); setTimeout(speakUp, 15000); });
-    p.addListener('account_error', () => { this.stop(); free.start(); });
+    p.addListener('account_error', () => { this.stop(); store.set('free', true); if (S.live) free.start(); });
     p.addListener('playback_error', () => toast('Spotify couldn’t play that one'));
     if (!await p.connect() && this.player === p) { this.stop(); throw Error(); }
   },
@@ -97,6 +97,8 @@ const sdk = {
 };
 window.speaker = TA && { get on() { return SND.active || soloist.best ? soloist : sdk; }, get lossless() { return soloist.best; }, get better() { return SND.active && !soloist.best && S.chosen !== 'Alun Lossless' && TIERS[S.tier] ? sdk.id : null; }, get active() { return this.on.active; }, get ready() { return this.on.ready; }, get blocked() { return sdk.blocked; }, get id() { return this.on.id; }, async wait(ms) { const end = performance.now() + ms; while (sdk.coming && !this.ready && !S.free && performance.now() < end) await new Promise(ok => setTimeout(ok, 100)); }, send(w, a) { return this.on.send(w, a); } };
 const speakUp = () => { if (TA) sdk.start().catch(() => setTimeout(speakUp, 15000)); };
+
+if (TA) document.addEventListener('pointerdown', () => sdk.player?.activateElement?.()?.catch?.(() => {}), { capture: true, once: true });
 
 const EMBED = 'https://open.spotify.com';
 const nameFrames = () => { const t = TRACKS[S.now], song = S.ad ? { title: 'Advertisement', artist: 'Spotify' } : { title: t.title, artist: t.artist, cover: COVERS[t.cover].hd || null }; document.querySelectorAll('iframe').forEach(f => f !== free.spare?.frame && f.contentWindow?.postMessage({ alun: song }, '*')); };

@@ -58,16 +58,21 @@ function soar(small, big, slide, out) {
     disc.animate(out ? [{ transform: 'none' }, { transform: slide }] : [{ transform: slide }, { transform: 'none' }], out ? { duration: 520, delay: 200, easing: EASE, fill: 'both' } : { duration: 300, easing: DRIFT, fill: 'both' })];
 }
 
-const sayings = () => ['.now .words>h1', '.now .words>.feat', '.now .words>.by'].map(q => { const el = document.querySelector(q + ':not(.going)'); return el && { el, copy: el.cloneNode(true), at: el.getBoundingClientRect(), z: parseFloat(getComputedStyle(el).fontSize) }; });
+function spell(h) {
+  const flying = h.parentElement.querySelector('.wordfly'), from = flying || h; return { z: parseFloat(getComputedStyle(from).fontSize), at: [...from.querySelectorAll('.w')].map(w => w.getBoundingClientRect()), end: () => flying?.land() };
+}
+function respell(h, was, o) {
+  was.end(); const words = [...h.querySelectorAll('.w')], to = words.map(w => w.getBoundingClientRect()); if (to.length !== was.at.length || !to.length) return [move(h, [{ opacity: 0 }, { opacity: 1 }], o)];
+  if (to.every((b, i) => Math.abs(b.left - was.at[i].left) + Math.abs(b.top - was.at[i].top) + Math.abs(b.width - was.at[i].width) < 1)) return [];
+  const z = Math.max(was.z, parseFloat(getComputedStyle(h).fontSize)), c = h.cloneNode(false); c.className = h.className + ' going wordfly'; c.removeAttribute('data-fit'); c.setAttribute('aria-hidden', 'true'); c.style.cssText = `left:0;top:0;font-size:${z}px`; c.innerHTML = words.map(w => `<b class="w">${esc(w.textContent)}</b>`).join(''); h.parentElement.append(c);
+  const base = c.getBoundingClientRect(), pose = (r, w, t) => { const k = r.width / w; return { transformOrigin: '0 0', transform: `translate3d(${r.left - base.left}px,${r.top + r.height / 2 - base.top - t * k / 2}px,0) scale(${k})` }; };
+  const run = { ...o, fill: 'both' }, sizes = [...c.children].map(w => [w.offsetWidth, w.offsetHeight]), hide = h.animate([{ opacity: 0 }, { opacity: 0 }], { duration: 9e5 }); c.land = () => { hide.cancel(); c.remove(); };
+  const runs = [...c.children].map((w, i) => w.animate([pose(was.at[i], ...sizes[i]), pose(to[i], ...sizes[i])], run)); runs[0].finished.catch(() => {}).finally(c.land); return runs;
+}
+const sayings = () => { const h = $('.now .words>h1:not(.going)'); return h && { title: spell(h), rest: ['.feat', '.by'].map(q => $(`.now .words>${q}:not(.going)`)?.getBoundingClientRect()) }; };
 function reword(old) {
-  const o = { duration: 550, easing: DRIFT, fill: 'both' }, runs = [], fresh = sayings();
-  fresh.forEach((n, i) => {
-    const was = old[i]; if (!n) return; if (!was) return runs.push(n.el.animate([{ opacity: 0 }, { opacity: 0, offset: .4 }, { opacity: 1 }], o));
-    const k = was.z / n.z, shift = (a, b, s) => ({ transformOrigin: '0 0', transform: `translate(${a.left - b.left}px,${a.top - b.top}px) scale(${s})` }), still0 = { transformOrigin: '0 0', transform: 'none' };
-    if (k <= 1.02) return runs.push(n.el.animate([shift(was.at, n.at, k), still0], o));
-    const c = was.copy; c.classList.add('going'); c.setAttribute('aria-hidden', 'true'); c.style.cssText += `;left:0;top:0;width:${was.at.width}px;font-size:${was.z}px`; n.el.parentElement.append(c); const b = c.getBoundingClientRect(); c.style.left = was.at.left - b.left + 'px'; c.style.top = was.at.top - b.top + 'px';
-    runs.push(c.animate([{ ...still0, opacity: 1 }, { opacity: 1, offset: .62 }, { ...shift(n.at, was.at, 1 / k), opacity: 0 }], o), n.el.animate([{ opacity: 0 }, { opacity: 0, offset: .5 }, { opacity: 1, offset: .8 }, { opacity: 1 }], o)); runs.at(-1).finished.catch(() => {}).finally(() => c.remove());
-  });
+  const o = { duration: 550, easing: DRIFT }, h = $('.now .words>h1:not(.going)'), runs = respell(h, old.title, o);
+  ['.feat', '.by'].forEach((q, i) => { const el = $(`.now .words>${q}:not(.going)`), a = old.rest[i]; if (!el) return; const b = el.getBoundingClientRect(); runs.push(el.animate(a ? [{ transform: `translate3d(${a.left - b.left}px,${a.top - b.top}px,0)` }, { transform: 'none' }] : [{ opacity: 0 }, { opacity: 0, offset: .4 }, { opacity: 1 }], { ...o, fill: 'both' })); });
   return runs;
 }
 function glide(fn) {
@@ -114,7 +119,7 @@ const drain = el => { el.getAnimations({ subtree: true }).forEach(a => a.cancel(
 
 async function surge() {
   if (still()) { shade = theme(); return paintAll(); }
-  if (!nowCover().ok) { preparing = true; await prep(nowCover()); preparing = false; }
+  if (!nowCover().ok) { preparing = true; paintAll(); while (!nowCover().ok) await prep(nowCover()); preparing = false; }
   if (theme() === shade) return paintAll();
   shade = theme();
   const cs = getComputedStyle(document.documentElement), id = String(++gen), H = innerHeight, w = { id, vars: VARS.map(v => `--${v}:${cs.getPropertyValue('--' + v)}`).join(';'), dry: [] };
@@ -151,7 +156,8 @@ function release(list) {
   for (const o of all) if (!o.img) { const b = o.copy.getBoundingClientRect(); o.dx = o.at.left - b.left; o.dy = o.at.top - b.top; }
   for (const o of all) {
     const { img, copy: c } = o, el = document.querySelector(o.s + ':not(.going)'); if (!img) { c.style.left = o.x + o.dx + 'px'; c.style.top = o.y + o.dy + 'px'; }
-    c.animate(img ? [{ opacity: 1 }, { opacity: 0 }] : [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: `translate3d(0,${way * -20}px,0)` }], { duration: img ? 620 : 230, easing: img ? 'ease-in-out' : 'cubic-bezier(.4,0,.8,.6)', fill: 'both' }).finished.catch(() => {}).finally(() => c.remove());
+    const late = img && el && !el.complete, fade = c.animate(img ? [{ opacity: 1 }, { opacity: 0 }] : [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: `translate3d(0,${way * -20}px,0)` }], { duration: img ? 620 : 230, easing: img ? 'ease-in-out' : 'cubic-bezier(.4,0,.8,.6)', fill: 'both' }); fade.finished.catch(() => {}).finally(() => c.remove());
+    if (late) { fade.pause(); Promise.race([el.decode().catch(() => {}), new Promise(r => setTimeout(r, 1500))]).then(() => fade.play()); }
     if (el && !img) move(el, [{ opacity: 0, transform: `translate3d(0,${way * 24}px,0)` }, { opacity: 1, transform: 'none' }], { duration: 560, delay: 150 + 30 * n++, fill: 'backwards' });
   }
   const had = new Set((list || []).map(o => o.s)); if (list) for (const s of ['.lead .feat', '.now .feat']) { const el = had.has(s) ? null : document.querySelector(s + ':not(.going)'); if (el) move(el, [{ opacity: 0 }, { opacity: 1 }], { duration: 420, delay: 240, fill: 'backwards' }); }
@@ -193,7 +199,7 @@ function alunHome() {
 function alunStage() {
   const t = TRACKS[S.now], [a, f] = parts(t.title);
   return `<div class="tools">${S.sing ? `${btn('lsize', 'size', 'Text size')}<span class="nudge" title="Lyrics timing">${btn('loff:-0.25', 'minus', 'Lyrics earlier', { k: 'lo-' })}<button data-act="loff:0" data-k="lo0" title="${S.loff ? 'Reset the timing' : 'Lyrics timing'}">${S.loff ? `${S.loff > 0 ? '+' : ''}${S.loff.toFixed(2)}s` : 'Timing'}</button>${btn('loff:0.25', 'plus', 'Lyrics later', { k: 'lo+' })}</span>` : ''}${btn('loop', 'loop', loopSays(), { on: !!S.loop, k: 'stage-loop' })}${btn('moment', 'mark', 'Save this moment', { k: 'stage-moment' })}${btn('picture', 'photo', 'Share as a picture', { k: 'stage-photo' })}${btn('sing', 'lyrics', 'Lyrics', { on: S.sing, k: 'stage-sing' })}${window.nativeNet ? btn('fullscreen', 'expand', S.full ? 'Leave full screen' : 'Full screen', { on: !!S.full, k: 'stage-full' }) : ''}${btn('stage', 'close', 'Close', { k: 'stage-x' })}</div>
-  <div class="now">${rec(t.cover, S.playing)}<div class="words">${S.sing ? `<h1 class="plain">${esc(a)}</h1>${f ? `<p class="feat">${esc(f)}</p>` : ''}` : big(t.title)}<p class="by">${who(t, 'button')}</p></div>${coming()}</div>`;
+  <div class="now">${rec(t.cover, S.playing)}<div class="words">${S.sing ? `<h1 class="plain">${inWords(a)}</h1>${f ? `<p class="feat">${esc(f)}</p>` : ''}` : big(t.title)}<p class="by">${who(t, 'button')}</p></div>${coming()}</div>`;
 }
 const coming = () => { const id = S.queue[0], t = TRACKS[id]; return !S.sing && t && !idle() ? `<button class="coming" data-act="next" data-k="stage-next" aria-label="Next: ${esc(t.title)}"><span class="tx"><span class="up2">Next</span><span class="nm">${esc(parts(t.title)[0])}</span><span class="sub">${esc(t.artist)}</span></span>${cov(t.cover)}</button>` : ''; };
 
@@ -284,16 +290,16 @@ document.addEventListener('pointermove', e => {
 });
 for (const ev of ['pointerup', 'pointercancel']) document.addEventListener(ev, () => { if (!scratch) return; const s = scratch; scratch = null; clock.held = false; s.d.classList.remove('held'); S.playing = s.was; render(); syncLyrics(true); out('seek', S.pos); swallow(); });
 
-let idleT; const awake = () => { $('.app').classList.remove('idle'); clearTimeout(idleT); idleT = setTimeout(() => { if (S.stage && S.playing && !$('.player').matches(':hover') && !document.querySelector(':popover-open')) $('.app').classList.add('idle'); }, 3800); };
+let idleT; const awake = () => { $('.app').classList.remove('idle'); clearTimeout(idleT); idleT = setTimeout(() => { if (S.stage && S.playing && !$('.player').matches(':hover') && !S.sheet && !document.querySelector(':popover-open')) $('.app').classList.add('idle'); }, 3800); };
 for (const ev of ['pointermove', 'pointerdown', 'keydown']) document.addEventListener(ev, awake, { passive: true });
 
 function underline() { const t = $('.tabs'), b = t?.querySelector('[aria-pressed=true]:not(.ib)'); if (!b) return; t.style.setProperty('--ux', b.offsetLeft + 'px'); t.style.setProperty('--uw', b.offsetWidth / 100); }
 
 function fly(el, id) {
-  const im = el?.closest?.('li')?.querySelector('.cov'), to = (S.panel ? $('.panel .mini') : $('[data-act=panel][data-k=panel-btn]'));
+  const im = el?.closest?.('li')?.querySelector('.cov'), to = (paneOn() ? $('.panel .mini') : $('[data-act=panel][data-k=panel-btn]'));
   if (!im || !to || calm.matches) return;
   const a = im.getBoundingClientRect(), b = to.getBoundingClientRect(), c = im.cloneNode(); c.className = 'flying'; c.style.cssText = `left:${a.left}px;top:${a.top}px;width:${a.width}px;height:${a.height}px`; document.body.append(c);
-  const x = b.left + 26 - a.left - a.width / 2, y = (S.panel ? Math.min(b.bottom, innerHeight - 170) : b.top + b.height / 2) - a.top - a.height / 2;
+  const x = b.left + 26 - a.left - a.width / 2, y = (paneOn() ? Math.min(b.bottom, innerHeight - 170) : b.top + b.height / 2) - a.top - a.height / 2;
   c.animate([{ transform: 'none' }, { transform: `translate(${x * .45}px,${Math.min(0, y) - 70}px) scale(1.25) rotate(-6deg)`, offset: .45, easing: 'cubic-bezier(.5,0,.8,.6)' }, { transform: `translate(${x}px,${y}px) scale(.45)`, opacity: .2 }], { duration: 620, easing: 'cubic-bezier(.2,.7,.5,1)' }).finished.finally(() => { c.remove(); move($('[data-k=panel-btn] svg'), [{ scale: 1 }, { scale: 1.35 }, { scale: 1 }], { duration: 360 }); });
 }
 

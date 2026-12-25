@@ -3,6 +3,7 @@ mod auth;
 #[cfg(debug_assertions)]
 mod probe;
 mod player;
+mod radio;
 mod shell;
 mod smooth;
 mod store;
@@ -238,6 +239,7 @@ pub fn run() {
         .manage(client(service))
         .manage(update::Fresh::default())
         .manage(Waiting::default())
+        .manage(radio::Radio::new("https://api.deezer.com".into()))
         .setup(|app| {
             let area = app.primary_monitor()?.map(|m| {
                 let (work, scale) = (m.work_area(), m.scale_factor());
@@ -311,6 +313,7 @@ pub fn run() {
             player_install,
             player_key,
             player_send,
+            radio::alike,
             shell::now,
             shell::mini,
             shell::launcher,

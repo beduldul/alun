@@ -15,7 +15,7 @@ PAGES.settings = () => {
     ${line3('Animations', 'Turn this off to keep everything still.', flick('still', !calm.matches, 'Animations'))}</ul></section>
   <section class="prefs"><h2>Playing</h2><ul>
     ${line3('Explicit songs', 'When this is off, Alun skips songs marked E.', flick('explicit', SET.explicit, 'Explicit songs'))}
-    ${S.free ? line3('Keep playing', 'When a list ends, Alun carries on with similar songs.', flick('keepon', SET.more, 'Keep playing')) : ''}
+    ${line3('Keep playing', 'Alun follows a single song, or the end of a list, with songs like it.', flick('keepon', SET.more, 'Keep playing'))}
     ${songs.length || artists.length ? `<li class="tall"><div><b>Never play</b><p>Alun skips these.</p></div><ul class="barred">${artists.map(([id, x]) => `<li><span class="nm">${esc(x.name)}</span><span class="sub">Artist</span><button class="morebtn" data-act="unbar:artists:${id}">Allow</button></li>`).join('')}${songs.map(([id, x]) => `<li><span class="nm">${esc(x.name)}</span><span class="sub">${esc(x.by)}</span><button class="morebtn" data-act="unbar:songs:${id}">Allow</button></li>`).join('')}</ul></li>` : ''}</ul></section>
   <section class="prefs"><h2>This computer</h2><ul>
     ${startsUp == null ? '' : line3(`Open Alun when you log in to ${mac ? 'your Mac' : 'Windows'}`, '', flick('startup', startsUp, 'Open at login'))}
@@ -30,7 +30,7 @@ Object.assign(ACT, {
   lyricsize: v => { S.lsize = +v; store.set('lsize', S.lsize); $('.lyrics').style.setProperty('--ls', S.lsize); render(); },
   still: () => { SET.still = !calm.matches; saveSet(); stillness(); render(); },
   explicit: () => { SET.explicit = !SET.explicit; saveSet(); if (!SET.explicit) S.queue = S.queue.filter(playable); render(); if (S.playing && barred(S.now)) ACT.next(); },
-  keepon: () => { SET.more = !SET.more; saveSet(); render(); if (SET.more) topUp(); },
+  keepon: () => { SET.more = !SET.more; saveSet(); if (!SET.more) S.radio = null; render(); if (SET.more) topUp(); },
   startup: async () => { try { startsUp = await invoke('startup', { on: !startsUp }); } catch { toast('Couldn’t change that setting'); } render(); },
   cleartide: () => sure('Clear your listening journal?', 'Your tide and play counts go back to zero. Your Spotify account doesn’t change.', 'Clear', () => { TIDE.log = { days: {}, songs: {} }; TIDE.dirty = 1; saveTide(); render(); toast('Journal cleared'); }),
   setcheck: async () => { toast('Checking…'); await ACT.checkup(); const w = $('.ver span').textContent; if (!/available/.test(w)) toast(w); },

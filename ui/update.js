@@ -6,6 +6,7 @@
     check: () => invoke('update_check'), fetch: () => invoke('update_fetch'), install: () => invoke('update_install'),
     version: () => TA.app.getVersion(), heard: fn => TA.event.listen('update-progress', e => fn(e.payload)),
   };
+  const swells = (...l) => l.map(c => `<i${c && ` class="${c}"`}>${Array.from({ length: Math.ceil(Math.max(innerWidth, screen.width) / 800) + 1 }, (_, i) => `<s style="--n:${i}"></s>`).join('')}</i>`).join('');
   const up = { found: null, part: 0, ready: false, busy: false, error: '', fetching: null, shown: false, mine: '' };
 
   pill.className = 'fresh'; pill.dataset.act = 'update'; pill.hidden = true;
@@ -13,11 +14,11 @@
   $('.me').before(pill);
   news.className = 'news'; news.setAttribute('aria-label', 'Update'); news.inert = true;
   flood.className = 'flood'; flood.hidden = true; flood.setAttribute('role', 'status'); flood.dataset.tauriDragRegion = '';
-  flood.innerHTML = `<div class="rise"><div class="buoy"><i></i></div><i class="f1"></i><i class="f2"></i><b></b><i class="f3"></i><i class="f4"></i>${Array.from({ length: 14 }, (_, i) => `<u style="left:${(i * 37 + 9) % 97}%;--s:${5 + i * 5 % 13}px;--d:${-(i * 1.7 % 6).toFixed(1)}s;--t:${(4.4 + i * .9 % 3.6).toFixed(1)}s"></u>`).join('')}</div><div class="say"><h1></h1><p></p></div>`;
+  flood.innerHTML = `<div class="rise"><div class="buoy"><i></i></div>${swells('f1', 'f2')}<b></b><div class="f3">${swells('')}</div><div class="f4">${swells('')}</div>${Array.from({ length: 14 }, (_, i) => `<u style="left:${(i * 37 + 9) % 97}%;--s:${5 + i * 5 % 13}px;--d:${-(i * 1.7 % 6).toFixed(1)}s;--t:${(4.4 + i * .9 % 3.6).toFixed(1)}s"></u>`).join('')}</div><div class="say"><h1></h1><p></p></div>`;
   document.body.append(news, flood);
 
   const lines = text => (text || '').split('\n').map(l => l.match(/^\s*[-*]\s+(.+)/)?.[1]).filter(Boolean).map(l => l.replace(/[*`]/g, '')).slice(0, 4);
-  const head = (v, title) => `<div class="cove" aria-hidden="true"><div class="buoy"><i></i></div><strong>${esc(v)}</strong><i class="f1"></i><i class="f2"></i></div><div class="tell"><h2>${title}</h2>`;
+  const head = (v, title) => `<div class="cove" aria-hidden="true"><div class="buoy"><i></i></div><strong>${esc(v)}</strong>${swells('f1', 'f2')}</div><div class="tell"><h2>${title}</h2>`;
   const notes = list => list.length ? `<ul>${list.map(l => `<li>${esc(l)}</li>`).join('')}</ul>` : '';
 
   function draw() {

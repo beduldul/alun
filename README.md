@@ -39,6 +39,10 @@ With a free account, ask someone who has done this to [add your email](https://b
 | Premium with lossless | The same through [Soloist](https://developer.spotify.com/documentation/soloist), Spotify's own player. Optional: open the device list in Alun and choose **Get lossless sound**. Spotify asks each person for their own key, and the plan has to include lossless. In some countries that's only Premium Platinum |
 | Free | Your library, search, lyrics and the launcher. Songs play in Alun through Spotify's own player, with Spotify's ads. Spotify decides whether you hear the full song or a preview |
 
+## Songs like this one
+
+Play a single song and Alun fills the queue with songs like it. It looks them up in Deezer's open catalog, so the title and artist of that song go to Deezer. Lyrics come from [LRCLIB](https://lrclib.net) the same way. Nothing about you or your account is sent. Turn off **Keep playing** in Settings to stop the similar songs.
+
 ## Shortcuts
 
 | | macOS | Windows |
