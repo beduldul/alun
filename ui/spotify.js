@@ -218,7 +218,7 @@ async function enterWith(id, own) {
   catch (e) { if (e.status === 0) { known(); return offline(); } guest(); ACT.connect(); refused(e); }
 })();
 ACT.login = () => { ACT.connect(); if (HELLO.on) return; say(''); ownForm(!!WHO.own); if (WHO.own || !WHO.open) $('#cform').requestSubmit(); };
-for (const a of ['toggle', 'next', 'prev', 'stage', 'sing', 'mini', 'moment', 'loop', 'picture']) { const go = ACT[a]; ACT[a] = (...x) => !S.live ? S.loading || ACT.connect() : idle() ? toast('Pick a song first') : go(...x); }
+for (const a of ['toggle', 'next', 'prev', 'stage', 'sing', 'mini', 'moment', 'loop', 'picture']) { const go = ACT[a]; ACT[a] = (...x) => !S.live ? S.loading || ACT.connect() : idle() && !(a === 'picture' && x[0]) ? toast('Pick a song first') : go(...x); }
 for (const a of ['newlist', 'devices', 'shuffle', 'repeat', 'sleep']) { const go = ACT[a]; ACT[a] = (...x) => !S.live ? S.loading || ACT.connect() : go(...x); }
 const recall = () => { const v = view(), q = v.v === 'search' && v.q.trim(); if (q && S.res?.q !== q.toLowerCase()) remote(q, v.tile || q); };
 function offline() { if (!S.offline) { S.offline = true; render(); } const again = async () => { removeEventListener('online', again); clearTimeout(t); try { await enterSpotify(); S.offline = false; } catch (e) { if (e.status === 0) return offline(); S.offline = S.loading = false; render(); ACT.connect(); refused(e); } }; const t = setTimeout(again, 8000); addEventListener('online', again); }
