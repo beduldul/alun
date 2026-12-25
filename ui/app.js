@@ -366,7 +366,7 @@ function tick(only) {
   level(only); if (only) { syncLyrics(!L.glide); window.told?.(); }
 }
 window.addEventListener('load', render);
-setInterval(() => { if (S.playing) tick(); insist(); keepGoing(); drowsy(); }, 500);
+addEventListener('load', () => setInterval(() => { if (S.playing) tick(); insist(); keepGoing(); drowsy(); }, 500));
 $('#back').innerHTML = ic('back'); $('#fwd').innerHTML = ic('fwd'); $('.find').insertAdjacentHTML('afterbegin', ic('search'));
 
 $('.quicklaunch kbd').textContent = HERE === 'This Mac' ? '⌘K' : 'Ctrl K';
