@@ -137,11 +137,12 @@ async fn save_picture(app: AppHandle, request: tauri::ipc::Request<'_>) -> Resul
     if !bytes.starts_with(b"\x89PNG") {
         return Err("Not a picture".into());
     }
+    let quiet = request.headers().get("quiet").is_some_and(|q| !q.is_empty());
     let asked = request.headers().get("name").and_then(|n| n.to_str().ok()).unwrap_or_default();
     let dir = app.path().download_dir().map_err(|e| e.to_string())?;
     let file = free_name(&dir, &picture_name(asked));
     tokio::fs::write(&file, bytes).await.map_err(|e| e.to_string())?;
-    if !testing() {
+    if !testing() && !quiet {
         let _ = app.opener().reveal_item_in_dir(&file);
     }
     Ok(())
@@ -174,7 +175,18 @@ fn appear(app: &AppHandle, color: Option<[u8; 3]>) {
     if WIDE.load(Ordering::Relaxed) {
         let _ = w.maximize();
     }
+    let relay = update::relayed().is_some();
+    if relay {
+        clear(&w, 0.0);
+    }
     let _ = w.show();
+    if relay {
+        let app = app.clone();
+        tauri::async_runtime::spawn(async move {
+            tokio::time::sleep(Duration::from_millis(1500)).await;
+            landed(app);
+        });
+    }
     if !testing() {
         let _ = w.set_focus();
     }
@@ -192,6 +204,30 @@ fn roomy(w: &tauri::Window) {
     let [x, y, width, height] = fit([at.x, at.y, size.width, size.height]);
     let _ = w.set_size(tauri::LogicalSize::new(width, height));
     let _ = w.set_position(tauri::LogicalPosition::new(x, y));
+}
+
+fn clear(w: &tauri::WebviewWindow, amount: f64) {
+    #[cfg(target_os = "macos")]
+    let _ = w.clone().run_on_main_thread({
+        let w = w.clone();
+        move || unsafe {
+            if let Ok(window) = w.ns_window() {
+                let _: () = objc2::msg_send![window as *mut objc2::runtime::AnyObject, setAlphaValue: amount];
+            }
+        }
+    });
+    #[cfg(not(target_os = "macos"))]
+    let _ = (w, amount);
+}
+
+#[tauri::command]
+fn landed(app: AppHandle) {
+    static ONCE: AtomicBool = AtomicBool::new(false);
+    let Some(sign) = update::relayed().filter(|_| !ONCE.swap(true, Ordering::Relaxed)) else { return };
+    if let Some(w) = app.get_webview_window("main") {
+        clear(&w, 1.0);
+    }
+    let _ = std::fs::write(sign, "");
 }
 
 #[tauri::command]
@@ -260,6 +296,9 @@ pub fn run() {
                 .visible(false)
                 .initialization_script_for_all_frames(include_str!("frame.js"))
                 .background_color(Color(27, 36, 48, 255));
+            if update::relayed().is_some() {
+                main = main.initialization_script("window.relay = true");
+            }
             #[cfg(target_os = "macos")]
             {
                 main = main
@@ -304,6 +343,7 @@ pub fn run() {
             session,
             login,
             logout,
+            landed,
             startup,
             save_picture,
             spotify,

@@ -306,7 +306,8 @@ function corner(cx, cy, jump) {
     const px = mp.x + m.offsetWidth / 2 + mp.vx * .2, py = mp.y + m.offsetHeight / 2 + mp.vy * .2; corner(+(px > innerWidth / 2), +(py > innerHeight / 2)); };
   m.addEventListener('pointerup', end); m.addEventListener('pointercancel', end); }
 
-document.addEventListener('wheel', e => { if (!e.target.closest('.vol') || S.novol) return; e.preventDefault(); S.vol = clamp(S.vol - Math.sign(e.deltaY) * 3, 0, 100); const v = $('#vol'); clearTimeout(v.w); v.w = setTimeout(() => out('vol', S.vol), 250); v.value = S.vol; v.style.setProperty('--p', S.vol + '%'); }, { passive: false });
+const louder = e => { if (S.novol) return; e.preventDefault(); S.vol = clamp(S.vol - Math.sign(e.deltaY) * 3, 0, 100); const v = $('#vol'); clearTimeout(v.w); v.w = setTimeout(() => out('vol', S.vol), 250); v.value = S.vol; v.style.setProperty('--p', S.vol + '%'); };
+document.addEventListener('pointerover', e => { const v = e.target.closest?.('.vol'); if (v && !v.rolls) { v.rolls = true; v.addEventListener('wheel', louder, { passive: false }); } });
 
 document.addEventListener('visibilitychange', () => document.documentElement.classList.toggle('asleep', document.hidden));
 

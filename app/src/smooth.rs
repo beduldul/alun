@@ -22,7 +22,7 @@ pub fn unlock(window: &tauri::WebviewWindow) {
         for i in 0..count {
             let feature: *mut AnyObject = msg_send![features, objectAtIndex: i];
             let key: Option<Retained<NSString>> = msg_send![feature, key];
-            if key.is_some_and(|k| k.to_string() == "PreferPageRenderingUpdatesNear60FPSEnabled") {
+            if key.is_some_and(|k| ["PreferPageRenderingUpdatesNear60FPSEnabled", "ThreadedTimeBasedAnimationsEnabled"].contains(&k.to_string().as_str())) {
                 let _: () = msg_send![prefs, _setEnabled: Bool::NO, forFeature: feature];
             }
         }

@@ -1,43 +1,105 @@
-{
-  Object.assign(I, { photo: '<rect class="l" x="4" y="5" width="16" height="14" rx="3"/><circle class="l" cx="9" cy="10" r="1.600"/><path class="l" d="m5 17 4.500-4 3.500 3 3-2.500 4 3.500"/>' });
-  const W = 1080, H = 1350, shot = { id: null, words: true, canvas: null };
-  const dlg = document.createElement('dialog'); dlg.id = 'photo'; dlg.setAttribute('aria-labelledby', 'phtitle');
-  dlg.innerHTML = '<h2 id="phtitle">Share as a picture</h2><div class="frame"></div><div class="chips"></div><div class="dacts"><button class="quiet" data-act="shut">Close</button><button class="quiet" data-photo="copy">Copy</button><button class="main-play" data-photo="save">Save</button></div>';
-  document.body.append(dlg);
-  const image = src => new Promise(ok => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; });
-  const line = () => L.id === shot.id && L.state === 'synced' ? (() => { let i = Math.max(0, L.i); while (i > 0 && L.lines[i]?.dots) i--; if (L.lines[i]?.dots) i = L.lines.findIndex(x => x.text); return [L.lines[i], L.lines[i + 1]].filter(x => x?.text).map(x => x.text); })() : [];
-  function wrap(x, text, max) { const o = []; let s = ''; for (const w of text.split(' ')) { const t = s ? s + ' ' + w : w; if (x.measureText(t).width > max && s) { o.push(s); s = w; } else s = t; } return [...o, s]; }
-  function fitText(x, text, max, rows, from, least) { let z = from, l; do { x.font = `800 ${z}px "Mona Sans"`; l = wrap(x, text, max); z -= 4; } while ((l.length > rows || l.some(t => x.measureText(t).width > max)) && z > least); return [z + 4, l.slice(0, rows)]; }
-  async function draw() {
-    const t = TRACKS[shot.id], c = COVERS[t.cover], css = getComputedStyle(document.documentElement), v = k => css.getPropertyValue('--' + k), art = await image(c.hd || c.src) || await image(c.src), words = shot.words ? shot.line : [];
-    await document.fonts.load('800 60px "Mona Sans"'); const cv = Object.assign(document.createElement('canvas'), { width: W, height: H }), x = cv.getContext('2d');
-    const sky = x.createLinearGradient(0, 0, 0, H * .6); sky.addColorStop(0, v('sky')); sky.addColorStop(1, v('field')); x.fillStyle = sky; x.fillRect(0, 0, W, H);
-    for (const [n, gx, gy, r] of [['mist', 0, H * .85, W], ['glow', W * .95, 0, H * .8]]) { const g = x.createRadialGradient(gx, gy, 0, gx, gy, r); g.addColorStop(0, v(n)); g.addColorStop(1, v(n).replace(')', ' / 0)')); x.fillStyle = g; x.fillRect(0, 0, W, H); }
-    x.fillStyle = 'rgba(255,255,255,.28)'; x.beginPath(); x.arc(W * .84, 190, 130, 0, 7); x.fill();
-    const wave = (y, w, off, a, col) => { x.fillStyle = col; x.beginPath(); x.moveTo(off, y); for (let i = 0, p = off; p < W + w; i++, p += w) x.quadraticCurveTo(p + w / 2, y + (i % 2 ? a : -a), p + w, y); x.lineTo(W, H); x.lineTo(0, H); x.fill(); };
-    wave(H - 330, 300, -80, 90, v('sea1')); wave(H - 250, 390, -190, 110, v('sea2'));
-    const S0 = words.length ? 560 : 760, X = words.length ? 90 : (W - S0) / 2, Y = words.length ? 100 : 130; x.save(); x.shadowColor = 'rgba(0,0,0,.35)'; x.shadowBlur = 70; x.shadowOffsetY = 34; x.beginPath(); x.roundRect(X, Y, S0, S0, 26); x.fillStyle = v('sea2'); x.fill(); x.restore();
-    if (art) { x.save(); x.beginPath(); x.roundRect(X, Y, S0, S0, 26); x.clip(); x.drawImage(art, X, Y, S0, S0); x.restore(); }
-    x.fillStyle = v('ink'); x.textBaseline = 'alphabetic'; const name = parts(t.title)[0];
-    if (words.length) { let y = Y + S0 + 104; const [z, l] = fitText(x, words.join(' / ').replaceAll(' / ', ' '), W - 180, 5, 74, 40); for (const s of l) { x.fillText(s, 90, y); y += z * 1.1; } }
-    const [z, l] = fitText(x, name, W - 180, words.length ? 1 : 2, words.length ? 46 : 84, words.length ? 26 : 44); let y = H - 96 - 48 - (l.length - 1) * z * 1.02; for (const s of l) { x.fillText(s, 90, y); y += z * 1.02; }
-    x.font = '600 34px "Mona Sans"'; x.globalAlpha = .75; const mark = 'Alun', mw = x.measureText(mark).width; let who = t.artist; while (x.measureText(who).width > W - 230 - mw && who.length > 4) who = who.slice(0, -2).trimEnd() + '…'; x.fillText(who, 90, H - 84); x.fillText(mark, W - 90 - mw, H - 84); x.globalAlpha = 1;
-    return cv;
-  }
-  async function show() {
-    const box = dlg.querySelector('.frame'), id = shot.id; dlg.querySelector('.chips').innerHTML = shot.line.length ? `<button class="chip" data-photo="words" aria-pressed="${shot.words}">With the lyrics</button>` : '';
-    const cv = await draw(); if (id !== shot.id) return; shot.canvas = cv; const was = box.lastElementChild; box.append(cv); move(cv, [{ opacity: 0 }, { opacity: 1 }], { duration: 320 }); if (was) setTimeout(() => was.remove(), 330);
-  }
-  const blob = () => new Promise((ok, no) => shot.canvas.toBlob(b => b ? ok(b) : no(Error('empty')), 'image/png'));
-  dlg.addEventListener('click', async e => {
-    const what = e.target.closest('[data-photo]')?.dataset.photo; if (!what || !shot.canvas) return;
-    if (what === 'words') { shot.words = !shot.words; return show(); }
-    try {
-      if (what === 'copy') { await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob() })]); dlg.close(); return toast('Picture copied'); }
-      const t = TRACKS[shot.id], name = `${parts(t.title)[0]} by ${t.a0 || t.artist}`.replace(/[^\p{L}\p{N} ]+/gu, '').trim().slice(0, 80) + '.png';
-      if (TA) { const b = new Uint8Array(await (await blob()).arrayBuffer()); await invoke('save_picture', b, { headers: { name: encodeURIComponent(name) } }); } else { const a = document.createElement('a'); a.href = URL.createObjectURL(await blob()); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
-      dlg.close(); toast('Saved to your Downloads folder');
-    } catch { toast(what === 'copy' ? 'Couldn’t copy the picture. Try Save instead.' : 'Couldn’t save the picture'); }
+(() => {
+  Object.assign(I, {
+    photo: '<rect class="l" x="4" y="5" width="16" height="14" rx="3"/><circle class="l" cx="9" cy="10" r="1.600"/><path class="l" d="m5 17 4.500-4 3.500 3 3-2.500 4 3.500"/>',
+    share: '<path class="l" d="M12 14.500V4M8 7.500 12 3.700l4 3.800M7 11H6a1.500 1.500 0 0 0-1.500 1.500v6A1.500 1.500 0 0 0 6 20h12a1.500 1.500 0 0 0 1.500-1.500v-6A1.500 1.500 0 0 0 18 11h-1"/>',
+    github: `<path transform="translate(2.400 2.400) scale(.8)" d="${CARD.octo}"/>`,
+    insta: '<rect class="l" x="4" y="4" width="16" height="16" rx="4.800"/><circle class="l" cx="12" cy="12" r="3.700"/><circle cx="16.600" cy="7.400" r="1.150"/>',
+    wapp: '<path class="l" d="M4.300 19.700l1.100-4A8 8 0 1 1 8.400 18.600z"/><path d="M9.300 8.100c-.9.500-1 1.500-.7 2.500.6 2 2.700 4.100 4.800 4.700 1 .3 2 .1 2.500-.8.2-.5 0-.8-.3-1l-1.300-.7c-.4-.2-.7 0-.9.300l-.4.500c-1.200-.5-2.100-1.400-2.600-2.600l.5-.4c.3-.2.500-.500.300-.9l-.7-1.300c-.300-.400-.700-.500-1.200-.300z"/>',
+    xsoc: '<path transform="translate(3.600 3.600) scale(.7)" d="M18.901 1.153h3.680l-8.040 9.190L24 22.846h-7.406l-5.800-7.584-6.638 7.584H.474l8.600-9.830L0 1.154h7.594l5.243 6.932ZM17.610 20.644h2.039L6.486 3.240H4.298Z"/>',
+    tgram: '<path d="M20.300 4.600 3.400 11.200c-.8.300-.8 1.400 0 1.700l4.200 1.400 1.600 4.700c.2.700 1.100.8 1.600.300l2.300-2.200 4.100 3c.600.400 1.400.100 1.500-.6l2.700-13.700c.100-.800-.500-1.400-1.100-1.200zM9.700 14.200l7.400-6.200-5.900 7.100-.300 2.200z" fill-rule="evenodd"/>',
+    fbook: '<path d="M13.400 20.500v-7.300h2.500l.4-2.900h-2.900V8.500c0-.8.2-1.400 1.400-1.400h1.600V4.500a20 20 0 0 0-2.300-.100c-2.300 0-3.800 1.400-3.800 3.900v2H7.800v2.900h2.500v7.300z"/>',
+    thrds: '<path class="l" d="M17.500 9.200C17 6 15 4.300 12 4.300c-3.800 0-6 2.700-6 7.700s2.200 7.700 6 7.700c3.300 0 5.500-1.800 5.500-4.300 0-2.700-2.300-4-5.200-4-2.100 0-3.500.9-3.500 2.400 0 1.300 1.100 2.200 2.700 2.200 2.300 0 3.500-1.500 3.500-4 0-2.400-1.200-3.700-3.100-3.700-1.200 0-2.100.5-2.700 1.400"/>',
   });
-  ACT.picture = id => { shot.id = typeof id === 'string' && TRACKS[id] ? id : S.now; shot.line = line(); shot.words = true; shot.canvas = null; dlg.querySelector('.frame').replaceChildren(); dlg.showModal(); show(); };
-}
+  const GOES = {
+    insta: ['Instagram', () => 'https://www.instagram.com/', 'Saved to your Downloads folder. In Instagram, press Create and choose it'],
+    wapp: ['WhatsApp', (s, u) => `https://wa.me/?text=${s}%20${u}`, 'Picture copied. Paste it in the chat'],
+    xsoc: ['X', (s, u) => `https://x.com/intent/post?text=${s}&url=${u}`, 'Picture copied. Paste it in your post'],
+    tgram: ['Telegram', (s, u) => `https://t.me/share/url?url=${u}&text=${s}`, 'Picture copied. Paste it in the chat'],
+    thrds: ['Threads', (s, u) => `https://www.threads.com/intent/post?text=${s}%20${u}`, 'Picture copied. Paste it in your post'],
+    fbook: ['Facebook', (s, u) => `https://www.facebook.com/sharer/sharer.php?u=${u}`, 'Picture copied. Paste it in your post'],
+  };
+  const SHOWS = { words: 'Lyrics', song: 'Title', picture: 'Picture only' }, TONES = { day: 'Light', night: 'Dark', bold: 'Bold' };
+  const pic = { id: null, look: 'moon', size: 'story', tone: 'night', show: 'words', octo: true, lines: [], from: 0, to: -1, canvas: null, busy: false, ...store.get('card', {}) };
+  const dlg = document.createElement('dialog'); dlg.id = 'photo'; dlg.setAttribute('aria-labelledby', 'phtitle');
+  dlg.innerHTML = `<div class="easel"><div class="frame"></div></div><div class="desk"><header><h2 id="phtitle">Share</h2>${btn('shut', 'close', 'Close', { k: 'ph-x' })}</header><div class="setup"></div><div class="goes"></div><div class="dacts"><button class="quiet" data-photo="copy">Copy picture</button><button class="main-play" data-photo="save">Save picture</button></div></div>`;
+  document.body.append(dlg);
+  const box = dlg.querySelector('.frame'), setup = dlg.querySelector('.setup');
+  const image = src => new Promise(ok => { if (!src) return ok(null); const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; });
+  const free = cv => { cv.remove(); cv.width = cv.height = 0; };
+  const chosen = () => pic.lines.slice(pic.from, pic.to + 1);
+  const looks = () => Object.keys(CARD.looks).filter(l => l !== 'words' || pic.show !== 'picture');
+  const about = id => { const t = TRACKS[id]; if (t) return { title: parts(t.title)[0], by: t.artist, cover: t.cover, url: linkOf(t.ep ? 'episode' : 'track', id), song: !t.ep }; const p = LISTS[id]; return { title: p.name, by: p.by || kindOf(p), cover: p.cover, url: KIND[p.kind] && id !== 'liked' ? linkOf(KIND[p.kind], id) : '' }; };
+  const recipe = () => ({ size: pic.size, show: pic.show, octo: pic.octo, title: pic.title, by: pic.by, words: chosen(), art: pic.art, c: COVERS[pic.cover], p: CARD.tone(COVERS[pic.cover], pic.tone) });
+  const seg = (key, all) => `<div class="seg" role="group">${Object.entries(all).map(([k, v]) => `<button data-photo="${key}:${k}" aria-pressed="${pic[key] === k}">${v}</button>`).join('')}</div>`;
+
+  function controls() {
+    const shows = Object.fromEntries(Object.entries(SHOWS).filter(([k]) => k !== 'words' || pic.lines.length));
+    const kept = setup.querySelector('.verses')?.scrollTop;
+    setup.innerHTML = `<ul class="looks">${looks().map(l => `<li><button data-photo="look:${l}" aria-pressed="${pic.look === l}"><span class="mini-card ${pic.size}"></span>${CARD.looks[l][0]}</button></li>`).join('')}</ul>
+      <div class="pair"><div><h3>Shape</h3>${seg('size', Object.fromEntries(Object.entries(CARD.sizes).map(([k, v]) => [k, v[0]])))}</div><div><h3>Color</h3>${seg('tone', TONES)}</div></div>
+      <div class="pair"><div><h3>Show</h3>${seg('show', shows)}</div><div><h3 id="octo">GitHub link</h3><button class="switch" role="switch" aria-labelledby="octo" aria-checked="${pic.octo && pic.show !== 'picture'}" data-photo="octo"${pic.show === 'picture' ? ' disabled' : ''}><i></i></button></div></div>
+      ${pic.show === 'words' ? `<h3>Choose up to six lines</h3><div class="verses">${pic.lines.map((l, i) => `<button data-photo="line:${i}" aria-pressed="${i >= pic.from && i <= pic.to}">${esc(l)}</button>`).join('')}</div>` : ''}`;
+    const v = setup.querySelector('.verses'); if (v) { if (kept != null) v.scrollTop = kept; else { const on = v.querySelector('[aria-pressed=true]'); if (on) v.scrollTop = on.offsetTop - v.offsetTop - 40; } }
+  }
+  let small = 0;
+  async function thumbs() {
+    const mine = ++small, r = recipe(), spots = [...setup.querySelectorAll('.mini-card')], l = looks();
+    for (let i = 0; i < l.length; i++) { await new Promise(ok => setTimeout(ok, 16)); if (mine !== small || !spots[i].isConnected) return; const cv = CARD.draw(l[i], r, .2), old = spots[i].firstChild; spots[i].append(cv); if (old) free(old); }
+  }
+  let big = 0;
+  async function paper() {
+    const mine = ++big, c = COVERS[pic.cover]; if (pic.look === 'etch' && !c.deep) await (c.carving ||= carve(c)); if (mine !== big) return;
+    const cv = CARD.draw(pic.look, recipe()), old = [...box.children]; pic.canvas = cv; cv.dataset.size = pic.size; box.dataset.size = pic.size; box.append(cv);
+    move(cv, [{ opacity: 0, transform: 'scale(.985)' }, { opacity: 1, transform: 'none' }], { duration: 340 }); setTimeout(() => old.forEach(free), still() ? 0 : 350);
+  }
+  function redo(all = true) { if (!looks().includes(pic.look)) pic.look = 'cover'; store.set('card', Object.fromEntries(['look', 'size', 'tone', 'octo'].map(k => [k, pic[k]]))); controls(); paper(); if (all) thumbs(); else setup.querySelectorAll('.mini-card').forEach((s, i) => { if (!s.firstChild) s.append(...(kept[i] ? [kept[i]] : [])); }); }
+  let kept = [];
+  const change = (all, fn) => { if (!all) kept = [...setup.querySelectorAll('.mini-card')].map(s => s.firstChild); fn(); redo(all); };
+
+  async function verses(id) {
+    if (!TRACKS[id] || TRACKS[id].ep) return [];
+    const got = L.id === id && L.state === 'synced' ? L : L.cache.get(id) || await fetchLyrics(TRACKS[id], () => pic.id === id && dlg.open).catch(() => null);
+    return (got?.lines || []).filter(l => l.text).map(l => l.text.trim());
+  }
+  function pickLine(i) {
+    const { from, to } = pic; if (i === from - 1 && to - i < 6) pic.from = i; else if (i === to + 1 && i - from < 6) pic.to = i; else if (from === to && i === from) return false; else if (i === from) pic.from++; else if (i === to) pic.to--; else pic.from = pic.to = i; return true;
+  }
+  const blob = () => new Promise((ok, no) => pic.canvas.toBlob(b => b ? ok(b) : no(Error('empty')), 'image/png'));
+  const label = () => `${pic.title} by ${pic.by}`;
+  const file = () => label().replace(/[^\p{L}\p{N} ]+/gu, '').trim().slice(0, 80) + '.png';
+  const toClip = () => navigator.clipboard.write([new ClipboardItem({ 'image/png': blob() })]);
+  async function toDisk(quiet) {
+    if (TA) return invoke('save_picture', new Uint8Array(await (await blob()).arrayBuffer()), { headers: { name: encodeURIComponent(file()), quiet: quiet ? '1' : '' } });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(await blob()); a.download = file(); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  }
+  async function send(where) {
+    const [name, link, tip] = GOES[where], copied = await toClip().then(() => true, () => false); if (where === 'insta' || !copied) await toDisk(true);
+    window.open(link(encodeURIComponent(label()), encodeURIComponent(pic.url || 'https://github.com/' + CARD.repo)), '_blank', 'noopener'); dlg.close(); toast(copied || where === 'insta' ? tip : `Saved to your Downloads folder. Add it in ${name}`);
+  }
+  dlg.addEventListener('click', async e => {
+    const b = e.target.closest('[data-photo]'), [what, v] = b?.dataset.photo.split(':') || []; if (!what || !pic.canvas || b.disabled) return;
+    if (what === 'line') { if (pickLine(+v)) change(true, () => {}); return; }
+    if (what === 'octo') return change(true, () => { pic.octo = !pic.octo; });
+    if (v) { if (pic[what] === v) return; return change(what !== 'look', () => { pic[what] = v; }); }
+    if (pic.busy) return; pic.busy = true;
+    try {
+      if (what === 'copy') { await toClip(); dlg.close(); toast('Picture copied'); }
+      else if (what === 'save') { await toDisk(); dlg.close(); toast('Saved to your Downloads folder'); }
+      else if (what === 'more') await navigator.share({ files: [new File([await blob()], file(), { type: 'image/png' })], title: label() }).then(() => dlg.close(), x => { if (x.name !== 'AbortError') throw x; });
+      else await send(what);
+    } catch { toast(what === 'copy' ? 'Couldn’t copy the picture. Try Save picture instead.' : what === 'save' ? 'Couldn’t save the picture' : 'Couldn’t share the picture. Try Save picture instead.'); }
+    pic.busy = false;
+  });
+  dlg.addEventListener('close', () => { big++; small++; pic.canvas = pic.art = null; [...dlg.querySelectorAll('canvas')].forEach(free); });
+  const canShare = () => { try { return !!navigator.canShare?.({ files: [new File([''], 'a.png', { type: 'image/png' })] }); } catch { return false; } };
+  ACT.picture = async id => {
+    id = typeof id === 'string' && (TRACKS[id] || LISTS[id]) ? id : S.now; if (TRACKS[id]?.idle) return toast('Play a song first, then share it'); Object.assign(pic, { id, ...about(id), lines: [], from: 0, to: -1, canvas: null, art: null, busy: false });
+    const cached = L.id === id && L.state === 'synced' || L.cache.has(id); if (cached) { pic.lines = await verses(id); startLines(); } pic.show = pic.lines.length ? 'words' : 'song';
+    dlg.querySelector('.goes').innerHTML = [...Object.entries(GOES).map(([k, [n]]) => [k, n, k]), ...(canShare() ? [['more', 'More', 'share']] : [])].map(([k, n, i]) => `<button data-photo="${k}">${ic(i)}<span>${n}</span></button>`).join('');
+    if (!dlg.open) dlg.showModal(); controls(); const c = COVERS[pic.cover], art = await image(c.hd || c.src) || await image(c.src); await c.job; await Promise.all(['Wide', 'Sans'].map(f => document.fonts.load(`780 60px "Mona ${f}"`))); if (pic.id !== id || !dlg.open) return;
+    pic.art = art; redo(); (c.carving ||= c.deep ? null : carve(c))?.then?.(() => { if (pic.id === id && dlg.open) thumbs(); });
+    if (!cached) { const l = await verses(id); if (pic.id !== id || !dlg.open || !l.length) return; pic.lines = l; startLines(); pic.show = 'words'; redo(); }
+  };
+  function startLines() { const now = L.id === pic.id && L.lines[Math.max(0, L.i)]?.text?.trim(), i = Math.max(0, now ? pic.lines.indexOf(now) : 0); pic.from = i; pic.to = Math.min(pic.lines.length - 1, i + 1); }
+  $('#github').innerHTML = ic('github'); ACT.github = () => window.open('https://github.com/' + CARD.repo, '_blank', 'noopener');
+})();

@@ -56,11 +56,17 @@ function rowsOf(ids, ctx, o = {}) {
   const long = ids.length > 60, a = long ? clamp(win[0], 0, ids.length - 30) : 0, b = long ? clamp(win[1], a + 30, ids.length) : ids.length; rowsNow = { ids, ctx, o };
   return `<ol class="tracks${o.album ? ' plainrows' : ''}${o.at ? ' dated' : ''}" style="padding:${a * ROW}px 0px ${(ids.length - b) * ROW}px">${ids.slice(a, b).map((id, i) => row(id, a + i, ctx, o)).join('')}</ol>`;
 }
+function slideRows(ol) {
+  const { ids, ctx, o } = rowsNow, a = clamp(win[0], 0, ids.length - 30), b = clamp(win[1], a + 30, ids.length), kept = [...ol.children].filter(li => { const i = +li.dataset.i, ok = i >= a && i < b && ids[i] === li.dataset.id; if (!ok) li.remove(); return ok; });
+  const rows = (from, to) => ids.slice(from, to).map((id, n) => row(id, from + n, ctx, o)).join(''), first = kept.length ? +kept[0].dataset.i : b, last = kept.length ? +kept.at(-1).dataset.i + 1 : b;
+  if (last - first !== kept.length) { ol.innerHTML = rows(a, b); } else { if (a < first) ol.insertAdjacentHTML('afterbegin', rows(a, first)); if (last < b) ol.insertAdjacentHTML('beforeend', rows(last, b)); }
+  ol.style.padding = `${a * ROW}px 0px ${(ids.length - b) * ROW}px`;
+}
 function rewin(force) {
   const ol = $('.view .tracks'), m = $('.main'), h = m.clientHeight;
   if (ol && rowsNow && rowsNow.ids.length > 60) {
     const top = Math.floor((m.getBoundingClientRect().top - ol.getBoundingClientRect().top) / ROW), a = Math.max(0, top - 14), b = Math.max(0, top) + Math.ceil(h / ROW) + 16;
-    if (force || Math.abs(a - win[0]) > 6 || Math.max(0, top - 3) < win[0] || b > win[1] + 6) { win = [a, b]; const t = document.createElement('template'); t.innerHTML = rowsOf(rowsNow.ids, rowsNow.ctx, rowsNow.o); morph(ol, t.content.firstChild); }
+    if (force || Math.abs(a - win[0]) > 6 || Math.max(0, top - 3) < win[0] || b > win[1] + 6) { win = [a, b]; slideRows(ol); }
   }
   const v = view(); if (m.scrollHeight - m.scrollTop - h > 1400) return;
   if (v.v === 'list' && LISTS[v.id]?.tracks.length) fill(v.id, false, true); else if (v.v === 'search' && S.stab !== 'all') moreFound();
@@ -234,7 +240,7 @@ function songMenu(ids, at) {
     inside && mine(p) && { icon: 'trash', label: 'Remove from this playlist', do: () => dropFrom(p.id, ids) }, '-',
     one && ppl.length === 1 && { icon: 'person', label: 'Go to artist', do: () => visit('Artist', ppl[0].id, ppl[0].name) }, one && ppl.length > 1 && { icon: 'person', label: 'Go to artist', sub: () => menu(ppl.map(a => ({ icon: 'person', label: a.name, do: () => visit('Artist', a.id, a.name) })), null, 'Go to artist') },
     one && albId(t) && { icon: 'disc', label: t.ep ? 'Go to podcast' : 'Go to album', do: () => visit(t.ep ? 'Podcast' : 'Album', albId(t), t.album) },
-    one && id === S.now && { icon: 'timer', label: 'Sleep timer', sub: sleepMenu }, one && !t.gone && { icon: 'info', label: t.ep ? 'Episode details' : 'Song details', do: () => ACT.about(id) }, one && !t.gone && { icon: 'photo', label: 'Share as a picture', do: () => ACT.picture(id) }, one && !t.ep && { icon: 'block', label: BLOCK.songs[id] ? 'Allow this song again' : 'Never play this song', do: () => ACT.block(id) }, ...(one && !t.gone ? share(t.ep ? 'episode' : 'track', id) : []),
+    one && id === S.now && { icon: 'timer', label: 'Sleep timer', sub: sleepMenu }, one && !t.gone && { icon: 'info', label: t.ep ? 'Episode details' : 'Song details', do: () => ACT.about(id) }, one && !t.gone && { icon: 'share', label: 'Share', do: () => ACT.picture(id) }, one && !t.ep && { icon: 'block', label: BLOCK.songs[id] ? 'Allow this song again' : 'Never play this song', do: () => ACT.block(id) }, ...(one && !t.gone ? share(t.ep ? 'episode' : 'track', id) : []),
   ], at);
 }
 function listMenu(id, at) {
@@ -244,7 +250,7 @@ function listMenu(id, at) {
     (p.kind === 'Album' || p.kind === 'Playlist') && { icon: 'plus', label: 'Add to playlist', sub: async () => { await fill(id, true); if (p.err) return toast(p.err); pickList(p.tracks); } }, '-',
     !fixed(id) && !own && { icon: S.have.has(id) ? 'check' : 'plus', label: p.kind === 'Artist' || p.kind === 'Podcast' ? (S.have.has(id) ? 'Unfollow' : 'Follow') : S.have.has(id) ? 'Remove from library' : 'Add to library', do: () => setKept(id, !S.have.has(id)) },
     S.have.has(id) && !fixed(id) && { icon: 'pin', label: S.pins.includes(id) ? 'Unpin' : 'Pin to the top', do: () => ACT.pin(id) }, S.have.has(id) && !fixed(id) && { icon: 'folder', label: 'Move to folder', sub: () => folderPick(id) }, p.kind === 'Artist' && { icon: 'block', label: BLOCK.artists[id] ? 'Allow this artist again' : 'Never play this artist', do: () => ACT.blockartist(id) },
-    own && { icon: 'edit', label: 'Edit details', do: () => edit(id) }, own && { icon: 'copies', label: 'Remove duplicates', do: () => ACT.dedupe(id) }, p.kind === 'Playlist' && { icon: 'plus', label: 'Make a copy', do: () => ACT.clone(id) }, own && { icon: 'trash', label: 'Delete playlist', do: () => erase(id) }, a && { icon: 'person', label: 'Go to artist', do: () => visit('Artist', a.id, a.name) }, ...(KIND[p.kind] ? share(KIND[p.kind], id) : [])], at);
+    own && { icon: 'edit', label: 'Edit details', do: () => edit(id) }, own && { icon: 'copies', label: 'Remove duplicates', do: () => ACT.dedupe(id) }, p.kind === 'Playlist' && { icon: 'plus', label: 'Make a copy', do: () => ACT.clone(id) }, own && { icon: 'trash', label: 'Delete playlist', do: () => erase(id) }, a && { icon: 'person', label: 'Go to artist', do: () => visit('Artist', a.id, a.name) }, { icon: 'share', label: 'Share', do: () => ACT.picture(id) }, ...(KIND[p.kind] ? share(KIND[p.kind], id) : [])], at);
 }
 document.addEventListener('contextmenu', e => {
   const s = e.target.closest('.tracks li,.mini li,.pick li,.cur,.np'), l = !s && e.target.closest('.lib li,.card,.quick li,.names li'); if (!s && !l) return; e.preventDefault();

@@ -1,4 +1,4 @@
-@font-face{font-family:"Mona Sans";src:url(fonts/mona.woff2);font-weight:200 900;font-stretch:75% 125%}
+@font-face{font-family:"Mona Sans";src:url(fonts/mona.woff2);font-weight:200 900;font-stretch:75% 125%}@font-face{font-family:"Mona Wide";src:url(fonts/mona.woff2);font-weight:200 900;font-stretch:125%}
 @property --ground{syntax:"<color>";inherits:true;initial-value:#2c3a48}
 @property --deep{syntax:"<color>";inherits:true;initial-value:#22303c}
 @property --lift{syntax:"<color>";inherits:true;initial-value:#3b4b5b}

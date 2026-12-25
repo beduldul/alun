@@ -117,6 +117,11 @@ pub async fn update_install(app: AppHandle, fresh: State<'_, Fresh>, spotify: St
     }
     let done = tauri::async_runtime::spawn_blocking(move || update.install(bytes)).await;
     if matches!(done, Ok(Ok(()))) {
+        #[cfg(target_os = "macos")]
+        if hand_over(&app).await {
+            app.exit(0);
+            return Ok(());
+        }
         app.restart();
     }
     if moved {
@@ -124,6 +129,35 @@ pub async fn update_install(app: AppHandle, fresh: State<'_, Fresh>, spotify: St
     }
     let _ = fs::remove_file(path);
     Err(failed.into())
+}
+
+#[cfg(target_os = "macos")]
+pub async fn hand_over(app: &AppHandle) -> bool {
+    use std::time::{Duration, Instant};
+    if app.get_webview_window("main").is_none_or(|w| w.is_fullscreen().unwrap_or(true) || !w.is_visible().unwrap_or(false)) {
+        return false;
+    }
+    let Some(sign) = carried(app).map(|path| path.with_file_name("landed")) else { return false };
+    let _ = fs::remove_file(&sign);
+    let Ok(program) = tauri::process::current_binary(&app.env()) else { return false };
+    tauri_plugin_single_instance::destroy(app);
+    let Ok(mut next) = std::process::Command::new(program).env(RELAY, &sign).spawn() else { return false };
+    let start = Instant::now();
+    while start.elapsed() < Duration::from_secs(12) && !sign.exists() {
+        if !matches!(next.try_wait(), Ok(None)) {
+            return false;
+        }
+        tokio::time::sleep(Duration::from_millis(30)).await;
+    }
+    tokio::time::sleep(Duration::from_millis(220)).await;
+    let _ = fs::remove_file(sign);
+    true
+}
+
+pub const RELAY: &str = "ALUN_RELAY";
+
+pub fn relayed() -> Option<PathBuf> {
+    if cfg!(target_os = "macos") { std::env::var_os(RELAY).map(PathBuf::from) } else { None }
 }
 
 #[cfg(test)]

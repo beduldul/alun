@@ -198,7 +198,7 @@ function alunHome() {
 
 function alunStage() {
   const t = TRACKS[S.now], [a, f] = parts(t.title);
-  return `<div class="tools">${S.sing ? `${btn('lsize', 'size', 'Text size')}<span class="nudge" title="Lyrics timing">${btn('loff:-0.25', 'minus', 'Lyrics earlier', { k: 'lo-' })}<button data-act="loff:0" data-k="lo0" title="${S.loff ? 'Reset the timing' : 'Lyrics timing'}">${S.loff ? `${S.loff > 0 ? '+' : ''}${S.loff.toFixed(2)}s` : 'Timing'}</button>${btn('loff:0.25', 'plus', 'Lyrics later', { k: 'lo+' })}</span>` : ''}${btn('loop', 'loop', loopSays(), { on: !!S.loop, k: 'stage-loop' })}${btn('moment', 'mark', 'Save this moment', { k: 'stage-moment' })}${btn('picture', 'photo', 'Share as a picture', { k: 'stage-photo' })}${btn('sing', 'lyrics', 'Lyrics', { on: S.sing, k: 'stage-sing' })}${window.nativeNet ? btn('fullscreen', 'expand', S.full ? 'Leave full screen' : 'Full screen', { on: !!S.full, k: 'stage-full' }) : ''}${btn('stage', 'close', 'Close', { k: 'stage-x' })}</div>
+  return `<div class="tools">${S.sing ? `${btn('lsize', 'size', 'Text size')}<span class="nudge" title="Lyrics timing">${btn('loff:-0.25', 'minus', 'Lyrics earlier', { k: 'lo-' })}<button data-act="loff:0" data-k="lo0" title="${S.loff ? 'Reset the timing' : 'Lyrics timing'}">${S.loff ? `${S.loff > 0 ? '+' : ''}${S.loff.toFixed(2)}s` : 'Timing'}</button>${btn('loff:0.25', 'plus', 'Lyrics later', { k: 'lo+' })}</span>` : ''}${btn('loop', 'loop', loopSays(), { on: !!S.loop, k: 'stage-loop' })}${btn('moment', 'mark', 'Save this moment', { k: 'stage-moment' })}${btn('picture', 'share', 'Share', { k: 'stage-photo' })}${btn('sing', 'lyrics', 'Lyrics', { on: S.sing, k: 'stage-sing' })}${window.nativeNet ? btn('fullscreen', 'expand', S.full ? 'Leave full screen' : 'Full screen', { on: !!S.full, k: 'stage-full' }) : ''}${btn('stage', 'close', 'Close', { k: 'stage-x' })}</div>
   <div class="now">${rec(t.cover, S.playing)}<div class="words">${S.sing ? `<h1 class="plain">${inWords(a)}</h1>${f ? `<p class="feat">${esc(f)}</p>` : ''}` : big(t.title)}<p class="by">${who(t, 'button')}</p></div>${coming()}</div>`;
 }
 const coming = () => { const id = S.queue[0], t = TRACKS[id]; return !S.sing && t && !idle() ? `<button class="coming" data-act="next" data-k="stage-next" aria-label="Next: ${esc(t.title)}"><span class="tx"><span class="up2">Next</span><span class="nm">${esc(parts(t.title)[0])}</span><span class="sub">${esc(t.artist)}</span></span>${cov(t.cover)}</button>` : ''; };
@@ -261,9 +261,14 @@ function alunKey(e) {
   if (!go) return false; e.preventDefault(); go(); return true;
 }
 
+const roll = { on: false, t: 0, spot: null, end() { roll.on = false; const s = roll.spot; if (s?.isConnected && s.matches(':hover')) glow(s); } };
+document.addEventListener('scroll', e => { if (!e.target.matches?.('.side,.main,.scroll')) return; if (!roll.on) { roll.on = true; for (const ul of e.target.querySelectorAll('.lib,.tracks,.mini')) if (ul.style.getPropertyValue('--ho') === '1') ul.style.setProperty('--ho', 0); ghost.hide(); } clearTimeout(roll.t); roll.t = setTimeout(roll.end, 110); }, { capture: true, passive: true });
+function glow(li) {
+  const ul = li.parentElement;
+  const y = li.offsetTop, h = li.offsetHeight, cold = ul.style.getPropertyValue('--ho') !== '1'; if (cold) ul.classList.add('snap'); ul.style.setProperty('--hy', y + 'px'); ul.style.setProperty('--hh', h + 'px'); if (cold) { void getComputedStyle(ul, '::before').transform; ul.classList.remove('snap'); } ul.style.setProperty('--ho', 1);
+}
 document.addEventListener('pointerover', e => {
-  const li = e.target.closest('.lib li,.tracks li,.mini li'), ul = li?.parentElement;
-  if (ul) { const y = li.offsetTop, h = li.offsetHeight, cold = ul.style.getPropertyValue('--ho') !== '1'; if (cold) ul.classList.add('snap'); ul.style.setProperty('--hy', y + 'px'); ul.style.setProperty('--hh', h + 'px'); if (cold) { void getComputedStyle(ul, '::before').transform; ul.classList.remove('snap'); } ul.style.setProperty('--ho', 1); }
+  const li = e.target.closest('.lib li,.tracks li,.mini li'); if (roll.on) { roll.spot = li; return; } if (li) glow(li);
   const g = e.target.closest('[data-ghost]'); g ? ghost.show(LISTS[g.dataset.ghost]) : ghost.hide();
 });
 document.addEventListener('pointerout', e => { const ul = e.target.closest('.lib,.tracks,.mini'); if (ul && !ul.contains(e.relatedTarget)) ul.style.setProperty('--ho', 0); });

@@ -43,6 +43,12 @@ With a free account, ask someone who has done this to [add your email](https://b
 
 Play a single song and Alun fills the queue with songs like it. It looks them up in Deezer's open catalog, so the title and artist of that song go to Deezer. Lyrics come from [LRCLIB](https://lrclib.net) the same way. Nothing about you or your account is sent. Turn off **Keep playing** in Settings to stop the similar songs.
 
+## Share a song
+
+![The five share card designs](docs/img/share.webp)
+
+Open the lyrics and press **Share**, or right-click any song, album or playlist. Pick one of five designs, a shape for stories or posts, and the lines you want. Then save or copy the picture, or send it to Instagram, WhatsApp, X, Telegram, Threads or Facebook. Alun opens the site in your browser with the song's link filled in where the site allows it. You add the picture there, because none of these sites let another app attach it for you.
+
 ## Shortcuts
 
 | | macOS | Windows |

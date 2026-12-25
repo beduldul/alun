@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.3
+
+- Share looks new: five designs made from the cover, in three shapes and three colors, with the lyrics you choose, just the title, or only the picture
+- Send a card to Instagram, WhatsApp, X, Telegram, Threads or Facebook in your browser, or save and copy it. Albums and playlists have cards too
+- Scrolling no longer freezes the waves, the moon and the time bar
+- The mouse wheel scrolls smoothly on Windows, also in long lists and on slower computers
+- Updates change over without a blink. From the next update on, the new Alun on a Mac opens right on top of the old one
+- A button at the top opens Alun on GitHub
+
 ## 0.5.2
 
 - Shuffle plays every song in the album or playlist, each one once, and the queue shows the order you really hear

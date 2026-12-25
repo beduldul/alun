@@ -74,9 +74,11 @@
   });
   addEventListener('resize', () => { if (!flood.hidden) put(); });
   const tell = (h, p) => {
-    const [a, b] = flood.lastChild.children; if (b.textContent !== p) b.textContent = p; if (a.textContent === h) return;
-    a.textContent = h; move(a, [{ opacity: 0, transform: 'translate3d(0,18px,0)' }, { opacity: 1, transform: 'none' }], { duration: 520 });
+    const a = flood.querySelector('h1:not(.gone)'), b = flood.querySelector('.say p'); if (b.textContent !== p) b.textContent = p; if (a.textContent === h) return; const was = a.textContent; a.textContent = h; if (!was || calm.matches || !flood.classList.contains('deep')) return;
+    const old = a.cloneNode(); old.className = 'gone'; old.textContent = was; a.before(old); const o = { duration: 620, easing: 'cubic-bezier(.4,0,.2,1)' };
+    move(old, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translate3d(0,-22px,0)' }], { ...o, fill: 'forwards' })?.finished.finally(() => old.remove()); move(a, [{ opacity: 0, transform: 'translate3d(0,22px,0)' }, { opacity: 1, transform: 'none' }], o);
   };
+  const beat = () => flood.getAnimations({ subtree: true }).forEach(a => { if (a.animationName) a.currentTime = Date.now() % 36e5; });
   const wash = hues => { for (const k in hues) flood.style.setProperty('--' + k, hues[k]); };
   const hues = () => { const c = getComputedStyle(document.documentElement); return Object.fromEntries(HUES.map(k => [k, c.getPropertyValue('--' + k)])); };
   const pause = ms => new Promise(r => setTimeout(r, ms));
@@ -88,18 +90,18 @@
   ACT.updatego = async () => {
     if (up.busy || !up.found) return; up.busy = true; up.error = ''; show(false);
     const skin = hues(), v = up.found.version;
-    wet = true; wash(skin); water.at = water.v = 0; put(); flood.hidden = false; flood.classList.add('wet');
+    wet = true; wash(skin); water.at = water.v = 0; put(); flood.hidden = false; flood.classList.add('wet'); beat();
     if (S.playing && !S.remote) ACT.toggle();
     tell('Updating Alun', up.ready ? `Version ${v}` : `Downloading ${up.part}%`);
     try {
       const lift = rise(.66); await pause(520); flood.classList.add('deep'); await lift;
       if (!up.ready) await fetchIt();
       tell('Updating Alun', `Version ${v}`); flood.classList.add('full'); await rise(1);
-      tell('Opening the new Alun', `Version ${v}`); await pause(700);
       store.set('updated', { version: v, notes: lines(up.found.notes), hues: skin });
-      flood.classList.add('brim'); await updater.install();
+      tell('Opening the new Alun', `Version ${v}`); await pause(1400);
+      flood.classList.add('brim'); if (HERE !== 'This Mac' || await TA?.window.getCurrentWindow().isFullscreen()) { flood.classList.add('dusk'); await pause(460); } await updater.install();
     } catch (e) {
-      store.set('updated', null); up.error = String(e.message || e); await drain(); draw(); show(true);
+      store.set('updated', null); up.error = String(e.message || e); flood.classList.remove('dusk'); await drain(); draw(); show(true);
     }
     up.busy = false;
   };
@@ -127,7 +129,7 @@
   if (updater) {
     const last = store.get('updated'), quiet = () => { if (!up.busy) look().catch(() => {}); };
     store.set('updated', null);
-    if (last?.hues) { wet = true; flood.hidden = false; flood.classList.add('wet', 'brim', 'deep', 'full'); wash(last.hues); water.at = water.to = 1; put(); window.awash = last.hues.sea2; }
+    if (last?.hues) { wet = true; flood.hidden = false; flood.classList.add('wet', 'brim', 'deep', 'full'); wash(last.hues); water.at = water.to = 1; put(); beat(); window.awash = last.hues.sea2; if (TA && !window.relay) { flood.classList.add('dusk'); window.seen = () => flood.classList.remove('dusk'); setTimeout(window.seen, 5000); } }
     updater.version().then(v => {
       up.mine = v; word.textContent = `Alun ${v}`; $('.ver').hidden = false;
       if (last?.version === v) greet(last); else if (last) drain();
