@@ -253,13 +253,15 @@ const ACT = {
 let sel = 0;
 ACT.keys = () => { $('#connect').close(); $('#keys').showModal(); };
 ACT.connect = () => { $('#launch').close(); if (newcomer()) return HELLO.on || hello(); if (!$('#connect').open) $('#connect').showModal(); };
-ACT.leave = () => { store.set('past', []); net.leave(); };
+ACT.leave = () => { store.set('past', []); if (ME) store.set(byMe('found'), []); net.leave(); };
 function openLaunch() { $('#lq').value = ''; sel = 0; launchList(); $('#launch').showModal(); $('#lq').focus(); }
 function launchItems(q) {
   if (!S.live) return [['connect', 'dawn', 'Log in with Spotify', 'to search and play']];
   const key = q.trim().toLowerCase(), near = id => +!TRACKS[id].title.toLowerCase().startsWith(key);
   const r = q.trim() ? find(q) : { tracks: S.recent.slice(0, 3), lists: HOME.quick.slice(0, 3) };
-  return [...orders(key), ...(key ? [...r.tracks].sort((a, b) => near(a) - near(b)) : r.tracks).slice(0, 5).map(id => [`play:${id}:search`, TRACKS[id].cover, TRACKS[id].title, TRACKS[id].artist]), ...r.lists.slice(0, 4).map(id => [`open:${id}`, LISTS[id].cover, LISTS[id].name, LISTS[id].kind])];
+  const line = (song, id) => song ? [`play:${id}:search`, TRACKS[id].cover, TRACKS[id].title, TRACKS[id].artist] : [`open:${id}`, LISTS[id].cover, LISTS[id].name, LISTS[id].kind];
+  if (!key) return [...new Map([...pastFinds().slice(0, 4).map(x => line(x.song, x.it.id)), ...r.tracks.map(id => line(true, id)), ...r.lists.map(id => line(false, id))].map(x => [x[0], x])).values()].slice(0, 7);
+  return [...orders(key), ...[...r.tracks].sort((a, b) => near(a) - near(b)).slice(0, 5).map(id => line(true, id)), ...r.lists.slice(0, 4).map(id => line(false, id))];
 }
 function launchList() {
   const it = launchItems($('#lq').value);
@@ -350,7 +352,7 @@ document.addEventListener('keydown', e => {
   const typing = e.target.closest('input,textarea');
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'a' && !typing && rowsNow && $('.view .tracks')) { e.preventDefault(); S.sel = new Set(rowsNow.ids); return render(); }
   if (/^(Delete|Backspace)$/.test(e.key) && !typing && S.sel.size && view().v === 'list' && (mine(LISTS[view().id]) || view().id === 'liked')) { e.preventDefault(); return ACT.seldrop(); }
-  if (/^Arrow(Up|Down)$/.test(e.key) && !e.altKey && e.target.closest('.view .tracks,.lib,.mini')) { const all = [...e.target.closest('ol,ul').children], i = all.indexOf(e.target.closest('li')), to = all[i + (e.key === 'ArrowUp' ? -1 : 1)]; if (to) { e.preventDefault(); to.querySelector('button').focus(); } return; }
+  if (/^Arrow(Up|Down)$/.test(e.key) && !e.altKey && e.target.closest('.view .tracks,.view .finds,.lib,.mini')) { const all = [...e.target.closest('ol,ul').children], i = all.indexOf(e.target.closest('li')), to = all[i + (e.key === 'ArrowUp' ? -1 : 1)]; if (to) { e.preventDefault(); to.querySelector('button').focus(); } return; }
   const li = e.altKey && e.target.closest?.('.mini.q li');
   if (li && /^Arrow(Up|Down)$/.test(e.key)) { e.preventDefault(); const i = [...li.parentElement.children].indexOf(li), to = i + (e.key === 'ArrowUp' ? -1 : 1); if (S.queue[to]) { reorder(i, to); $('.mini.q').children[to].firstChild.focus(); } return; }
   if (e.code === 'Space' && !e.target.closest('input,button')) { e.preventDefault(); ACT.toggle(); }

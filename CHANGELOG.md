@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.4
+
+- Recent searches: click the search box to see the songs, albums, artists, playlists and podcasts you found before, with their covers. They're still there after you close Alun
+- Remove one with the cross, or clear them all and undo it if you change your mind. Arrow keys and Enter work too
+- Quick search starts with your recent searches
+- Results stay in place while you type instead of disappearing after every letter
+- When Spotify can't be reached, search says so and offers to try again
+- Right-clicking a saved moment opens the song's menu
+
 ## 0.5.3
 
 - Share looks new: five designs made from the cover, in three shapes and three colors, with the lyrics you choose, just the title, or only the picture

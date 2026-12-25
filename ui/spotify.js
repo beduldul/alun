@@ -48,6 +48,7 @@ async function api(path) {
     : status === 429 ? 'Spotify is limiting requests. Try again in a minute.' : `Spotify returned an error (${status}).`), { status });
 }
 
+const calmly = e => e.status == null ? 'Something went wrong. Try again in a minute.' : e.message;
 function toLab(r, g, b) {
   const f = v => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; r = f(r); g = f(g); b = f(b);
   const l = Math.cbrt(.4122 * r + .5363 * g + .0514 * b), m = Math.cbrt(.2119 * r + .6807 * g + .1074 * b), s = Math.cbrt(.0883 * r + .2817 * g + .63 * b);
@@ -76,7 +77,7 @@ async function colour(c) {
 }
 
 function cover(id, images) {
-  if (COVERS[id]) return id;
+  if (COVERS[id] && !(COVERS[id].kept && images?.length)) return id;
   if (!images?.length) return 'none';
   const by = [...images].sort((a, b) => (a.width || 300) - (b.width || 300));
   COVERS[id] = { src: (by.find(i => (i.width || 300) >= 300) || by.at(-1)).url, tiny: by[0].url, hd: by.at(-1).url, h: 80, c: .012, h2: 80, get job() { return this.did ||= colour(this); } }; return id;
@@ -95,7 +96,7 @@ function episode(e, show) {
 }
 const uniq = a => [...new Set(a.filter(Boolean))];
 const plain = s => new DOMParser().parseFromString(s || '', 'text/html').body.textContent.trim();
-const list0 = o => { const p = LISTS[o.id]; if (p) { for (const k in o) if (p[k] == null || p[k] === '' || (k === 'cover' && p.cover === 'none')) p[k] = o[k]; } else LISTS[o.id] = { tracks: [], own: true, ...o }; return o.id; };
+const list0 = o => { const p = LISTS[o.id]; if (p) { const old = p.kept; if (old && !COVERS[o.id]?.kept) delete p.kept; for (const k in o) if (old && o[k] != null && o[k] !== '' && o[k] !== 'none' || p[k] == null || p[k] === '' || (k === 'cover' && p.cover === 'none')) p[k] = o[k]; } else LISTS[o.id] = { tracks: [], own: true, ...o }; return o.id; };
 const artistOf = a => list0({ id: a.id, kind: 'Artist', name: a.name, by: 'Artist', cover: cover(a.id, a.images), get: async () => {
   loadDisco(a.id, 'album'); const [full, r] = await Promise.all([a.images ? null : api('/artists/' + a.id).catch(() => null), api('/search?' + new URLSearchParams({ q: `artist:"${LISTS[a.id].name}"`, type: 'track', limit: 10 }))]);
   if (full) artistOf(full); const l = r.tracks.items.filter(Boolean), own = l.filter(t => t.artists.some(x => x.id === a.id)); return { ids: uniq((own.length ? own : l).map(t => track(t))) }; } });
@@ -119,7 +120,7 @@ async function loadDisco(aid, g, more) {
 async function loadTop(r) {
   if (!S.live || TOPS[r]) return;
   try { const [t, a] = await Promise.all([api(`/me/top/tracks?limit=50&time_range=${r}`), api(`/me/top/artists?limit=20&time_range=${r}`)]); TOPS[r] = { tracks: uniq(t.items.map(x => track(x))), artists: uniq(a.items.map(artistOf)) }; know(TOPS[r].tracks); }
-  catch (e) { TOPS[r] = { tracks: [], artists: [] }; toast(e.message); setTimeout(() => delete TOPS[r], 5000); } render();
+  catch (e) { TOPS[r] = { tracks: [], artists: [] }; toast(calmly(e)); setTimeout(() => delete TOPS[r], 5000); } render();
 }
 
 async function loadSpotify() {
@@ -166,7 +167,7 @@ async function fill(id, all, more) {
   p.busy = (async () => { do {
     const first = !p.tracks.length;
     try { const r = await p.get(p.off || 0); p.off = (p.off || 0) + (r.n || 0); p.tracks.push(...r.ids); if (r.total != null) p.total = r.total; if (r.at) Object.assign(p.at ||= {}, r.at); p.done = !r.next; if (view().id === id || S.ctx === id || id === 'liked') know(r.ids); }
-    catch (e) { p.done = true; p.again = e.status !== 403 && e.status !== 404; if (first) p.err = e.message; else if (view().id === id) toast(e.message); }
+    catch (e) { p.done = true; p.again = e.status !== 403 && e.status !== 404; if (first) p.err = calmly(e); else if (view().id === id) toast(calmly(e)); }
     if (view().id === id) { if (first) enter(); render(); } else if (!first) settle();
   } while (all && need()); })(); await p.busy; p.busy = null;
   if (view().id === id) rewin();
@@ -176,14 +177,14 @@ async function fill(id, all, more) {
 let searchT, seq = 0;
 const TYPES = { tracks: 'track', artists: 'artist', albums: 'album', playlists: 'playlist', shows: 'show' }, MAKE = { tracks: t => track(t), artists: a => artistOf(a), albums: a => albumOf(a), playlists: p => playlistOf(p), shows: s => showOf(s) };
 function remote(q, ask = q) {
-  clearTimeout(searchT); q = q.trim(); const n = ++seq; if (!S.live || !q) return;
+  clearTimeout(searchT); q = q.trim(); const n = ++seq; S.missed = ''; if (!S.live || !q) return;
   searchT = setTimeout(async () => {
     try { const r = await api('/search?' + new URLSearchParams({ q: ask, type: Object.values(TYPES).join(','), limit: 10, best_match: true })); if (n !== seq) return; if (ask !== q && !r.tracks?.items?.length) return remote(q);
       const res = { q: q.toLowerCase(), ask, more: {} }; for (const k in TYPES) { res[k] = uniq((r[k]?.items || []).filter(Boolean).map(MAKE[k])); res.more[k] = r[k]?.next ? 10 : 0; }
       const b = r.best_match?.items?.[0], kind = b && Object.keys(TYPES).find(k => TYPES[k] === b.type); res.best = kind ? [kind === 'tracks' ? 'song' : 'list', MAKE[kind](b)] : res.artists[0] ? ['list', res.artists[0]] : res.tracks[0] ? ['song', res.tracks[0]] : null;
-      const shown = find(q).tracks.length; res.lists = [...res.artists.slice(0, 3), ...res.albums.slice(0, 4), ...res.playlists.slice(0, 3)]; S.res = res; know(res.tracks);
+      const shown = steady(q).tracks.length; res.lists = [...res.artists.slice(0, 3), ...res.albums.slice(0, 4), ...res.playlists.slice(0, 3)]; S.res = res; know(res.tracks);
       if (view().v === 'search') { shown ? $('.view').classList.remove('enter') : enter(); render(); } if ($('#launch').open) launchList(); window.found?.();
-    } catch (e) { toast(e.message); }
+    } catch (e) { if (n !== seq) return; S.res = null; S.missed = q.toLowerCase(); if (view().v === 'search') render(); toast(calmly(e)); }
   }, 260);
 }
 async function moreFound() {

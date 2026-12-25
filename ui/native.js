@@ -203,6 +203,6 @@ if (TA) {
     seek: s => { S.pos = clamp(+s, 0, TRACKS[S.now].sec - 1); tick(true); render(); out('seek', S.pos); }, nudge: s => nudge(+s),
     connect: () => { invoke('show'); ACT.connect(); }, open: id => { invoke('show'); ACT.open(id); }, raise: () => invoke('show'), 'mini-at': at => store.set('mini-at', at.split(',').map(Number)),
   };
-  listen('float-do', ({ payload: { act } }) => { const i = act.indexOf(':'), name = i < 0 ? act : act.slice(0, i), rest = i < 0 ? [] : [act.slice(i + 1)]; DO[name] ? DO[name](...rest) : ACT[name]?.(...rest.flatMap(r => r.split(':'))); });
+  listen('float-do', ({ payload: { act } }) => { const i = act.indexOf(':'), name = i < 0 ? act : act.slice(0, i), rest = i < 0 ? [] : [act.slice(i + 1)]; if (asked?.trim()) setTimeout(jot, 0, act); DO[name] ? DO[name](...rest) : ACT[name]?.(...rest.flatMap(r => r.split(':'))); });
   invoke('shortcut').then(k => { if (!k && !store.get('told-key')) { store.set('told-key', true); toast('Another app already uses the quick search shortcut. Press ' + (/Mac/.test(navigator.userAgent) ? '⌘K' : 'Ctrl K') + ' in Alun instead.'); } });
 }

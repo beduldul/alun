@@ -123,8 +123,12 @@ function topPage() {
 const TABS = { all: 'All', tracks: 'Songs', artists: 'Artists', albums: 'Albums', playlists: 'Playlists', shows: 'Podcasts' };
 function find(q) {
   q = q.trim().toLowerCase(); if (S.res?.q === q) return S.res; if (!q) return { tracks: [], lists: [] };
-  const m = s => String(s).toLowerCase().includes(q), ls = k => Object.values(LISTS).filter(p => p.kind === k && (m(p.name) || m(p.by))).map(p => p.id), r = { q, local: true, tracks: Object.values(TRACKS).filter(t => !t.gone && (m(t.title) || m(t.artist) || m(t.album))).map(t => t.id), artists: ls('Artist'), albums: ls('Album'), playlists: ls('Playlist'), shows: ls('Podcast') };
+  const m = s => String(s).toLowerCase().includes(q), ls = k => Object.values(LISTS).filter(p => p.kind === k && (m(p.name) || m(p.by))).map(p => p.id), r = { q, local: true, tracks: Object.values(TRACKS).filter(t => !t.gone && !t.idle && (m(t.title) || m(t.artist) || m(t.album))).map(t => t.id), artists: ls('Artist'), albums: ls('Album'), playlists: ls('Playlist'), shows: ls('Podcast') };
   const a = r.artists.find(id => m(LISTS[id].name)); r.best = a ? ['list', a] : r.tracks[0] ? ['song', r.tracks[0]] : null; r.lists = [...r.artists, ...r.albums, ...r.playlists, ...r.shows]; return r;
+}
+function steady(q) {
+  const r = find(q), was = S.res, k = q.trim().toLowerCase(); if (!r.local || !was || !(k.startsWith(was.q) || was.q.startsWith(k))) return r;
+  return was.lists.length || was.tracks.length || k.startsWith(was.q) && !r.tracks.length && !r.lists.length ? was : r;
 }
 function best([what, id]) {
   const song = what === 'song', o = song ? TRACKS[id] : LISTS[id];
@@ -132,10 +136,10 @@ function best([what, id]) {
 }
 function search(q) {
   if (!S.live) return S.loading ? `<h1>Search</h1>${skeleton}` : gate('Search', 'Log in to search songs, artists, albums, playlists and podcasts.');
-  const past = store.get('past', []);
-  if (!q.trim()) return `<h1>Search</h1>${past.length ? `<div class="chips sec" role="group" aria-label="Recent searches">${past.map(x => chip('again:' + encodeURIComponent(x), esc(x))).join('')}<button class="morebtn" data-act="forget" data-k="forget">Clear</button></div>` : ''}${HOME.rows[1][2].length ? `<section><h2>Artists you play most</h2><ul class="row wrap">${HOME.rows[1][2].map(card).join('')}</ul></section>` : ''}${tiles()}`;
-  const r = find(q), any = r.tracks.length || r.lists.length, t = S.stab;
-  if (!any) return S.live && r.local ? `<h1>${esc(q)}</h1>${skeleton}` : `<h1>Nothing for “${esc(q)}”</h1><p class="empty">Check the spelling, or try just the artist’s name.</p>`;
+  const past = pastPage(q);
+  if (!q.trim()) return `<h1>Search</h1>${past}${HOME.rows[1][2].length ? `<section><h2>Artists you play most</h2><ul class="row wrap">${HOME.rows[1][2].map(card).join('')}</ul></section>` : ''}${tiles()}`;
+  const r = steady(q), any = r.tracks.length || r.lists.length, t = r[S.stab]?.length ? S.stab : 'all';
+  if (!any) return S.missed === q.trim().toLowerCase() ? `<h1>${esc(q)}</h1><p class="empty">Alun couldn’t reach Spotify.</p><button class="main-play" data-act="again:${encodeURIComponent(q)}" data-k="retry">Try again</button>` : r.local ? `<h1>${esc(q)}</h1>${skeleton}` : `<h1>Nothing for “${esc(q)}”</h1><p class="empty">Check the spelling, or try just the artist’s name.</p>`;
   const tabs = `<div class="chips sec" role="group" aria-label="Show">${Object.entries(TABS).filter(([k]) => k === 'all' || r[k].length).map(([k, v]) => chip('stab:' + k, v, t === k)).join('')}</div>`, sect = (k, ul = 'row') => r[k].length ? `<section><h2>${TABS[k]}</h2><ul class="${ul}">${r[k].slice(0, 10).map(card).join('')}</ul></section>` : '';
   if (t !== 'all' && r[t]) return `<h1>${esc(q)}</h1>${tabs}${t === 'tracks' ? rowsOf(r.tracks, 'search') : `<ul class="row wrap">${r[t].map(card).join('')}</ul>`}${r.busy ? '<p class="empty more">Loading more…</p>' : ''}`;
   return `<h1>${esc(q)}</h1>${tabs}<div class="found">${r.best ? `<section><h2>Top result</h2>${best(r.best)}</section>` : ''}${r.tracks.length ? `<section><h2>Songs</h2>${rowsOf(r.tracks.slice(0, 5), 'search', { album: false })}</section>` : ''}</div>${sect('artists')}${sect('albums')}${sect('playlists')}${sect('shows')}`;
@@ -211,7 +215,7 @@ function erase(id) {
   const p = LISTS[id]; if (!may('pl')) return;
   sure(`Delete ${p.name}?`, 'It leaves your Spotify library. You can recover deleted playlists on spotify.com for 90 days.', 'Delete', async () => {
     const was = [...SIDE]; flip('.lib li', () => { SIDE.splice(SIDE.indexOf(id), 1); S.have.delete(id); HOME.quick = HOME.quick.filter(x => x !== id); HOME.rows[0][2] = HOME.rows[0][2].filter(x => x !== id); if (view().id === id) go({ v: 'home' }); else render(); });
-    if (await commit(() => { SIDE.splice(0, SIDE.length, ...was); S.have.add(id); }, ...byUris('DELETE', [uriList(p)]))) { S.hist = S.hist.filter((h, i) => h.id !== id || i === S.hi); S.hi = S.hist.length - 1; render(); toast(`${p.name} deleted`); } });
+    if (await commit(() => { SIDE.splice(0, SIDE.length, ...was); S.have.add(id); }, ...byUris('DELETE', [uriList(p)]))) { S.hist = S.hist.filter((h, i) => h.id !== id || i === S.hi); S.hi = S.hist.length - 1; dropPast(id); render(); toast(`${p.name} deleted`); } });
 }
 
 let items = [];
@@ -253,9 +257,9 @@ function listMenu(id, at) {
     own && { icon: 'edit', label: 'Edit details', do: () => edit(id) }, own && { icon: 'copies', label: 'Remove duplicates', do: () => ACT.dedupe(id) }, p.kind === 'Playlist' && { icon: 'plus', label: 'Make a copy', do: () => ACT.clone(id) }, own && { icon: 'trash', label: 'Delete playlist', do: () => erase(id) }, a && { icon: 'person', label: 'Go to artist', do: () => visit('Artist', a.id, a.name) }, { icon: 'share', label: 'Share', do: () => ACT.picture(id) }, ...(KIND[p.kind] ? share(KIND[p.kind], id) : [])], at);
 }
 document.addEventListener('contextmenu', e => {
-  const s = e.target.closest('.tracks li,.mini li,.pick li,.cur,.np'), l = !s && e.target.closest('.lib li,.card,.quick li,.names li'); if (!s && !l) return; e.preventDefault();
+  const s = e.target.closest('.tracks li,.mini li,.pick li,.finds .song,.cur,.np'), l = !s && e.target.closest('.lib li,.card,.quick li,.names li,.finds .list'); if (!s && !l) return; e.preventDefault();
   const r = (s || l).getBoundingClientRect(), at = [e.clientX || r.left + 60, e.clientY || r.top + 20];
-  if (s) { const id = s.dataset.id || S.now; songMenu(S.sel.has(id) ? [...S.sel] : [id], at); } else if (l.classList.contains('fold')) folderMenu(l.dataset.id, at); else listMenu(l.dataset.id, at);
+  if (s) { const m = s.closest('.mom') && momentsOf().find(x => 'm' + x.at === s.dataset.id), id = m ? known(m) : s.dataset.id || S.now; if (!TRACKS[id]) return; songMenu(S.sel.has(id) ? [...S.sel] : [id], at); } else if (l.classList.contains('fold')) folderMenu(l.dataset.id, at); else if (LISTS[l.dataset.id]) listMenu(l.dataset.id, at);
 });
 
 const sleepMenu = () => menu([...[15, 30, 45, 60].map(m => ({ icon: 'timer', label: `${m} minutes`, do: () => { S.sleep = Date.now() + m * 6e4; render(); toast(`Music stops in ${m} minutes`); } })), { icon: 'disc', label: 'End of this song', do: () => { S.sleep = 'song'; render(); toast('Music stops after this song'); } }, S.sleep && { icon: 'close', label: 'Turn off', do: () => { S.sleep = null; render(); } }], null, 'Sleep timer');
@@ -320,7 +324,7 @@ Object.assign(ACT, {
   libsort: el => menu([['recent', 'Recently played'], ['name', 'Name'], ['spotify', 'Spotify order']].map(([k, l]) => ({ icon: S.ls === k ? 'check' : 'sort', label: l, on: S.ls === k, do: () => flip('.lib li', () => { S.ls = k; store.set('sort', k); render(); }) })).concat('-', Object.entries(VIEWS).map(([k, [icon, label]]) => ({ icon: S.lv === k ? 'check' : icon, label, on: S.lv === k, do: () => ACT.shelfview(k) }))), el, 'Sort and view'),
   listsort: (id, el) => { const p = LISTS[id], own = p.kind === 'Album' ? 'Album order' : id === 'liked' ? 'Recently added' : SORTS['']; menu(Object.entries(SORTS).filter(([k]) => k !== 'added' || (p.at && id !== 'liked')).map(([k, l]) => ({ icon: (p.sort || '') === k ? 'check' : 'sort', label: k ? l : own, on: (p.sort || '') === k, do: async () => { flip('.view .tracks li', () => { p.sort = k; render(); }); if (k) await fill(id, true); } })), el, 'Sort by'); },
   wider: id => { LISTS[id].wide = !LISTS[id].wide; render(); }, group: (id, g) => { LISTS[id].grp = g; loadDisco(id, g); render(); }, disco: (id, g) => loadDisco(id, g, true), range: r => { S.range = r; loadTop(r); render(); },
-  stab: t => { S.stab = t; $('.main').scrollTop = 0; render(); rewin(); }, again: q => { q = decodeURIComponent(q); view().q = q; view().tile = null; $('#q').value = q; remote(q); render(); }, forget: () => { store.set('past', []); render(); },
+  stab: t => { S.stab = t; $('.main').scrollTop = 0; render(); rewin(); },
   selpl: el => { menu.at = el; pickList([...S.sel]); }, selq: () => queueUp([...S.sel]), sellike: () => { setLiked([...S.sel], true); S.sel.clear(); render(); }, seldrop: () => dropFrom(view().id, [...S.sel]), selx: () => { S.sel.clear(); render(); },
   mute: () => { const v = S.vol ? 0 : S.loud || 60; if (S.vol) S.loud = S.vol; S.vol = v; render(); out('vol', v); }, sleep: el => { menu.at = el; sleepMenu(); }, shut: el => el.closest('dialog').close(),
   repeat: () => { S.repeat = { off: 'context', context: 'track', track: 'off' }[S.repeat]; if (S.repeat === 'context' && S.radio && LISTS[S.ctx]) { S.radio = null; S.queue = S.queue.slice(0, S.qn); goRound(); } render(); out('repeat', S.repeat); toast({ off: 'Repeat is off', context: 'Repeating this list', track: 'Repeating this song' }[S.repeat]); },
