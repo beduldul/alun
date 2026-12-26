@@ -28,13 +28,14 @@ const CARD = {
   }
   const short = (x, s, max) => { if (wide(x, s) <= max) return s; while (s.length > 2 && wide(x, s + '…') > max) s = s.slice(0, -1).trimEnd(); return s + '…'; };
   const crest = (x, W, y, long, high, off) => { x.beginPath(); x.moveTo(off, y); for (let i = 0, p = off; p < W + long; i++, p += long) x.quadraticCurveTo(p + long / 2, y + (i % 2 ? high : -high), p + long, y); };
-  const swell = (k, y, long, high, off, color) => { const { x, W, H } = k; crest(x, W, y, long, high, off); x.lineTo(W + 9, H + 9); x.lineTo(-9, H + 9); x.closePath(); x.fillStyle = color; x.fill(); };
+  const swell = (k, y, long, high, off, color) => { if (k.cloth) return; const { x, W, H } = k; crest(x, W, y, long, high, off); x.lineTo(W + 9, H + 9); x.lineTo(-9, H + 9); x.closePath(); x.fillStyle = color; x.fill(); };
   function sky(k) {
-    const { x, W, H, p } = k, g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, p.sky); g.addColorStop(.62, p.field); x.fillStyle = g; x.fillRect(0, 0, W, H);
+    const { x, W, H, p } = k; if (k.cloth) return x.drawImage(k.cloth, 0, 0, W, H); const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, p.sky); g.addColorStop(.62, p.field); x.fillStyle = g; x.fillRect(0, 0, W, H);
     for (const [c, gx, gy, r] of [[p.glow, W, 0, H * .62], [p.mist, 0, H * .8, W]]) { const l = x.createRadialGradient(gx, gy, 0, gx, gy, r); l.addColorStop(0, c); l.addColorStop(1, thin(c, 0)); x.fillStyle = l; x.fillRect(0, 0, W, H); }
   }
+  const ground = k => { if (k.cloth) return k.x.drawImage(k.cloth, 0, 0, k.W, k.H); k.x.fillStyle = k.p.field; k.x.fillRect(0, 0, k.W, k.H); };
   function mirror(k, y0, reach, shade) {
-    const { x, W, H, s, p } = k; x.save(); x.beginPath(); x.rect(0, y0, W, H - y0); x.clip(); x.fillStyle = p.sea2; x.fillRect(0, y0, W, H - y0);
+    if (k.cloth) return; const { x, W, H, s, p } = k; x.save(); x.beginPath(); x.rect(0, y0, W, H - y0); x.clip(); x.fillStyle = p.sea2; x.fillRect(0, y0, W, H - y0);
     for (let y = y0, n = 0; y < H; n++) {
       const far = (y - y0) / (H - y0), high = 5 + far * 25, from = y0 - (y - y0) * reach - high, sway = Math.sin(n * 1.7) * (4 + far * 46) + Math.sin(n * .61) * far * 30, w = W * (1 + far * .1);
       if (from < 0) break; x.globalAlpha = (1 - far * .62) * (n % 2 ? .92 : .62); x.drawImage(x.canvas, 0, from * s, W * s, high * s, sway - (w - W) / 2, y, w, high + .6); y += high;
@@ -60,7 +61,19 @@ const CARD = {
     if (song) { type(x, 40, false, 620); x.fillStyle = k.p.soft; put(k, short(x, k.by, max), PAD, end + 40); return end + 70; } return end;
   }
 
+  const lying = (k, X, Y, z) => { const { x, s, p } = k; for (const [blur, down, dark] of [[120, 54, .5], [26, 8, .34]]) { x.save(); x.shadowColor = `rgba(0,0,0,${k.light ? dark * .5 : dark})`; x.shadowBlur = blur * s; x.shadowOffsetX = down * .3 * s; x.shadowOffsetY = down * s; x.fillStyle = p.sea2; x.beginPath(); x.roundRect(X, Y, z, z, 10); x.fill(); x.restore(); } art(k, X, Y, z, 10); };
+  const vinyl = (k, cx, cy, R) => {
+    const { x, s, p } = k; x.save(); x.shadowColor = 'rgba(0,0,0,.42)'; x.shadowBlur = 70 * s; x.shadowOffsetY = 26 * s; x.beginPath(); x.arc(cx, cy, R, 0, 7); x.fillStyle = '#131418'; x.fill(); x.restore();
+    for (let r = R * .985, n = 0; r > R * .38; r -= 5, n++) { x.beginPath(); x.arc(cx, cy, r, 0, 7); x.strokeStyle = n % 9 ? 'rgba(255,255,255,.05)' : 'rgba(255,255,255,.11)'; x.lineWidth = 1.5; x.stroke(); }
+    const g = x.createConicGradient(-.7, cx, cy); for (const [at, a] of [[0, 0], [.06, .26], [.13, 0], [.5, 0], [.56, .18], [.63, 0], [1, 0]]) g.addColorStop(at, thin(p.acc, a)); x.beginPath(); x.arc(cx, cy, R, 0, 7); x.fillStyle = g; x.fill();
+  };
+
   CARD.looks = {
+    silk: ['Silk', k => {
+      const { x, W, H, p } = k, bare = k.show === 'picture', song = k.show === 'song'; sky(k); const tall = H > 1800, z = bare ? Math.min(W, H) * .6 : tall ? song ? 640 : 500 : H > 1200 ? song ? 560 : 400 : song ? 400 : 300, R = z * .47, push = R * .62;
+      if (bare) { const X = (W - z - push) / 2, Y = (H - z) / 2; vinyl(k, X + z - R + push, Y + z / 2, R); return lying(k, X, Y, z); }
+      const top = head(k); vinyl(k, PAD + z - R + push, top + z / 2, R); lying(k, PAD, top, z); const from = top + z + (tall ? 84 : 54), low = foot(k) - (song ? 80 : 150); lead(k, from, low - from, song ? 190 : tall ? 118 : 96); if (song) sealOn(k); else names(k);
+    }],
     moon: ['Moonrise', k => {
       const { x, W, H, p } = k, bare = k.show === 'picture', song = k.show === 'song', level = H * (bare ? .6 : song ? .66 : .7), R = bare ? Math.min(W * .4, H * .27) : song ? Math.min(W * .34, H * .22) : Math.min(W * .29, H * .165), cx = bare ? W / 2 : W - PAD - R, cy = level - R * .62; sky(k);
       const halo = x.createRadialGradient(cx, cy, R * .8, cx, cy, R * 2.3); halo.addColorStop(0, thin(p.acc, .38)); halo.addColorStop(1, thin(p.acc, 0)); x.fillStyle = halo; x.fillRect(0, 0, W, H);
@@ -70,7 +83,7 @@ const CARD = {
     }],
     record: ['Record', k => {
       const { x, W, H, p } = k, bare = k.show === 'picture'; sky(k); const end = bare ? 0 : lead(k, head(k), H * (H > 1800 ? .4 : .42), k.show === 'song' ? 190 : 122);
-      const cy = bare ? H / 2 : foot(k) - (H > 1800 ? 330 : 250), R = bare ? Math.min(W, H) * .44 : Math.min(W * .68, cy - end - 26), cx = bare ? W / 2 : W - R * .6; x.save(); x.shadowColor = 'rgba(0,0,0,.42)'; x.shadowBlur = 90 * k.s; x.shadowOffsetY = 34 * k.s; x.beginPath(); x.arc(cx, cy, R, 0, 7); x.fillStyle = '#15161a'; x.fill(); x.restore();
+      const free = foot(k) - 150 - end - 40, dry = k.cloth && !bare, R = bare ? Math.min(W, H) * .44 : dry ? Math.min(W * .62, free / 2) : Math.min(W * .68, foot(k) - (H > 1800 ? 330 : 250) - end - 26), cy = bare ? H / 2 : dry ? end + 40 + free / 2 : foot(k) - (H > 1800 ? 330 : 250), cx = bare ? W / 2 : W - R * (dry ? .72 : .6); x.save(); x.shadowColor = 'rgba(0,0,0,.42)'; x.shadowBlur = 90 * k.s; x.shadowOffsetY = 34 * k.s; x.beginPath(); x.arc(cx, cy, R, 0, 7); x.fillStyle = '#15161a'; x.fill(); x.restore();
       for (let r = R * .985, n = 0; r > R * .4; r -= 5.5, n++) { x.beginPath(); x.arc(cx, cy, r, 0, 7); x.strokeStyle = n % 9 ? 'rgba(255,255,255,.05)' : 'rgba(255,255,255,.12)'; x.lineWidth = 1.6; x.stroke(); }
       const g = x.createConicGradient(-.9, cx, cy); for (const [at, a] of [[0, 0], [.07, .3], [.14, 0], [.5, 0], [.57, .22], [.64, 0], [1, 0]]) g.addColorStop(at, thin(p.acc, a)); x.beginPath(); x.arc(cx, cy, R, 0, 7); x.arc(cx, cy, R * .4, 0, 7, true); x.fillStyle = g; x.fill();
       if (!bare) { const say = `${k.title}   ${k.by}   `, ring = letters(say), z = R * .062, r = R * .845; type(x, z, true, 700); x.letterSpacing = '0px'; const one = wide(x, say), full = Math.PI * 2 * r, times = Math.max(1, Math.round(full / one)), stretch = full / (one * times); x.fillStyle = 'rgba(255,255,255,.86)'; x.textAlign = 'center'; let a = -2.5; x.save(); x.beginPath(); x.arc(cx, cy, r + z * 1.25, 0, 7); x.arc(cx, cy, r - z * .75, 0, 7, true); x.fillStyle = '#15161a'; x.fill(); x.restore();
@@ -79,7 +92,7 @@ const CARD = {
       if (!bare) { swell(k, foot(k) - 130, 460, 30, -210, p.sea2); if (k.show === 'song') sealOn(k); else names(k); }
     }],
     words: ['Words', k => {
-      const { x, W, H, p } = k, max = W - PAD * 2, top = head(k), low = foot(k) - 210, src = k.show === 'words' ? k.words : [k.title]; x.fillStyle = p.field; x.fillRect(0, 0, W, H); type(x, 100);
+      const { x, W, H, p } = k, max = W - PAD * 2, top = head(k), low = foot(k) - 210, src = k.show === 'words' ? k.words : [k.title]; ground(k); type(x, 100);
       const cut = (line, n) => { const full = wide(x, line) / n, o = []; let s = ''; for (const q of bits(line)) { if (s && o.length < n - 1 && wide(x, (s + q).trimEnd()) > full * 1.12) { o.push(s.trimEnd()); s = q; } else s += q; } return [...o, s.trimEnd()]; };
       let best = null; const most = 330, gap = 26, plans = src.map(l => Array.from({ length: Math.min(7, bits(l).length) }, (_, i) => cut(l, i + 1).map(s => [s, Math.min(most, 100 * max / wide(x, s))]))), tall = rows => rows.reduce((a, [, z]) => a + z * .93, 0);
       const walk = (n, rows, high) => { if (high > low - top) return; if (n === plans.length) { const z = rows.map(r => r[1]), score = high * (Math.min(...z) / Math.max(...z)) ** .7; if (!best || score > best.score) best = { rows, high, score }; return; } for (const plan of plans[n]) walk(n + 1, [...rows, ...plan.map(r => [...r, n])], high + tall(plan) + (n ? gap : 0)); }; walk(0, [], 0);
@@ -88,25 +101,27 @@ const CARD = {
       swell(k, foot(k) - 150, 400, 26, -160, p.sea1); swell(k, foot(k) - 122, 540, 32, -330, p.sea2); art(k, PAD, foot(k) - 92, 100, 12); names(k, p.ink, PAD + 126);
     }],
     etch: ['Engraving', k => {
-      const { x, W, H, p, s, c } = k, bare = k.show === 'picture'; x.fillStyle = p.field; x.fillRect(0, 0, W, H); const l = Object.assign(document.createElement('canvas'), { width: Math.round(W * s), height: Math.round(H * s) }), y = l.getContext('2d'); y.scale(s, s);
-      const side = W * .94, X = (W - side) / 2, need = bare ? 0 : k.show === 'song' ? 300 : 430, Y = bare ? (H - side) / 2 : H > 1800 ? 190 : Math.min(40, H - side - need), step = s < .4 ? 22 : 13, N = s < .4 ? 90 : 240; y.beginPath();
+      const { x, W, H, p, s, c } = k, bare = k.show === 'picture'; ground(k); const l = Object.assign(document.createElement('canvas'), { width: Math.round(W * s), height: Math.round(H * s) }), y = l.getContext('2d'); y.scale(s, s);
+      const f = bare ? null : k.show === 'words' ? fitted(x, k.words, W - PAD * 2, H > 1800 ? 420 : 300, 92, 30) : fitted(x, [k.title], W - PAD * 2, 250, 150), at = bare ? H : foot(k) - 150 - f.tall, dry = k.cloth && !bare;
+      const side = dry ? Math.min(W * .94, at - 70 - (H > 1800 ? 190 : 40)) : W * .94, X = (W - side) / 2, need = bare ? 0 : k.show === 'song' ? 300 : 430, Y = bare ? (H - side) / 2 : H > 1800 ? 190 : dry ? 40 : Math.min(40, H - side - need), step = s < .4 ? 22 : 13, N = s < .4 ? 90 : 240; y.beginPath();
       for (let v = -10; v < H + 10; v += step) {
         const up = [], down = []; for (let i = 0; i <= N; i++) { const u = i / N, px = u * W, a = (px - X) / side, b = (v - Y) / side, edge = Math.min(1, Math.max(0, Math.min(a, 1 - a, b, 1 - b) * 6)), d = c?.deep && edge > 0 ? relief(c.deep, a, b) ** .8 * edge : 0, t = step * (.07 + d * .84) / 2, w = v + Math.sin(u * 13 + v * .009) * step * .55 + Math.sin(u * 5.2 - v * .013) * step * .8; up.push([px, w - t]); down.push([px, w + t]); }
         up.forEach(([a, b], i) => i ? y.lineTo(a, b) : y.moveTo(a, b)); for (let i = N; i >= 0; i--) y.lineTo(down[i][0], down[i][1]); y.closePath();
       }
-      y.fillStyle = p.acc; y.fill(); y.globalCompositeOperation = 'source-atop'; y.globalAlpha = .5; if (k.art) y.drawImage(k.art, X, Y, side, side); y.globalAlpha = 1; x.drawImage(l, 0, 0, W, H); l.width = l.height = 0; if (bare) return;
-      const f = k.show === 'words' ? fitted(x, k.words, W - PAD * 2, H > 1800 ? 420 : 300, 92, 30) : fitted(x, [k.title], W - PAD * 2, 250, 150), at = foot(k) - 150 - f.tall, top = at - 90; swell(k, top, 520, 34, -240, p.sea1); swell(k, top + 34, 640, 40, -420, p.sea2); write(k, f, PAD, at); names(k);
+      y.fillStyle = p.acc; y.fill(); y.globalCompositeOperation = 'source-atop'; y.globalAlpha = .5; if (k.art) y.drawImage(k.art, X, Y, side, side); y.globalAlpha = 1; if (dry) { y.globalCompositeOperation = 'destination-in'; const g = y.createLinearGradient(0, at - 150, 0, at - 30); g.addColorStop(0, '#000'); g.addColorStop(1, '#0000'); y.fillStyle = g; y.fillRect(0, 0, W, H); } x.drawImage(l, 0, 0, W, H); l.width = l.height = 0; if (bare) return;
+      const top = at - 90; swell(k, top, 520, 34, -240, p.sea1); swell(k, top + 34, 640, 40, -420, p.sea2); write(k, f, PAD, at); names(k);
     }],
     cover: ['Cover', k => {
-      const { x, W, H, p } = k, bare = k.show === 'picture'; if (bare && W === H) return art(k, 0, 0, W); x.fillStyle = p.field; x.fillRect(0, 0, W, H); const f = bare ? null : k.show === 'words' ? fitted(x, k.words, W - PAD * 2, H > 1800 ? 520 : 330, 100, 30) : fitted(x, [k.title], W - PAD * 2, 300, 170), need = bare ? 0 : f.tall + 190 + H - foot(k), level = Math.min(W, H - need);
+      const { x, W, H, p } = k, bare = k.show === 'picture'; if (bare && W === H) return art(k, 0, 0, W); ground(k); const f = bare ? null : k.show === 'words' ? fitted(x, k.words, W - PAD * 2, H > 1800 ? 520 : 330, 100, 30) : fitted(x, [k.title], W - PAD * 2, 300, 170), need = bare ? 0 : f.tall + 190 + H - foot(k), level = Math.min(W, H - need), at = bare ? H : foot(k) - 140 - f.tall;
+      if (k.cloth) { const z = bare ? W : Math.min(W, at - 74); if (z > W - 60) { x.save(); x.shadowColor = 'rgba(0,0,0,.4)'; x.shadowBlur = 70 * k.s; x.shadowOffsetY = 22 * k.s; const Y = bare ? (H - W) / 2 : 0; x.fillStyle = p.sea2; x.fillRect(-90, Y, W + 180, W); x.restore(); art(k, 0, Y, W); } else lying(k, PAD, Math.min(PAD, (at - z) / 2 + 10), z - 24); if (bare) return; write(k, f, PAD, at); return names(k); }
       if (H > 1800) { x.save(); if (k.art) x.drawImage(k.art, 0, 0, W, W); x.restore(); } else art(k, 0, 0, W); mirror(k, level, 1, bare ? [.08, .5] : [.2, .82]); if (bare) return;
-      const at = foot(k) - 140 - f.tall; swell(k, at - 62, 480, 30, -170, thin(p.sea1, .8)); swell(k, at - 34, 620, 36, -400, p.sea2); write(k, f, PAD, at); names(k);
+      swell(k, at - 62, 480, 30, -170, thin(p.sea1, .8)); swell(k, at - 34, 620, 36, -400, p.sea2); write(k, f, PAD, at); names(k);
     }],
   };
   const vivid = c => { const a = c.star || { c: c.c, h: c.h }, b = c.side || a, o = (l, s, m) => `oklch(${l} ${Math.min(m, s.c * 1.7).toFixed(4)} ${s.h.toFixed(1)})`; return { sky: o(.66, b, .16), field: o(.6, a, .17), glow: o(.74, b, .15), mist: o(.55, a, .17), sea1: o(.53, a, .16), sea2: o(.46, a, .15), deep: o(.4, a, .13), ink: o(.985, a, .012), soft: o(.92, a, .04), acc: o(.9, a, .09), tone: o(.9, b, .1) }; };
   CARD.tone = (c, tone) => tone === 'bold' ? vivid(c) : palette(c, tone === 'day');
   CARD.draw = (look, o, scale = 1) => {
     const [, W, H] = CARD.sizes[o.size], cv = Object.assign(document.createElement('canvas'), { width: Math.round(W * scale), height: Math.round(H * scale) }), x = cv.getContext('2d'); x.scale(scale, scale); x.textBaseline = 'alphabetic'; x.imageSmoothingQuality = 'high'; x.fontKerning = 'normal';
-    CARD.looks[look][1]({ ...o, x, W, H, s: scale }); return cv;
+    const cloth = o.silk || look === 'silk' ? silk.shoot(o.c, o.tone, W, H, scale) : null; CARD.looks[look][1]({ ...o, cloth, light: o.tone === 'day', x, W, H, s: scale }); return cv;
   };
 })();

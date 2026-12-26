@@ -100,7 +100,13 @@ const PAGES = { home: () => alunHome(), search: v => search(v.q), top: () => top
 const EASE = 'cubic-bezier(.23,1,.32,1)';
 const move = (el, frames, o) => calm.matches || !el ? null : el.animate(frames, { duration: 260, easing: EASE, ...o });
 
-const places = () => { const seen = {}, m = new Map(); document.querySelectorAll('.mini.q li').forEach(li => { const k = li.dataset.id + '#' + (seen[li.dataset.id] = (seen[li.dataset.id] || 0) + 1); m.set(k, [li, li.getBoundingClientRect().top]); }); return m; };
+const places = () => { const seen = {}, m = new Map(); document.querySelectorAll('.mini.q li').forEach(li => { const k = li.dataset.id + '#' + (seen[li.dataset.id] = (seen[li.dataset.id] || 0) + 1); const b = li.getBoundingClientRect(); m.set(k, [li, b.top, b]); }); return m; };
+function leaveBehind(el, up, at, wrap) {
+  const box = wrap ? wrap.cloneNode(false) : el; if (wrap) { box.classList.remove('q'); box.append(el); } box.classList.add('going'); box.inert = true; box.setAttribute('aria-hidden', 'true');
+  for (const x of [box, ...box.querySelectorAll('[data-k],[data-id]')]) { x.removeAttribute('data-k'); x.removeAttribute('data-id'); }
+  box.style.cssText += `;left:0;top:0;width:${at.width}px;height:${at.height}px;padding:0`; up.append(box); const b = box.getBoundingClientRect(); box.style.left = `${at.left - b.left}px`; box.style.top = `${at.top - b.top}px`; return box;
+}
+const fadeAway = (el, frames, o) => el.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, ...frames }], { duration: 200, easing: 'ease-in', fill: 'forwards', ...o }).finished.catch(() => {}).finally(() => el.remove());
 
 const ruler = document.createElement('span'); ruler.className = 'ruler'; document.body.append(ruler);
 const sizes = new Map();
@@ -118,7 +124,7 @@ function fit() {
 document.fonts.ready.then(() => { sizes.clear(); fit(); });
 document.fonts.addEventListener('loadingdone', () => { sizes.clear(); fit(); });
 new ResizeObserver(fit).observe($('.main'));
-let lastView = '', lastNow = S.now, lastHi = 0, way = 1, lastV = null;
+let lastTab = S.tab, lastView = '', lastNow = S.now, lastHi = 0, way = 1, lastV = null;
 let shade = '';
 const nowCover = () => COVERS[TRACKS[S.now].cover], theme = () => { const c = nowCover(); return [S.now, isDay(), c.h, c.c].join(); };
 function render() {
@@ -133,24 +139,26 @@ function paintAll() {
   later = false;
   for (const id of [S.now, S.queue[0], S.queue[1], S.recent[0]]) if (TRACKS[id]) prep(COVERS[TRACKS[id].cover]);
   if (view().v === 'list' && !LISTS[view().id]) S.hist[S.hi] = { v: 'home' };
-  const key = document.activeElement?.dataset?.k, v = view(), sig = JSON.stringify([v.v, v.id, v.tile]), app = $('.app'), next = panel(), moved = $('.panel').html !== next, before = moved ? places() : new Map();
-  const changed = S.now !== lastNow, old = changed && !still() ? capture() : null, kept = old && [...[...document.querySelectorAll('.view>*')].slice(1), ...document.querySelectorAll('.lead .acts')].map(el => [el, el.getBoundingClientRect().top]);
+  const key = document.activeElement?.dataset?.k, v = view(), sig = JSON.stringify([v.v, v.id, v.tile]), app = $('.app'), next = panel(), moved = $('.panel').html !== next, before = moved ? places() : new Map(), same = lastTab === S.tab; lastTab = S.tab;
+  const changed = S.now !== lastNow, old = changed && !still() ? capture() : null, kept = old && [...[...document.querySelectorAll('.view>*')].slice(1), ...document.querySelectorAll('.lead .acts')].map(el => [el, el.getBoundingClientRect().top]), near = changed && !still() ? [...document.querySelectorAll('.player .cur>.ib')].map(e => [e, e.getBoundingClientRect().left]) : []; let was = [];
   if (!preparing) tint(nowCover());
   if (!S.stage) S.sheet = false; app.classList.toggle('sheet', !!S.sheet); app.classList.toggle('has-panel', S.panel); app.classList.toggle('staged', !!S.stage || ebb); app.classList.toggle('playing', S.playing); app.classList.toggle('sing', !!S.sing);
   app.dataset.view = v.v;
   paint('.side', side());
-  if (sig !== lastView) { if (lastV) { lastV.top = $('.main').scrollTop; lastV.win = win; } win = v.win || [0, 44]; lastV = v; }
+  if (sig !== lastView) { if (lastV) { lastV.top = $('.main').scrollTop; lastV.win = win; } win = v.win || glimpse(); lastV = v; if (!v.win) setTimeout(() => lastV === v && rewin(true), still() ? 0 : 760); }
   const html = PAGES[v.v](v);
   if (sig !== lastView) {
     repage(html, v.top || 0); if (!v.top) enter();
     lastView = sig; lastHi = S.hi;
-  } else if (v.v === 'mixes' && !sliding) flip('.huelist li', () => paint('.view', html)); else paint('.view', html);
-  const open = paneOn(); if (moved) paint('.panel', next); if (moved || open !== paneWas) underline(); paneWas = open; numb('.panel', !open);
+  } else if (v.v === 'mixes' && !sliding) flip('.huelist li', () => paint('.view', html)); else { was = v.v === 'list' && !sliding ? headsNow() : []; paint('.view', html); }
+  const open = paneOn(); if (moved) paint('.panel', next); numb('.panel', !open);
   paint('.stage', alunStage()); numb('.stage', !S.stage); ['.top', '.side', '.main'].forEach(x => numb(x, !!S.stage));
-  fit();
   paint('.player', player()); paint('.minip', mini()); $('.minip').hidden = !S.mini;
+  fit(); keepHeads(was); if (moved || open !== paneWas) underline(); paneWas = open;
+  for (const [el, x] of near) { const d = el.isConnected ? x - el.getBoundingClientRect().left : 0; if (Math.abs(d) > .5) move(el, [{ transform: `translate3d(${d}px,0,0)` }, { transform: 'none' }], { duration: 560, easing: RUN.easing }); }
   if (moved) for (const [id, [li, top]] of places()) if (before.has(id)) { const d = before.get(id)[1] - top; if (Math.abs(d) > 1) move(li, [{ transform: `translateY(${d}px)` }, { transform: 'none' }], { duration: 520 }); }
-  document.querySelectorAll('.mini.q li').forEach(li => { if (li.fresh) { li.fresh = false; if (before.size) move(li, [{ opacity: 0, transform: 'translateY(18px)' }, { opacity: 1, transform: 'none' }], { duration: 420 }); } });
+  if (moved && same && !still()) { const up = $('.panel .scroll'); let n = 0; for (const [li, , at] of before.values()) if (!li.isConnected && at.width && at.bottom > 60 && at.top < innerHeight && n++ < 14) fadeAway(leaveBehind(li, up, at, Object.assign(document.createElement('ul'), { className: 'mini' })), { transform: `translate3d(0,${way * -14}px,0)` }); }
+  const refilled = moved && same && !before.size; document.querySelectorAll('.mini.q li').forEach((li, i) => { if (li.fresh || refilled) { li.fresh = false; if (before.size || same && i < 14) move(li, [{ opacity: 0, transform: 'translateY(18px)' }, { opacity: 1, transform: 'none' }], { duration: 420, delay: before.size ? 0 : i * 16, fill: 'backwards' }); } });
   if (changed) { lastNow = S.now; document.querySelectorAll('.wordfly').forEach(x => x.land()); release(old); }
   if (kept) for (const [was, y] of kept) { const el = was.isConnected || !was.matches('.acts') ? was : $('.lead .acts'); if (!el) continue; const d = y - el.getBoundingClientRect().top; if (el.isConnected && Math.abs(d) > 1) move(el, [{ transform: `translateY(${d}px)` }, { transform: 'none' }], { duration: 620, ...(el.matches('.acts') && { easing: 'cubic-bezier(.6,0,.2,1)' }) }); }
   const me = $('.me'), mark = S.live ? S.me + S.face : ''; me.className = S.live ? 'me face' : 'me join'; me.hidden = !S.live && S.loading; if (me.mark !== mark) { me.mark = mark; S.live ? me.innerHTML = faceOf() : me.textContent = 'Log in'; } me.title = S.live ? S.me : 'Log in with Spotify';
@@ -226,7 +234,7 @@ const fillDevices = () => {
 };
 
 const ACT = {
-  go: v => { if (v === 'top') loadTop(S.range); if (!S.stage) return go({ v }); glide(() => { S.stage = false; go({ v }); }); }, open: (id, el) => { $('#launch').close(); if (LISTS[id]?.kind === 'Top') return ACT.go('top'); const p = LISTS[id]; if (!p) return; fill(id); if (p.tracks.length) know(p.tracks); if (p.kind === 'Album' && p.artists?.[0]) loadDisco(p.artists[0].id, 'album'); const there = view().id === id, to = () => { S.stage = false; there ? paintAll() : go({ v: 'list', id }); }; if (S.stage) return glide(to); if (!there) dive(el, to); },
+  go: v => { if (v === 'top') loadTop(S.range); if (!S.stage) return go({ v }); glide(() => { S.stage = false; go({ v }); }); }, open: (id, el) => { $('#launch').close(); if (LISTS[id]?.kind === 'Top') return ACT.go('top'); const p = LISTS[id]; if (!p) return; fill(id); if (p.tracks.length) know(p.tracks); if (p.kind === 'Album' && p.artists?.[0]) loadDisco(p.artists[0].id, 'album'); if (p.kind === 'Artist') loadDisco(id, p.grp || 'album'); const there = view().id === id, to = () => { S.stage = false; there ? paintAll() : go({ v: 'list', id }); }; if (S.stage) return glide(to); if (!there) dive(el, to); },
   play: (id, ctx) => { $('#launch').close(); if (TRACKS[id].gone) return toast('Spotify can’t play this one'); if (barred(id)) return refuse(id); if (id === S.now && ctx === S.ctx) return ACT.toggle(); bookmark(); play(id, ctx); return out('play', id, ctx); }, toggle: () => { S.playing = !S.playing; render(); out(S.playing ? 'resume' : 'pause'); },
   next: () => {
     const id = S.queue[0], was = S.now; if (!id && S.own && !S.radio && S.repeat !== 'context') tuneTo(was);
@@ -243,7 +251,10 @@ const ACT = {
   },
   stage: () => { if (S.sheet) { leavePanel(); S.sheet = false; $('.app').classList.remove('sheet'); } glide(() => { S.stage = !S.stage; paintAll(); $(S.stage ? '[data-k="stage-x"]' : '[data-k="stage"]')?.focus({ preventScroll: true }); }); },
   mini: () => { S.mini = !S.mini; render(); if (S.mini) { corner(1, 1, true); move($('.minip'), [{ opacity: 0, scale: .92 }, { opacity: 1, scale: 1 }]); } },
-  tab: t => { S.tab = t; render(); }, panel: () => { S.stage ? slideSheet() : slidePanel(() => { S.panel = !S.panel; render(); }); if (!paneOn()) $('[data-k="panel-btn"]').focus({ preventScroll: true }); },
+  tab: t => {
+    if (t === S.tab) return; const order = ['queue', 'recent', 'moments'], d = Math.sign(order.indexOf(t) - order.indexOf(S.tab)) * 18, old = still() ? null : $('.panel .scroll'), at = old?.getBoundingClientRect(), copy = old?.cloneNode(true), top = old?.scrollTop; S.tab = t; render(); const now = $('.panel .scroll'); now.scrollTop = 0; if (!copy) return;
+    copy.style.padding = getComputedStyle(now).padding; const pad = copy.style.padding; leaveBehind(copy, $('.panel'), at).style.padding = pad; fadeAway(copy, { transform: `translate3d(${-d}px,0,0)` }, { duration: 140 }); copy.scrollTop = top; move(now, [{ opacity: 0, transform: `translate3d(${d}px,0,0)` }, { opacity: 1, transform: 'none' }], { duration: 340, delay: 70, fill: 'backwards' });
+  }, panel: () => { S.stage ? slideSheet() : slidePanel(() => { S.panel = !S.panel; render(); }); if (!paneOn()) $('[data-k="panel-btn"]').focus({ preventScroll: true }); },
   back: () => { S.hi--; render(); recall(); }, fwd: () => { S.hi++; render(); recall(); },
   'focus-search': () => { const v = view(); if (S.stage) glide(() => { S.stage = false; go({ v: 'search', q: '' }); }); else if (v.v !== 'search' || v.q || v.tile) go({ v: 'search', q: '' }); else $('.main').scrollTo({ top: 0, behavior: calm.matches ? 'auto' : 'smooth' }); $('#q').value = ''; $('#q').focus(); },
   devices: () => { const d = $('#devices'); if (d.matches(':popover-open')) return d.hidePopover(); d.showPopover(); fillDevices(); d.querySelector('button').focus(); },

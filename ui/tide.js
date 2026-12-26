@@ -30,7 +30,7 @@ function tidePage() {
   const hours = Array(24).fill(0); Object.values(l.days).forEach(x => x.h.forEach((s, i) => { hours[i] += s; })); const best = hours.indexOf(Math.max(...hours)), clockName = h => `${h % 12 || 12} ${h < 12 ? 'AM' : 'PM'}`;
   const week = d.slice(-7).reduce((a, x) => a + x[1], 0), songs = Object.values(l.songs).sort((a, b) => b.n - a.n || b.last - a.last), artists = new Map(); songs.forEach(s => s.ars?.forEach(a => artists.set(a.name, (artists.get(a.name) || 0) + s.n)));
   const star = [...artists].sort((a, b) => b[1] - a[1])[0], ids = songs.slice(0, 6).map(m => known(m)), last = pts[29];
-  LISTS.tide = { id: 'tide', kind: 'Top', name: 'Your tide', tracks: ids };
+  LISTS.tide = { id: 'tide', kind: 'Top', name: 'Your tide', by: 'Alun', cover: 'dawn', tracks: ids };
   return `<section class="tidebox"><div class="hd"><h2>Your tide</h2><p>Last 30 days in Alun</p></div>
     <div class="tidemap"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><path class="t1" d="${curve}V${H}H0z"/><path class="t2" d="${curve}V${H}H0z"/></svg><i class="sun" style="left:${(last[0] / W * 100).toFixed(1)}%;top:${(last[1] / H * 100).toFixed(1)}%"></i><b class="tipday"></b></div>
     <ul class="facts"><li><b>${span(d[29][1])}</b><span>today</span></li><li><b>${span(week)}</b><span>in the last 7 days</span></li><li><b>${many(streak, 'day')}</b><span>in a row</span></li><li><b>${clockName(best)}</b><span>is your high tide</span></li>${star ? `<li><b>${esc(star[0])}</b><span>played the most</span></li>` : ''}</ul>

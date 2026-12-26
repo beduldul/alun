@@ -1,8 +1,8 @@
 Object.assign(I, { gear: '<circle class="l" cx="12" cy="12" r="3"/><path class="l" d="M12 3.500v2.700M12 17.800v2.700M3.500 12h2.700M17.800 12h2.700M6 6l1.900 1.900M16.100 16.100 18 18M18 6l-1.900 1.900M7.900 16.100 6 18"/>' });
 I.leave = '<path class="l" d="M14 4.500h4.500v15H14M4.500 12H15M11.500 8.500 15 12l-3.500 3.500"/>';
 const saveSet = () => store.set('set', SET);
-const stillness = () => document.documentElement.classList.toggle('calm', calm.matches);
-stillness(); quiet.addEventListener('change', stillness);
+const stillness = () => { document.documentElement.classList.toggle('calm', calm.matches); silk.stillness(); };
+stillness(); quiet.addEventListener('change', stillness); silk.dress();
 let startsUp = null;
 const seg = (act, now, o) => `<div class="seg" role="group">${o.map(([v, l]) => `<button data-act="${act}:${v}" data-k="${act}-${v}" aria-pressed="${now === v}">${l}</button>`).join('')}</div>`;
 const flick = (act, on, label) => `<button class="switch" role="switch" data-act="${act}" data-k="${act}" aria-checked="${!!on}" aria-label="${label}"><i></i></button>`;
@@ -12,6 +12,7 @@ PAGES.settings = () => {
   return `<h1>Settings</h1>
   <section class="prefs"><h2>Look</h2><ul>
     ${line3('Colors', 'Day and night can follow the cover of the song.', seg('look', S.mode, [['auto', 'Follow the cover'], ['day', 'Day'], ['night', 'Night']]))}
+    ${line3('Background', 'Silk is moving cloth, dyed in the colors of the cover.', seg('ground', SET.ground, [['sea', 'Sea'], ['silk', 'Silk']]))}
     <li class="wide"><div><b>Font</b><p>Titles, lyrics and everything else change together.</p></div><div class="fonts" role="radiogroup" aria-label="Font">${Object.entries(FONTS).map(([k, [head, , weight, track, , wide = 100]]) => `<button role="radio" data-act="font:${k}" data-k="font-${k}" aria-checked="${k === FONT}"><b style="font-family:${esc(stack(head))};font-weight:${weight};letter-spacing:${track};font-stretch:${wide}%">${esc(idle() ? 'Every song' : parts(TRACKS[S.now].title)[0])}</b><span>${head}</span></button>`).join('')}</div></li>
     ${line3('Lyrics size', '', seg('lyricsize', String(S.lsize), [['0.8', 'Small'], ['1', 'Medium'], ['1.25', 'Large']]))}
     ${line3('Animations', 'Turn this off to keep everything still.', flick('still', !calm.matches, 'Animations'))}</ul></section>
@@ -37,6 +38,7 @@ Object.assign(ACT, {
   },
   lyricsize: v => { S.lsize = +v; store.set('lsize', S.lsize); $('.lyrics').style.setProperty('--ls', S.lsize); gauge(); syncLyrics(true); render(); },
   still: () => { SET.still = !calm.matches; saveSet(); stillness(); render(); },
+  ground: v => { if (v === SET.ground) return; SET.ground = v; saveSet(); silk.dress(); render(); if (v === 'sea') { sky = null; level(); if (S.stage) shimmer(); print(); } },
   explicit: () => { SET.explicit = !SET.explicit; saveSet(); if (!SET.explicit) S.queue = S.queue.filter(playable); render(); if (S.playing && barred(S.now)) ACT.next(); },
   keepon: () => { SET.more = !SET.more; saveSet(); if (!SET.more) S.radio = null; render(); if (SET.more) topUp(); },
   startup: async () => { try { startsUp = await invoke('startup', { on: !startsUp }); } catch { toast('Couldn’t change that setting'); } render(); },
@@ -46,5 +48,5 @@ Object.assign(ACT, {
 });
 if (window.__TAURI__) window.__TAURI__.core.invoke('startup', { on: null }).then(v => { startsUp = v; if (view().v === 'settings') render(); }).catch(() => {});
 
-const ORDERS = [['sleepin:15', 'Sleep in 15 minutes'], ['sleepin:30', 'Sleep in 30 minutes'], ['sleepin:60', 'Sleep in 1 hour'], ['sleepin:song', 'Sleep after this song'], ['seaoff', 'Sea sounds on or off'], ['moment', 'Save this moment'], ['loop', 'Loop a part of this song'], ['next', 'Next song'], ['prev', 'Previous song'], ['toggle', 'Pause or play'], ['shuffle', 'Shuffle on or off'], ['look:day', 'Day colors'], ['look:night', 'Night colors'], ['look:auto', 'Colors follow the cover'], ['playlist:mix-lost', 'Play something forgotten']];
+const ORDERS = [['sleepin:15', 'Sleep in 15 minutes'], ['sleepin:30', 'Sleep in 30 minutes'], ['sleepin:60', 'Sleep in 1 hour'], ['sleepin:song', 'Sleep after this song'], ['seaoff', 'Sea sounds on or off'], ['moment', 'Save this moment'], ['loop', 'Loop a part of this song'], ['next', 'Next song'], ['prev', 'Previous song'], ['toggle', 'Pause or play'], ['shuffle', 'Shuffle on or off'], ['look:day', 'Day colors'], ['look:night', 'Night colors'], ['look:auto', 'Colors follow the cover'], ['ground:silk', 'Silk background'], ['ground:sea', 'Sea background'], ['playlist:mix-lost', 'Play something forgotten'], ['go:blend', 'Blend with a friend'], ['newcollab', 'New collaborative playlist']];
 const orders = key => key.length < 3 ? [] : ORDERS.filter(([a, n]) => n.toLowerCase().split(' ').some((_, i, w) => w.slice(i).join(' ').startsWith(key)) && (!a.startsWith('playlist:') || LISTS[a.slice(9)])).slice(0, 2).map(([a, n]) => [a, idle() ? 'dawn' : TRACKS[S.now].cover, n, 'Command']);

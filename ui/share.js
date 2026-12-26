@@ -27,9 +27,9 @@
   const image = src => new Promise(ok => { if (!src) return ok(null); const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; });
   const free = cv => { cv.remove(); cv.width = cv.height = 0; };
   const chosen = () => pic.lines.slice(pic.from, pic.to + 1);
-  const looks = () => Object.keys(CARD.looks).filter(l => l !== 'words' || pic.show !== 'picture');
+  const looks = () => Object.keys(CARD.looks).filter(l => (l !== 'words' || pic.show !== 'picture') && (l !== 'moon' || !silk.on)).sort((a, b) => silk.on ? 0 : (a === 'silk') - (b === 'silk'));
   const about = id => { const t = TRACKS[id]; if (t) return { title: parts(t.title)[0], by: t.artist, cover: t.cover, url: linkOf(t.ep ? 'episode' : 'track', id), song: !t.ep }; const p = LISTS[id]; return { title: p.name, by: p.by || kindOf(p), cover: p.cover, url: KIND[p.kind] && id !== 'liked' ? linkOf(KIND[p.kind], id) : '' }; };
-  const recipe = () => ({ size: pic.size, show: pic.show, octo: pic.octo, title: pic.title, by: pic.by, words: chosen(), art: pic.art, c: COVERS[pic.cover], p: CARD.tone(COVERS[pic.cover], pic.tone) });
+  const recipe = () => ({ size: pic.size, show: pic.show, octo: pic.octo, title: pic.title, by: pic.by, words: chosen(), art: pic.art, c: COVERS[pic.cover], silk: silk.on, tone: pic.tone, p: CARD.tone(COVERS[pic.cover], pic.tone) });
   const seg = (key, all) => `<div class="seg" role="group">${Object.entries(all).map(([k, v]) => `<button data-photo="${key}:${k}" aria-pressed="${pic[key] === k}">${v}</button>`).join('')}</div>`;
 
   function controls() {
@@ -52,7 +52,7 @@
     const cv = CARD.draw(pic.look, recipe()), old = [...box.children]; pic.canvas = cv; cv.dataset.size = pic.size; box.dataset.size = pic.size; box.append(cv);
     move(cv, [{ opacity: 0, transform: 'scale(.985)' }, { opacity: 1, transform: 'none' }], { duration: 340 }); setTimeout(() => old.forEach(free), still() ? 0 : 350);
   }
-  function redo(all = true) { if (!looks().includes(pic.look)) pic.look = 'cover'; store.set('card', Object.fromEntries(['look', 'size', 'tone', 'octo'].map(k => [k, pic[k]]))); controls(); paper(); if (all) thumbs(); else setup.querySelectorAll('.mini-card').forEach((s, i) => { if (!s.firstChild) s.append(...(kept[i] ? [kept[i]] : [])); }); }
+  function redo(all = true) { if (!looks().includes(pic.look)) pic.look = silk.on ? 'silk' : 'cover'; store.set('card', Object.fromEntries(['look', 'size', 'tone', 'octo'].map(k => [k, pic[k]]))); controls(); paper(); if (all) thumbs(); else setup.querySelectorAll('.mini-card').forEach((s, i) => { if (!s.firstChild) s.append(...(kept[i] ? [kept[i]] : [])); }); }
   let kept = [];
   const change = (all, fn) => { if (!all) kept = [...setup.querySelectorAll('.mini-card')].map(s => s.firstChild); fn(); redo(all); };
 

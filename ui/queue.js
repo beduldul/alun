@@ -1,6 +1,7 @@
 const BLOCK = { songs: {}, artists: {}, ...store.get('block', {}) };
 const barred = id => { const t = TRACKS[id]; return !!t && (!SET.explicit && !!t.ex || !!BLOCK.songs[id] || (t.ars || []).some(a => BLOCK.artists[a.id])); };
 const playable = id => !!TRACKS[id] && !TRACKS[id].gone && !barred(id);
+const thin = keep => { S.qn = S.queue.slice(0, S.qn).filter(keep).length; S.queue = S.queue.filter(keep); };
 const unbar = (kind, id) => { delete BLOCK[kind][id]; store.set('block', BLOCK); render(); };
 
 function refuse(id) {
@@ -133,10 +134,10 @@ Object.assign(I, {
 Object.assign(ACT, {
   unqueue: (i, el) => { const [id] = S.queue.splice(+i, 1); if (+i < S.qn) S.qn--; if (S.remote) S.drop.add(id); render(); },
   clearq: () => { const was = [S.queue, S.qn]; if (S.remote) S.queue.forEach(id => S.drop.add(id)); S.queue = []; S.qn = 0; render(); toast('Queue cleared', 'Undo', () => { [S.queue, S.qn] = was; was[0].forEach(id => S.drop.delete(id)); render(); }); },
-  block: id => { const t = TRACKS[id]; if (BLOCK.songs[id]) { unbar('songs', id); return toast(`${t.title} can play again`); } BLOCK.songs[id] = { name: t.title, by: t.artist }; store.set('block', BLOCK); S.queue = S.queue.filter(x => x !== id); render(); toast(`${t.title} won’t play again`, 'Undo', () => unbar('songs', id)); if (id === S.now && S.playing) ACT.next(); },
-  blockartist: id => { const p = LISTS[id]; if (BLOCK.artists[id]) { unbar('artists', id); return toast(`${p.name} can play again`); } BLOCK.artists[id] = { name: p.name }; store.set('block', BLOCK); S.queue = S.queue.filter(playable); render(); toast(`${p.name} won’t play again`, 'Undo', () => unbar('artists', id)); if (S.playing && barred(S.now)) ACT.next(); },
+  block: id => { const t = TRACKS[id]; if (BLOCK.songs[id]) { unbar('songs', id); return toast(`${t.title} can play again`); } BLOCK.songs[id] = { name: t.title, by: t.artist }; store.set('block', BLOCK); thin(x => x !== id); render(); toast(`${t.title} won’t play again`, 'Undo', () => unbar('songs', id)); if (id === S.now && S.playing) ACT.next(); },
+  blockartist: id => { const p = LISTS[id]; if (BLOCK.artists[id]) { unbar('artists', id); return toast(`${p.name} can play again`); } BLOCK.artists[id] = { name: p.name }; store.set('block', BLOCK); thin(playable); render(); toast(`${p.name} won’t play again`, 'Undo', () => unbar('artists', id)); if (S.playing && barred(S.now)) ACT.next(); },
   unbar: (kind, id) => unbar(kind, id),
-  pin: id => { const on = !pinned(id); flip('.lib li', () => { S.pins = on ? [id, ...S.pins] : S.pins.filter(x => x !== id); store.set('pins', S.pins); store.set('loose', on ? store.get('loose', []).filter(x => x !== id) : [...new Set([...store.get('loose', []), id])]); if (!on && linked().some(x => x.id === id)) { store.set(byMe('linked'), linked().filter(x => x.id !== id)); if (!S.have.has(id)) SIDE.splice(SIDE.indexOf(id), 1); } render(); }); toast(`${LISTS[id].name} ${on ? 'pinned' : 'unpinned'}`); },
+  pin: id => { const on = !pinned(id); flip('.lib li', () => { S.pins = on ? [id, ...S.pins] : S.pins.filter(x => x !== id); store.set('pins', S.pins); store.set('loose', on ? store.get('loose', []).filter(x => x !== id) : [...new Set([...store.get('loose', []), id])]); if (!on && linked().some(x => x.id === id)) { store.set(byMe('linked'), linked().filter(x => x.id !== id)); if (!S.have.has(id) && SIDE.includes(id)) SIDE.splice(SIDE.indexOf(id), 1); } render(); }); toast(`${LISTS[id].name} ${on ? 'pinned' : 'unpinned'}`); },
   alike: async id => { const t = TRACKS[id], mid = 'mix-like-' + id; toast('Finding songs…'); const l = await similar(id).catch(() => []); if (!l.length) return toast('Couldn’t find similar songs'); LISTS[mid] = { id: mid, kind: 'Mix', name: `Like ${parts(t.title)[0]}`, by: 'Alun', note: `Starts from ${t.title} by ${t.artist}`, cover: t.cover, tracks: [id, ...l] }; know(l); ACT.open(mid); },
   savemix: id => { const p = LISTS[id]; edit(null, [...p.tracks], p.name); },
   clone: async id => { const p = LISTS[id]; await fill(id, true); if (p.err) return toast(p.err); if (!p.tracks.length) return toast('There’s nothing to copy'); edit(null, p.tracks.filter(x => !TRACKS[x].gone), `${p.name} copy`.slice(0, 100)); },

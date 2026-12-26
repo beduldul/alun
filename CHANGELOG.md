@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.6.1
+
+- Silk: a second background for the whole app. Moving 3D cloth, dyed in the colors of the cover, that a wave runs through when the song changes. Choose Sea or Silk in Settings. Lyrics, share cards, updates, the mini player and quick search dress up to match
+- Blend with a friend: one playlist from your music and theirs, a match score, and fresh songs every day
+- Collaborative playlists: make one, turn one of your own into one, and see who added what
+- Pin songs to the library and to Home, next to your pinned playlists and albums
+- Songs play again on their own after the connection or Spotify's player drops. You no longer have to quit Alun
+- Fixed the cover that moved up a little after opening a playlist, and the white block that stayed behind on a song
+- Fixed the time bar and the moon jumping back to the start for a moment at the end of a song
+- Fixed the words that jumped on the update screen
+- Queue, library, tabs, buttons and lyrics now glide to their new place instead of appearing or disappearing at once
+- Fixed New releases asking Spotify again and again when Spotify was limiting requests
+- Fixed two titles on top of each other in the mini player after skipping quickly
+- Much lighter on the Mac: the sea uses about a quarter of the processor it did, and next to nothing while the music is paused
+
 ## 0.6.0
 
 - Fonts: choose from 15 in Settings. Titles, lyrics, the mini player and share cards all follow your choice

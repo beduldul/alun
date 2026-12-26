@@ -149,6 +149,11 @@ impl Player {
         !messages.is_empty() && link.as_ref().is_some_and(|l| messages.into_iter().all(|m| l.send(m).is_ok()))
     }
 
+    pub fn revive(&self) {
+        self.stop.notify_waiters();
+        self.wake.notify_one();
+    }
+
     pub async fn rest(&self) -> Option<tokio::sync::MutexGuard<'_, ()>> {
         let gate = tokio::time::timeout(Duration::from_secs(2), self.gate.lock()).await.ok();
         self.halt().await;
@@ -413,6 +418,18 @@ mod tests {
             assert!(p.status().running);
             p.key("b").await.unwrap();
             tokio::time::sleep(Duration::from_millis(600)).await;
+            assert!(p.status().running && starts(&dir) == 2);
+            w.abort();
+        }
+        #[tokio::test]
+        async fn revive_restarts_a_stuck_process() {
+            let (dir, p) = fake("exec sleep 30");
+            p.key("k").await.unwrap();
+            let w = tokio::spawn(p.clone().watch());
+            tokio::time::sleep(Duration::from_millis(500)).await;
+            assert!(p.status().running && starts(&dir) == 1);
+            p.revive();
+            tokio::time::sleep(Duration::from_millis(900)).await;
             assert!(p.status().running && starts(&dir) == 2);
             w.abort();
         }

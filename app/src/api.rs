@@ -4,7 +4,7 @@ use crate::{
 };
 use serde::Serialize;
 use serde_json::Value;
-use std::time::{Duration, SystemTime};
+use std::time::{Duration, Instant, SystemTime};
 use tokio::sync::{Mutex, MutexGuard};
 
 #[derive(Debug, Serialize)]
@@ -25,8 +25,27 @@ struct Session {
     saved: Saved,
 }
 
-pub struct Spotify {
+struct Line {
     http: reqwest::Client,
+    wall: SystemTime,
+    awake: Instant,
+}
+
+impl Line {
+    fn new() -> Self {
+        let http = reqwest::Client::builder().connect_timeout(Duration::from_secs(10)).timeout(Duration::from_secs(30)).pool_idle_timeout(Duration::from_secs(45)).tcp_keepalive(Duration::from_secs(15)).build().expect("HTTP client");
+        Self { http, wall: SystemTime::now(), awake: Instant::now() }
+    }
+
+    fn slept(&self) -> bool {
+        self.wall.elapsed().unwrap_or_default().saturating_sub(self.awake.elapsed()) > Duration::from_secs(20)
+    }
+}
+
+const PATIENCE: Duration = if cfg!(test) { Duration::from_millis(400) } else { Duration::from_secs(12) };
+
+pub struct Spotify {
+    line: std::sync::Mutex<Line>,
     api: String,
     pub accounts: String,
     session: Mutex<Option<Session>>,
@@ -58,8 +77,19 @@ enum Renew {
 
 impl Spotify {
     pub fn new(api: String, accounts: String, store: Store) -> Self {
-        let http = reqwest::Client::builder().connect_timeout(Duration::from_secs(10)).timeout(Duration::from_secs(30)).build().expect("HTTP client");
-        Self { http, api, accounts, session: Mutex::new(None), store }
+        Self { line: std::sync::Mutex::new(Line::new()), api, accounts, session: Mutex::new(None), store }
+    }
+
+    fn http(&self) -> reqwest::Client {
+        let mut line = self.line.lock().unwrap();
+        if line.slept() {
+            *line = Line::new();
+        }
+        line.http.clone()
+    }
+
+    pub fn reconnect(&self) {
+        *self.line.lock().unwrap() = Line::new();
     }
 
     pub async fn session(&self) -> Option<Saved> {
@@ -84,7 +114,7 @@ impl Spotify {
 
     pub async fn exchange(&self, client_id: &str, code: &str, pkce: &Pkce) -> Result<Saved, String> {
         let form = [("grant_type", "authorization_code"), ("code", code), ("redirect_uri", REDIRECT), ("client_id", client_id), ("code_verifier", &pkce.verifier)];
-        let reply = self.http.post(format!("{}/api/token", self.accounts)).form(&form).send().await.map_err(|_| "Couldn’t reach Spotify. Check your connection.")?;
+        let reply = self.http().post(format!("{}/api/token", self.accounts)).form(&form).send().await.map_err(|_| "Couldn’t reach Spotify. Check your connection.")?;
         if !reply.status().is_success() {
             return Err("Spotify refused the login. Check the Client ID and redirect URI.".into());
         }
@@ -111,7 +141,10 @@ impl Spotify {
             return Ok(s.access.clone());
         }
         let form = [("grant_type", "refresh_token"), ("refresh_token", s.saved.refresh.as_str()), ("client_id", s.saved.client_id.as_str())];
-        let reply = self.http.post(format!("{}/api/token", self.accounts)).form(&form).send().await.map_err(|_| Renew::Offline)?;
+        let reply = self.http().post(format!("{}/api/token", self.accounts)).form(&form).timeout(Duration::from_secs(15)).send().await.map_err(|_| {
+            self.reconnect();
+            Renew::Offline
+        })?;
         if matches!(reply.status().as_u16(), 400 | 401) {
             *guard = None;
             self.store.clear();
@@ -138,22 +171,30 @@ impl Spotify {
         }
         let mut rejected: Option<String> = None;
         let mut waits = 0;
+        let mut lost = false;
         loop {
             let token = match self.access(rejected.as_deref()).await {
                 Ok(t) => t,
                 Err(Renew::Offline) => return Reply::only(0),
                 Err(Renew::Refused) => return Reply::only(401),
             };
-            let mut req = self.http.request(method.clone(), format!("{}{path}", self.api)).bearer_auth(&token);
+            let mut req = self.http().request(method.clone(), format!("{}{path}", self.api)).bearer_auth(&token);
             req = match &body {
                 Some(b) => req.json(b),
                 None if method == reqwest::Method::GET => req,
                 None => req.header("Content-Length", "0"),
             };
-            if method != reqwest::Method::GET {
-                req = req.timeout(Duration::from_secs(12));
+            if method != reqwest::Method::GET || !lost {
+                req = req.timeout(PATIENCE);
             }
-            let Ok(reply) = req.send().await else { return Reply::only(0) };
+            let Ok(reply) = req.send().await else {
+                self.reconnect();
+                if method == reqwest::Method::GET && !lost {
+                    lost = true;
+                    continue;
+                }
+                return Reply::only(0);
+            };
             let status = reply.status().as_u16();
             if status == 401 && rejected.is_none() {
                 rejected = Some(token);
@@ -172,7 +213,18 @@ impl Spotify {
                 tokio::time::sleep(Duration::from_millis(400)).await;
                 continue;
             }
-            let body = reply.bytes().await.ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or(Value::Null);
+            let body = match reply.bytes().await {
+                Ok(b) => serde_json::from_slice(&b).unwrap_or(Value::Null),
+                Err(_) if method == reqwest::Method::GET => {
+                    self.reconnect();
+                    if lost {
+                        return Reply::only(0);
+                    }
+                    lost = true;
+                    continue;
+                }
+                Err(_) => Value::Null,
+            };
             return Reply { status, body };
         }
     }
@@ -196,6 +248,7 @@ fn allowed(method: &reqwest::Method, path: &str) -> bool {
 mod tests {
     use super::*;
     use serde_json::json;
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
     use wiremock::{Mock, MockServer, ResponseTemplate, matchers::*};
 
     fn saved() -> Saved {
@@ -245,6 +298,47 @@ mod tests {
         let s = spotify(&server.uri());
         assert_eq!(s.request("GET", "/me", None).await.status, 401);
         assert_eq!(s.session().await, None);
+    }
+    async fn half_dead(old: usize) -> String {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        tokio::spawn(async move {
+            for n in 0.. {
+                let (mut socket, _) = listener.accept().await.unwrap();
+                tokio::spawn(async move {
+                    let mut buf = vec![0; 4096];
+                    for turn in 0.. {
+                        if socket.read(&mut buf).await.unwrap_or(0) == 0 {
+                            return;
+                        }
+                        if n < old && turn > 0 {
+                            std::future::pending::<()>().await;
+                        }
+                        tokio::time::sleep(Duration::from_millis(60)).await;
+                        socket.write_all(b"HTTP/1.1 200 OK\r\ncontent-length: 2\r\n\r\n{}").await.unwrap();
+                    }
+                });
+            }
+        });
+        url
+    }
+    async fn warmed(url: &str) -> Spotify {
+        let s = spotify(url);
+        *s.session.lock().await = Some(Session { access: "a".into(), until: SystemTime::now() + Duration::from_secs(3600), saved: saved() });
+        futures_util::future::join_all((0..4).map(|_| s.request("GET", "/me", None))).await;
+        s
+    }
+    #[tokio::test]
+    async fn recovers_after_one_dead_connection() {
+        let s = warmed(&half_dead(4).await).await;
+        assert_eq!(s.request("GET", "/me", None).await.status, 200);
+        assert_eq!(s.request("PUT", "/me/player/play", None).await.status, 200);
+    }
+    #[tokio::test]
+    async fn opens_new_connections_after_sleep() {
+        let s = warmed(&half_dead(4).await).await;
+        s.line.lock().unwrap().wall -= Duration::from_secs(600);
+        assert_eq!(s.request("PUT", "/me/player/play", None).await.status, 200);
     }
     #[tokio::test]
     async fn offline_keeps_session() {

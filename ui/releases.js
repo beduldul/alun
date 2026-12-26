@@ -13,7 +13,7 @@ async function loadNews(force) {
   const work = async () => { for (let j; bad < 3 && (j = jobs.shift());) { try { (await api(`/artists/${j[0]}/albums?` + new URLSearchParams({ include_groups: j[1], limit: 5 }))).items.filter(Boolean).forEach(a => found.set(a.id, lean(a))); } catch (e) { if (e.status === 0 || e.status === 429 || e.status === 401) bad = 9; else bad++; } await new Promise(r => setTimeout(r, 120)); } };
   await Promise.all([work(), work(), work()]);
   const seen = new Set(), l = [...found.values()].filter(a => Date.now() - new Date(a.release_date) < 200 * 864e5).sort((a, b) => b.release_date.localeCompare(a.release_date)).filter(a => { const k = (a.name + a.artists[0]?.name).toLowerCase(); return !seen.has(k) && seen.add(k); }).slice(0, 80);
-  if (l.length || !bad) { const first = store.get(byMe('seen'), null) == null; NEWS.list = l; NEWS.at = bad ? 0 : Date.now(); store.set(newsKey(), { at: NEWS.at, list: l }); if (first) seenAll(); } else NEWS.list ||= [];
+  const again = bad ? Date.now() - 8 * 36e5 + 10 * 6e4 : Date.now(); if (l.length || !bad) { const first = store.get(byMe('seen'), null) == null; NEWS.list = l; NEWS.at = again; store.set(newsKey(), { at: NEWS.at, list: l }); if (first) seenAll(); } else { NEWS.list ||= []; NEWS.at = again; }
   NEWS.busy = false; NEWS.bad = bad > 0; if (view().v === 'new') { seenAll(); render(); } else settle();
 }
 PAGES.new = () => {

@@ -2,7 +2,7 @@
 
 A light, good-looking music app for your Spotify library. Built with Rust, for Windows and macOS.
 
-The colors, the sea and the sun or moon follow the song that's playing. There are synced lyrics that light up word by word, a quick launcher and a mini player, and the whole app is about 6 MB.
+The colors, the sea and the sun or moon follow the song that's playing. If you'd rather have silk than sea, there's a second background of moving 3D cloth. There are synced lyrics that light up word by word, a quick launcher and a mini player, and the whole app is about 6 MB.
 
 [![Watch the Alun film](docs/img/film-play.webp)](https://beduldul.github.io/alun/#film)
 
@@ -53,11 +53,17 @@ Play a single song and Alun fills the queue with songs like it. It looks them up
 
 Open the lyrics and press **Share**, or right-click any song, album or playlist. Pick one of five designs, a shape for stories or posts, and the lines you want. Then save or copy the picture, or send it to Instagram, WhatsApp, X, Telegram, Threads or Facebook. Alun opens the site in your browser with the song's link filled in where the site allows it. You add the picture there, because none of these sites let another app attach it for you.
 
+## Listen together
+
+**Blend** in the sidebar makes one playlist from your music and a friend's, says how well the two match, and brings new songs every day. You both need Alun. The invite is a public playlist with the 50 songs you play most, so it shows on your Spotify profile until you delete it. Spotify keeps the songs of its own Blends to itself, so Alun can pin and play those but not list them.
+
+**Collaborative playlists** work too. Make one with **+** in the library or turn one of your own into one, and Alun shows who added each song. The invitation itself goes through the Spotify app.
+
 ## Make it yours
 
-Settings has 15 fonts, day and night, and the size of the lyrics. The font you pick is used everywhere, from song titles and lyrics to share cards.
+Settings has two backgrounds, Sea and Silk, 15 fonts, day and night, and the size of the lyrics. The font you pick is used everywhere, from song titles and lyrics to share cards.
 
-Wrapped and Your Top Songs playlists in your library stay at the top of it. Spotify doesn't tell other apps what else you've pinned, so for anything more press **+** in the library, choose **Pin from a Spotify link** and paste the link.
+Right-click a song and choose **Pin song** to keep it in the library and on Home. Wrapped and Your Top Songs playlists stay at the top of the library. Spotify doesn't tell other apps what else you've pinned, so for anything more press **+** in the library, choose **Pin from a Spotify link** and paste the link.
 
 ## Shortcuts
 

@@ -15,7 +15,7 @@ pub struct Radio {
 
 impl Radio {
     pub fn new(api: String) -> Self {
-        let http = reqwest::Client::builder().connect_timeout(Duration::from_secs(5)).timeout(Duration::from_secs(9)).build().expect("HTTP client");
+        let http = reqwest::Client::builder().connect_timeout(Duration::from_secs(5)).timeout(Duration::from_secs(9)).pool_idle_timeout(Duration::from_secs(20)).build().expect("HTTP client");
         Self { http, api }
     }
 

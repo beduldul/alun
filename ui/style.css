@@ -39,7 +39,7 @@ kbd{font:inherit;margin-left:4px;color:var(--ink)}
 .me{width:30px;height:30px;margin-left:6px;border-radius:50%;display:grid;place-items:center;background:var(--acc);color:var(--onacc);font-weight:700}
 .side{grid-area:side;overflow:auto;padding:10px 12px 24px;background:var(--sidebg);scrollbar-width:none}
 .main{grid-area:main;overflow:hidden auto;padding:22px var(--pad) 40px;scrollbar-width:thin;scrollbar-color:var(--hover) transparent}
-.panel{grid-area:panel;overflow:hidden;display:flex;flex-direction:column;min-width:0;background:var(--panelbg)}
+.panel{grid-area:panel;position:relative;overflow:hidden;display:flex;flex-direction:column;min-width:0;background:var(--panelbg)}
 .player{grid-area:bar;display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,1.3fr) minmax(0,1fr);align-items:center;gap:20px;padding:12px 18px;background:var(--barbg)}
 
 .ib{width:34px;height:34px;display:grid;place-items:center;border-radius:9px;color:var(--soft);flex:none;transition:transform .14s var(--ease)}
@@ -107,7 +107,7 @@ section{margin-top:38px}section>h2{margin-bottom:14px}
 .tabs button:not(.ib){padding:6px 0;font-weight:600;color:var(--soft)}
 .tabs [aria-pressed=true]:not(.ib){color:var(--ink)!important;box-shadow:0 2px var(--acc)}
 .tabs .ib{margin-left:auto}
-.scroll{overflow:auto;flex:1;padding:8px 20px 24px;min-width:316px;scrollbar-width:none}
+.scroll{position:relative;overflow:auto;flex:1;padding:8px 20px 24px;min-width:316px;scrollbar-width:none}
 .scroll h3{margin:26px 0 8px}
 .mini{margin:0 -8px}
 .mini button{width:100%;display:flex;gap:12px;align-items:center;padding:7px 8px;border-radius:9px}

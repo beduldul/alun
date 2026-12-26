@@ -17,13 +17,13 @@ async function bring({ type, id }) {
   return make({ id, name: o.title, images: o.thumbnail_url ? [{ url: o.thumbnail_url, width: 300 }] : null, owner: { id: 'spotify', display_name: 'Spotify' }, artists: [], publisher: 'Podcast' });
 }
 function shelve(id) { if (!SIDE.includes(id)) SIDE.splice(1, 0, id); }
-function pinLink() {
+function pinLink(tip = 'In Spotify, open Share on anything you like, such as a Blend or a mix, and copy its link.') {
   ask('Pin from a Spotify link', 'Pin', '', async v => {
     const at = readLink(v); if (!at) return 'That isn’t a link to a playlist, album, artist or podcast.'; let id; try { id = await bring(at); } catch { return 'Couldn’t reach Spotify. Try again.'; } if (!id) return 'Spotify couldn’t find that link.';
     const p = LISTS[id]; if (!S.have.has(id)) store.set(byMe('linked'), [{ ...at, name: p.name, by: p.by, art: COVERS[p.cover].src }, ...linked().filter(x => x.id !== id)].slice(0, 40)); shelve(id); if (!S.pins.includes(id)) ACT.pin(id);
-  }, 'In Spotify, open Share on anything you like, such as your Wrapped playlist, and copy its link.');
+  }, tip);
 }
-async function openLink(text) { const at = readLink(text); if (!at) return false; try { const id = await bring(at); if (id) ACT.open(id); else toast('Spotify couldn’t find that link'); } catch { toast('Couldn’t reach Spotify. Try again.'); } return true; }
+async function openLink(text) { const at = readLink(text); if (!at) return false; try { const id = await bring(at); if (id) welcomeLink(id); else toast('Spotify couldn’t find that link'); } catch { toast('Couldn’t reach Spotify. Try again.'); } return true; }
 function relink() {
   for (const { type, id, name, by, art } of [...linked()].reverse()) { if (!LISTS[id]) ({ playlist: playlistOf, album: albumOf, artist: artistOf, show: showOf })[type]({ id, name, images: /^http/.test(art) ? [{ url: art, width: 300 }] : null, owner: { id: '', display_name: by }, artists: [{ name: by }], publisher: by }); shelve(id); }
 }
@@ -32,9 +32,9 @@ const folderOf = id => folders().find(f => f.ids.includes(id));
 
 const libRow = (id, deep) => { const p = LISTS[id]; return `<li data-id="${id}"${deep ? ' class="deep"' : ''}><button data-act="open:${id}" data-k="s-${id}" title="${esc(p.name)}" ${view().id === id ? 'aria-current="page"' : ''}>${cov(p.cover)}<span class="nm">${S.ctx === id ? `<i class="here">${ic('vol')}</i>` : ''}${pinned(id) ? `<i class="here">${ic('pin')}</i>` : ''}${esc(p.name)}</span><span class="sub">${sub(p)}</span></button></li>`; };
 function libRows(l) {
-  const all = S.lq || S.lf ? [] : folders(), held = new Set(all.flatMap(f => f.ids)), out = l.filter(id => !held.has(id)), top = out.filter(id => fixed(id) || pinned(id));
+  const all = S.lq || S.lf ? [] : folders(), held = new Set(all.flatMap(f => f.ids)), out = l.filter(id => !held.has(id)), top = out.filter(id => fixed(id) || pinned(id)), tunes = S.lf ? [] : tunesNow().filter(id => !S.lq || (TRACKS[id].title + ' ' + TRACKS[id].artist).toLowerCase().includes(S.lq.trim().toLowerCase()));
   const shut = f => { const ids = l.filter(id => f.ids.includes(id)); return `<li data-id="${f.id}" class="fold${f.open ? ' open' : ''}"><button data-act="fold:${f.id}" data-k="s-${f.id}" title="${esc(f.name)}" aria-expanded="${!!f.open}"><span class="cov">${ic('folder')}</span><span class="nm">${esc(f.name)}</span><span class="sub">${ids.length ? many(ids.length, 'item') : 'Empty folder'}</span></button></li>${f.open ? ids.map(id => libRow(id, true)).join('') : ''}`; };
-  return `<ul class="lib ${S.lv}">${top.map(id => libRow(id)).join('')}${all.map(shut).join('')}${out.filter(id => !top.includes(id)).map(id => libRow(id)).join('')}</ul>`;
+  return `<ul class="lib ${S.lv}">${top.map(id => libRow(id)).join('')}${tunes.map(tuneRow).join('')}${all.map(shut).join('')}${out.filter(id => !top.includes(id)).map(id => libRow(id)).join('')}</ul>`;
 }
 
 let asked = null;
@@ -73,8 +73,8 @@ $('#about').addEventListener('click', e => { if (e.target.closest('[data-act]'))
 
 Object.assign(ACT, {
   fold: id => flip('.lib li', () => keepFolders(folders().map(f => f.id === id ? { ...f, open: !f.open } : f))),
-  shelfview: v => { S.lv = v; store.set('shelf', v); render(); document.querySelectorAll('.lib li').forEach((li, i) => { if (i < 24) move(li, [{ opacity: 0, transform: 'scale(.94)' }, { opacity: 1, transform: 'none' }], { duration: 300, delay: i * 14, fill: 'backwards' }); }); },
-  newin: el => menu([{ icon: 'plus', label: 'New playlist', do: () => ACT.newlist() }, { icon: 'folder', label: 'New folder', do: () => newFolder() }, { icon: 'pin', label: 'Pin from a Spotify link', do: () => pinLink() }], el),
+  shelfview: v => { const old = $('.side .lib'), at = old?.getBoundingClientRect(), copy = old && v !== S.lv && !still() && old.cloneNode(true); S.lv = v; store.set('shelf', v); render(); if (copy) fadeAway(leaveBehind(copy, old.parentElement, at), {}, { duration: 170 }); document.querySelectorAll('.lib:not(.going) li').forEach((li, i) => { if (i < 24) move(li, [{ opacity: 0, transform: 'scale(.94)' }, { opacity: 1, transform: 'none' }], { duration: 300, delay: i * 14, fill: 'backwards' }); }); },
+  newin: el => menu([{ icon: 'plus', label: 'New playlist', do: () => ACT.newlist() }, { icon: 'people', label: 'New collaborative playlist', do: () => ACT.newcollab() }, { icon: 'blend', label: 'Blend with a friend', do: () => go({ v: 'blend' }) }, { icon: 'folder', label: 'New folder', do: () => newFolder() }, { icon: 'pin', label: 'Pin from a Spotify link', do: () => pinLink() }], el),
   about: async id => { about(id); $('#about').showModal(); const t = TRACKS[id]; if (t.ep || !t.al || !S.live) return; albumOf({ id: t.al, name: t.album }); await fill(t.al); if ($('#about').open) about(id); },
   queuelist: async (id, first) => { const p = LISTS[id], most = S.free ? 500 : 50; await fill(id, S.free && (p.total || 0) <= 500); const l = shownOf(p).filter(playable); if (!l.length) return toast(p.err || 'Nothing to add here'); await queueUp(l.slice(0, most), null, first); if ((p.total || l.length) > most) toast(`Added the first ${songs(Math.min(most, l.length))}`); },
   saveq: () => { const l = uniq([S.now, ...S.queue]).filter(x => !TRACKS[x].idle && !TRACKS[x].gone); if (l.length) edit(null, l, 'My queue'); },

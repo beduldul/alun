@@ -49,7 +49,7 @@ async function glance() {
   const work = async () => { for (let c; c = todo.shift();) { await c.job; c.seen = true; if (++n % 12 === 0) flip('.huelist li', rehue); } };
   await Promise.all(Array.from({ length: 5 }, work)); MIX.done = true; glancing = false; flip('.huelist li', rehue);
 }
-const rehue = () => { const el = $('.huelist'); if (!el) return; const t = document.createElement('template'); t.innerHTML = hueList(); kids(el, t.content); };
+const rehue = () => { const el = $('.huelist'); if (!el) return; const t = document.createElement('template'), rest = [...document.querySelectorAll('.huebox~*')].map(e => [e, e.getBoundingClientRect().top]); t.innerHTML = hueList(); kids(el, t.content); for (const [e, y] of rest) { const d = y - e.getBoundingClientRect().top; if (Math.abs(d) > 1) move(e, [{ transform: `translate3d(0,${d}px,0)` }, { transform: 'none' }], { duration: 520, easing: RUN.easing }); } };
 let hueRaf = 0;
 document.addEventListener('input', e => { if (e.target.id !== 'hue') return; MIX.hue = +e.target.value; $('.hue .float').style.cssText = floatAt(); hueRaf ||= requestAnimationFrame(() => { hueRaf = 0; rehue(); document.querySelectorAll('.huebox .chip').forEach(c => c.setAttribute('aria-pressed', false)); }); });
 

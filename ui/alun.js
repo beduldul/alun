@@ -39,7 +39,8 @@ function tint(c) {
   pic('--w1', 800, 90, `<path d="${hill(800, 45, 30, 90)}" fill="${p.sea1}"/>`);
   pic('--w2', 1200, 90, `<path d="${hill(1200, 45, 44, 90)}" fill="${p.sea2}"/>`);
   pic('--w3', 700, 100, `<defs><linearGradient id="g" x2="0" y2="1"><stop offset=".1" stop-color="${p.sea1}"/><stop offset="1" stop-color="${p.sea1}" stop-opacity="0"/></linearGradient></defs><path d="${hill(700, 24, 30, 100)}" fill="url(#g)"/>`);
-  if (S.stage) shimmer();
+  if (S.stage && !silk.on) shimmer();
+  silk.dye(c, day);
   pic('--wseek', 24, 12, `<path d="M-12 6q6-7 12 0t12 0 12 0 12 0" fill="none" stroke="${p.acc}" stroke-width="3"/>`);
 }
 
@@ -50,8 +51,8 @@ let diving = null;
 function repage(html, top) {
   const old = $('.view'), main = $('.main'), was = main.scrollTop, from = diving; diving = null;
   if (!lastView || still() || S.stage) { old.innerHTML = old.html = html; main.scrollTop = top; return; }
-  main.querySelector('.parting')?.remove(); const next = old.cloneNode(false), gone = document.createElement('div'); next.className = 'view'; next.removeAttribute('style'); next.innerHTML = next.html = html;
-  gone.className = 'parting'; old.className = 'oldview'; gone.inert = true; old.replaceWith(next); old.style.marginTop = `${-was}px`; gone.append(old); main.append(gone); main.scrollTop = top; gone.style.cssText = `top:${main.scrollTop}px;height:${main.clientHeight}px`;
+  main.querySelector('.parting')?.remove(); const wide = old.offsetWidth, next = old.cloneNode(false), gone = document.createElement('div'); next.className = 'view'; next.removeAttribute('style'); next.innerHTML = next.html = html;
+  gone.className = 'parting'; old.className = 'oldview'; gone.inert = true; old.replaceWith(next); old.style.marginTop = `${-was}px`; old.style.width = `${wide}px`; gone.append(old); main.append(gone); main.scrollTop = top; gone.style.cssText = `top:${main.scrollTop}px;height:${main.clientHeight}px`;
   gone.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, easing: 'ease-in', fill: 'both' }).finished.catch(() => {}).finally(() => gone.remove());
   move(next, [{ opacity: 0, transform: from ? 'translate3d(0,14px,0)' : `translate3d(${S.hi < lastHi ? -22 : 22}px,0,0)` }, { opacity: 1, transform: 'none' }], { duration: 420, delay: 105, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' });
 }
@@ -93,10 +94,11 @@ function reword(old) {
 }
 function glide(fn) {
   if (still()) return fn();
-  const app = $('.app'), was = !!S.stage, sung = !!S.sing, parts = [...PANES, '.stage', '.lyrics'].map($), had = parts.map(seen), rec = was && $('.now .rec').getBoundingClientRect(), from = was && spot($('.now .cov')), slip = () => getComputedStyle($('.now .disc')).transform, tuck = was && slip(), said = was && sayings();
+  const app = $('.app'), was = !!S.stage, sung = !!S.sing, parts = [...PANES, '.stage', '.lyrics'].map($), had = parts.map(seen), rec = was && $('.now .rec').getBoundingClientRect(), from = was && spot($('.now .cov')), slip = () => getComputedStyle($('.now .disc')).transform, tuck = was && slip(), said = was && sayings(), nextUp = was && $('.coming'), nextAt = nextUp && nextUp.getBoundingClientRect();
   const runs = []; clearTimeout(ebbT); ebb = was; app.classList.remove('idle'); app.classList.toggle('hush', was && sung); fn();
   const on = !!S.stage; ebb = was && !on; app.classList.toggle('ebbing', ebb); app.classList.toggle('rising', on && !was); if (on !== was) app.classList.remove('hush');
   if (on === was) {
+    if (nextUp && !nextUp.isConnected && nextAt.width) { const g = leaveBehind(nextUp, $('.now'), nextAt); fadeAway(g, { transform: 'translate3d(14px,0,0)' }, { duration: 220 }); }
     const now = $('.now .rec').getBoundingClientRect(); runs.push(move($('.now .rec'), [{ transformOrigin: '0 0', transform: `translate(${rec.left - now.left}px,${rec.top - now.top}px) scale(${rec.width / now.width})` }, { transformOrigin: '0 0', transform: 'none' }], { duration: 550, easing: DRIFT, fill: 'both' }),
       ...reword(said), move($('.coming'), [{ opacity: 0 }, { opacity: 1 }], { duration: 420, delay: 220, fill: 'both' }), veil($('.lyrics'), had[5], S.sing ? 1 : 0));
   } else {
@@ -121,8 +123,8 @@ const breath = () => new Promise(r => { requestAnimationFrame(() => setTimeout(r
 function soak(els) {
   if (!waves.length) return;
   els ||= spots();
-  for (const w of waves) { const y = w.front(); w.dry = [];
-    for (const [el, b] of els) { if (!b.height || b.bottom < -20 || b.top > innerHeight + 20) continue; const at = b.top + Math.min(b.height, 60) / 2; if ((at - y) * w.way < 0) { mark(el, w.id, true); w.dry.push([at, el]); } else mark(el, w.id, false); } }
+  for (const w of waves) { w.dry = [];
+    for (const [el, b] of els) { if (!b.height || b.bottom < -20 || b.top > innerHeight + 20) continue; const at = b.top + Math.min(b.height, 60) / 2, x = b.left + b.width / 2, y = w.front(x); if ((at - y) * w.way < 0) { mark(el, w.id, true); w.dry.push([at, el, x]); } else mark(el, w.id, false); } }
 }
 function mark(el, id, on) { const l = new Set((el.dataset.dry || '').split(' ').filter(Boolean)); if (l.has(id) === on) return; on ? l.add(id) : l.delete(id); l.size ? el.dataset.dry = [...l].join(' ') : delete el.dataset.dry; }
 
@@ -135,30 +137,39 @@ function crest(p) {
 
 const drain = el => { el.getAnimations({ subtree: true }).forEach(a => a.cancel()); el.querySelectorAll('canvas').forEach(c => { c.width = c.height = 0; }); el.remove(); };
 
-async function surge() {
-  if (still()) { shade = theme(); return paintAll(); }
-  if (!nowCover().ok) { preparing = true; paintAll(); while (!nowCover().ok) await prep(nowCover()); preparing = false; }
-  if (theme() === shade) return paintAll();
-  shade = theme();
-  const cs = getComputedStyle(document.documentElement), id = String(++gen), H = innerHeight, els = spots(), w = { id, way, vars: VARS.map(v => `--${v}:${cs.getPropertyValue('--' + v)}`).join(';'), dry: [] };
-  const past = sea, flow = document.createElement('div'), p = palette(nowCover(), isDay()), top = crest(p); flow.className = 'flow'; mark(past, id, true);
+function flowUp(id) {
+  const H = innerHeight, past = sea, flow = document.createElement('div'), top = crest(palette(nowCover(), isDay())); flow.className = 'flow'; mark(past, id, true);
   sea = newSea(); flow.append(sea); $('.seas').append(flow, top); pieces();
   const o = { duration: 1150, easing: 'cubic-bezier(.36,.12,.3,1)', fill: 'both' }, down = way < 0, from = down ? -H - 556 : H + 20, to = -230, foam = y => ({ transform: down ? `translate3d(0,${y + H + 328}px,0) scaleY(-1)` : `translate3d(0,${y - 108}px,0)` });
   const run = flow.animate([{ transform: `translate3d(0,${from}px,0)` }, { transform: `translate3d(0,${to}px,0)` }], o); run.pause();
   const runs = [run, sea.animate([{ transform: `translate3d(0,${-from}px,0)` }, { transform: `translate3d(0,${-to}px,0)` }], o), top.animate([foam(from), foam(to)], o)];
   runs.slice(1).forEach(a => a.pause());
-  w.front = () => from + (to - from) * (run.effect.getComputedTiming().progress ?? 1) + (down ? H + 518 : -58);
+  return {
+    done: run.finished, front: () => from + (to - from) * (run.effect.getComputedTiming().progress ?? 1) + (down ? H + 518 : -58),
+    start() {
+      top.querySelectorAll('.r1').forEach(x => x.animate([{ transform: 'translate3d(0,0,0)' }, { transform: 'translate3d(-420px,0,0)' }], { duration: 1400, fill: 'both' }));
+      top.querySelectorAll('.r2').forEach(x => x.animate([{ transform: 'translate3d(-640px,0,0)' }, { transform: 'translate3d(0,0,0)' }], { duration: 1500, fill: 'both', easing: 'ease-out' }));
+      top.querySelectorAll('i').forEach(x => { const up = 40 + Math.random() * 80; x.animate([{ transform: 'translate3d(0,30px,0)' }, { transform: `translate3d(${(Math.random() * 60 - 30).toFixed()}px,${-up}px,0)`, easing: 'ease-in' }, { transform: `translate3d(${(Math.random() * 90 - 45).toFixed()}px,60px,0)` }], { duration: 560 + Math.random() * 300, delay: Math.random() * 260, easing: 'ease-out', fill: 'both' }); });
+      runs.forEach(a => a.play());
+    },
+    end() { drain(top); drain(past.closest('.flow') || past); runs.forEach(a => a.cancel()); flow.classList.add('done'); },
+  };
+}
+
+async function surge() {
+  if (still()) { shade = theme(); return paintAll(); }
+  if (!nowCover().ok) { preparing = true; paintAll(); while (!nowCover().ok) await prep(nowCover()); preparing = false; }
+  if (theme() === shade) return paintAll();
+  shade = theme();
+  const cs = getComputedStyle(document.documentElement), id = String(++gen), els = spots(), w = { id, way, dry: [], vars: VARS.map(v => `--${v}:${cs.getPropertyValue('--' + v)}`).join(';') };
+  const flow = silk.on ? silk.wave(nowCover(), isDay(), way) : flowUp(id); w.front = flow.front;
   waves.push(w); soak(els); dryRules(); await breath(); const root = document.documentElement; root.classList.add('turning'); paintAll(); breath().then(() => root.classList.remove('turning'));
   await Promise.race([Promise.all(pics.splice(0)), new Promise(r => setTimeout(r, 120))]);
-  top.querySelectorAll('.r1').forEach(x => x.animate([{ transform: 'translate3d(0,0,0)' }, { transform: 'translate3d(-420px,0,0)' }], { duration: 1400, fill: 'both' }));
-  top.querySelectorAll('.r2').forEach(x => x.animate([{ transform: 'translate3d(-640px,0,0)' }, { transform: 'translate3d(0,0,0)' }], { duration: 1500, fill: 'both', easing: 'ease-out' }));
-  top.querySelectorAll('i').forEach(x => { const up = 40 + Math.random() * 80; x.animate([{ transform: 'translate3d(0,30px,0)' }, { transform: `translate3d(${(Math.random() * 60 - 30).toFixed()}px,${-up}px,0)`, easing: 'ease-in' }, { transform: `translate3d(${(Math.random() * 90 - 45).toFixed()}px,60px,0)` }], { duration: 560 + Math.random() * 300, delay: Math.random() * 260, easing: 'ease-out', fill: 'both' }); });
-  runs.forEach(a => a.play());
-  let going = true; (function pass() { const y = w.front(); w.dry = w.dry.filter(([at, el]) => (at - y) * w.way < 0 || (mark(el, id, false), false)); if (going) requestAnimationFrame(pass); })();
-  await Promise.race([run.finished, new Promise(r => setTimeout(r, 1600))]).catch(() => {});
+  flow.start();
+  let going = true; (function pass() { w.dry = w.dry.filter(([at, el, x]) => (at - w.front(x)) * w.way < 0 || (mark(el, id, false), false)); if (going) requestAnimationFrame(pass); })();
+  await Promise.race([flow.done, new Promise(r => setTimeout(r, 1700))]).catch(() => {});
   going = false; waves.splice(waves.indexOf(w), 1);
-  document.querySelectorAll(`[data-dry~="${id}"]`).forEach(el => mark(el, id, false)); drain(top); drain(past.closest('.flow') || past);
-  runs.forEach(a => a.cancel()); flow.classList.add('done');
+  document.querySelectorAll(`[data-dry~="${id}"]`).forEach(el => mark(el, id, false)); flow.end();
   if (later && !waves.length) render();
 }
 
@@ -176,6 +187,8 @@ function release(list) {
     const { img, copy: c } = o, el = document.querySelector(o.s + ':not(.going)'); if (!img) { c.style.left = o.x + o.dx + 'px'; c.style.top = o.y + o.dy + 'px'; }
     const late = img && el && !el.complete, fade = c.animate(img ? [{ opacity: 1 }, { opacity: 0 }] : [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: `translate3d(0,${way * -20}px,0)` }], { duration: img ? 620 : 230, easing: img ? 'ease-in-out' : 'cubic-bezier(.4,0,.8,.6)', fill: 'both' }); fade.finished.catch(() => {}).finally(() => c.remove());
     if (late) { fade.pause(); Promise.race([el.decode().catch(() => {}), new Promise(r => setTimeout(r, 1500))]).then(() => fade.play()); }
+    if (el && img && o.s === '.now .cov') { const y = o.at.top - el.getBoundingClientRect().top; if (Math.abs(y) > 1) move(o.up, [{ transform: `translate3d(0,${y}px,0)` }, { transform: 'none' }], { duration: 560, easing: DRIFT, composite: 'add' }); }
+    if (el && img && o.s === '.coming .cov') { const b = el.getBoundingClientRect(), x = o.at.left - b.left, y = o.at.top - b.top; if (Math.abs(x) + Math.abs(y) > 1) for (const n of [el, c]) move(n, [{ transform: `translate3d(${x}px,${y}px,0)` }, { transform: 'none' }], { duration: 560, composite: 'add' }); }
     if (el && !img) move(el, [{ opacity: 0, transform: `translate3d(0,${way * 24}px,0)` }, { opacity: 1, transform: 'none' }], { duration: 560, delay: 150 + 30 * n++, fill: 'backwards' });
   }
   const had = new Set((list || []).map(o => o.s)); if (list) for (const s of ['.lead .feat', '.now .feat']) { const el = had.has(s) ? null : document.querySelector(s + ':not(.going)'); if (el) move(el, [{ opacity: 0 }, { opacity: 1 }], { duration: 420, delay: 240, fill: 'backwards' }); }
@@ -183,13 +196,16 @@ function release(list) {
 }
 
 let landing = null;
+const resting = el => { const b = el.getBoundingClientRect(), m = new DOMMatrix(getComputedStyle($('.view')).transform); return new DOMRect(b.x - m.e, b.y - m.f, b.width, b.height); };
+const headsNow = () => still() || S.stage ? [] : [...document.querySelectorAll('.view .hero>.rec,.view .hero>div>*')].map(el => [el, el.getBoundingClientRect().top]);
+const keepHeads = list => { for (const [el, top] of list) { const d = el.isConnected ? top - el.getBoundingClientRect().top : 0; if (Math.abs(d) > .5) move(el, [{ transform: `translate3d(0,${d}px,0)` }, { transform: 'none' }], { duration: 420, composite: 'add' }); } };
 function dive(el, fn) {
   const from = el?.querySelector?.('img.cov'); landing?.(); diving = from || null; if (!from || still()) { fn(); diving = null; return; }
   const a = from.getBoundingClientRect(), seen = a.top > 40 && a.bottom < $('.player').getBoundingClientRect().top + 30, r = parseFloat(getComputedStyle(from).borderRadius) || 0, src = from.src; fn(); diving = null;
-  const to = seen && $('.hero .cov'); if (!to) return; const b = to.getBoundingClientRect(), k = a.width / b.width, big = parseFloat(getComputedStyle(to).borderRadius) || 0, f = document.createElement('div'), o = { duration: 560, easing: DRIFT, fill: 'both' };
+  const to = seen && $('.view .hero .cov'); if (!to) return; const b = resting(to), k = a.width / b.width, big = parseFloat(getComputedStyle(to).borderRadius) || 0, f = document.createElement('div'), o = { duration: 560, easing: DRIFT, fill: 'both' };
   f.className = 'dart'; f.style.cssText = `left:${b.left}px;top:${b.top}px;width:${b.width}px;height:${b.height}px`; f.innerHTML = `<img alt="" src="${esc(src)}" style="border-radius:${r / k}px"><img alt="" src="${esc(to.src)}" style="border-radius:${big}px">`; document.body.append(f);
   if (from.closest('.parting')) from.style.opacity = 0; const disc = to.parentElement.querySelector('.disc'), hide = to.animate([{ opacity: 0 }, { opacity: 0 }], { duration: 9e5 }), wait = disc?.animate([{ opacity: 0 }, { opacity: 0, offset: .7 }, { opacity: 1 }], { duration: 640 });
-  const end = landing = () => { if (landing === end) landing = null; hide.cancel(); wait?.finish(); f.remove(); };
+  const end = landing = () => { if (landing === end) landing = null; const c = to.isConnected && to.getBoundingClientRect(), x = b.left - c?.left, y = b.top - c?.top; if (c && Math.abs(x) + Math.abs(y) > .5) move(to.parentElement, [{ transform: `translate3d(${x}px,${y}px,0)` }, { transform: 'none' }], { duration: 420, composite: 'add' }); hide.cancel(); wait?.finish(); f.remove(); };
   f.lastChild.animate([{ opacity: 0 }, { opacity: 1 }], o); f.animate([{ transform: `translate3d(${a.left - b.left}px,${a.top - b.top}px,0) scale(${k})`, transformOrigin: '0 0' }, { transform: 'none', transformOrigin: '0 0' }], o).finished.catch(() => {}).finally(end);
 }
 
@@ -212,6 +228,7 @@ function alunHome() {
   <button class="peek" data-act="sing" data-k="peek" aria-label="Open lyrics"></button>`;
   return `${hero}
   <ul class="quick">${quickOnes().map(id => `<li data-id="${id}"><button data-act="open:${id}" data-k="q-${id}">${cov(LISTS[id].cover)}<span class="nm">${esc(LISTS[id].name)}</span></button></li>`).join('')}</ul>
+  ${tuneShelf()}
   ${a.length ? `<section><h2>Recently played</h2><ul class="recent">${a.map(card).join('')}</ul></section>` : ''}
   ${mixRow()}
   ${HOME.top?.length ? `<section><div class="hd"><h2>Songs you play most</h2><button class="morebtn" data-act="go:top" data-k="top-all">Show all</button></div><ul class="pick">${HOME.top.slice(0, 9).map(x => pick(x, 'top-short_term')).join('')}</ul></section>` : ''}
@@ -237,30 +254,35 @@ pieces(); addEventListener('resize', pieces);
 let sky = null, bar = null;
 const SLIDE = { '.run': x => x - 100, '.run>span': x => 100 - x, '.left': x => x, '.knob': x => x }, across = x => ({ transform: `translate3d(${x}%,0,0)` });
 function flowBar() {
-  const box = $('.player .track'); if (!box) return; const t = TRACKS[S.now], none = idle(), sec = t.sec, at = none ? 0 : Math.min(S.pos, sec), key = [S.now, sec].join(), held = $('#seek').matches(':active') || !!scratch, on = !none && S.playing && !clock.wait && !document.hidden && !held;
+  const box = $('.player .track'); if (!box) return; const t = TRACKS[S.now], none = idle(), sec = t.sec, at = none ? 0 : Math.min(S.pos, sec), key = [S.now, sec].join(), held = $('#seek').matches(':active') || !!scratch, on = !none && S.playing && !clock.wait && !document.hidden && !held && at < sec - .06;
   const fresh = bar?.box !== box || bar.key !== key || !bar.knob.isConnected, was = bar && fresh && bar.box === box ? bar.runs[0].currentTime / 1000 / bar.sec : fresh ? null : bar.runs[0].currentTime / 1000 / sec;
-  if (fresh) { bar?.runs.forEach(a => a.cancel()); bar = { box, key, sec, knob: box.querySelector('.knob'), runs: Object.entries(SLIDE).map(([q, f]) => box.querySelector(q).animate([across(f(0)), across(f(100))], { duration: sec * 1000, fill: 'both' })) }; bar.runs.forEach(a => { a.pause(); a.currentTime = at * 1000; }); }
+  if (fresh) { bar?.runs.forEach(a => a.cancel()); bar = { box, key, sec, wide: box.offsetWidth, knob: box.querySelector('.knob'), runs: Object.entries(SLIDE).map(([q, f]) => box.querySelector(q).animate([across(f(0)), across(f(100))], { duration: sec * 1000, fill: 'both' })) }; bar.runs.forEach(a => { a.pause(); a.currentTime = at * 1000; }); }
   const slip = at - bar.runs[0].currentTime / 1000, far = fresh ? was != null : held || !on ? Math.abs(slip) > .02 : Math.abs(slip) > 1.4;
   if (far) { bar.runs.forEach(a => { a.currentTime = at * 1000; }); const d = (was - at / sec) * 100; if (!held && !still() && Math.abs(d) > .4) Object.entries(SLIDE).forEach(([q, f]) => box.querySelector(q).animate([across((f(1) - f(0)) * d), across(0)], { duration: 420, easing: DRIFT, composite: 'add' })); }
-  const rate = far || Math.abs(slip) < .08 ? 1 : clamp(1 + slip / 1.5, .3, 2);
+  bar.tug = on && !far && Math.abs(slip) >= .08 && (bar.tug || Math.abs(slip) * bar.wide / sec > 1); const rate = bar.tug ? clamp(1 + slip / 1.5, .3, 2) : 1;
   for (const a of bar.runs) { if (a.playbackRate !== rate) a.updatePlaybackRate(rate); if (on ? a.playState !== 'running' : a.playState === 'running') on ? a.play() : a.pause(); }
 }
+function flowTo(pace) {
+  for (const i of sea.querySelectorAll('.lv i,.lv u')) {
+    const a = i.getAnimations()[0], was = i.flow === a ? i.pace : 1; if (!a || was === pace || a.currentTime == null) continue;
+    const d = a.effect.getTiming().duration, to = d * was / pace, at = a.currentTime / d; a.effect.updateTiming({ duration: to }); a.currentTime = at * to; i.flow = a; i.pace = pace;
+  }
+}
 function level(leap) {
-  flowBar();
+  flowBar(); if (silk.on) return silk.settle();
   const sec = TRACKS[S.now].sec, key = [S.now, sec, innerWidth, innerHeight, gen].join(), els = [sea.querySelector('.lv'), sea.querySelector('.orb')], lane = sea.querySelector('.lane'), at = Math.min(S.pos, sec) * 1000;
   if (sky?.key !== key) {
     if (sky?.sea === sea) sky.runs.forEach(a => a.cancel());
     const o = { duration: sec * 1000, fill: 'both', easing: 'linear' }, arc = Array.from({ length: 25 }, (_, i) => { const p = i / 24; return { transform: `translate3d(${(innerWidth * (.06 + p * .82)).toFixed(2)}px,${(innerHeight * (.62 - Math.sin(p * Math.PI) * .56)).toFixed(2)}px,0)` }; });
     sky = { key, sea, runs: [els[0].animate([{ transform: 'translate3d(0,-13%,0)' }, { transform: 'translate3d(0,-79%,0)' }], o), els[1].animate(arc, o), lane.animate(arc.map((_, i) => ({ transform: `translate3d(${(innerWidth * (.06 + i / 24 * .82)).toFixed(2)}px,0,0)`, opacity: .3 + .7 * Math.sin(i / 24 * Math.PI) })), o)] }; sky.runs.forEach(a => { a.pause(); a.currentTime = at; }); leap = false;
   }
-  const slip = at - sky.runs[0].currentTime, near = Math.abs(slip) < (leap ? 1500 : 4000), drag = near && Math.abs(slip) > 120 ? +clamp(1 + slip / 5000, .4, 1.8).toFixed(1) : 1;
+  const slip = at - sky.runs[0].currentTime, near = Math.abs(slip) < (leap ? 1500 : 4000), going = S.playing && !document.hidden && at < sec * 1000 - 60; sky.tug = going && near && Math.abs(slip) > 120 && (sky.tug || Math.abs(slip) > 700); const drag = sky.tug ? +clamp(1 + slip / 2000, .4, 1.8).toFixed(1) : 1;
   for (const a of sky.runs) if (a.playbackRate !== drag) a.updatePlaybackRate(drag);
   if (!near) {
     const was = els.map(e => e.getBoundingClientRect()); sky.runs.forEach(a => { a.currentTime = at; }); els.forEach(e => e.glide?.cancel());
     if (!scratch && !calm.matches) els.forEach((e, i) => { const b = e.getBoundingClientRect(); e.glide = e.parentElement.animate([{ transform: `translate3d(${was[i].left - b.left}px,${was[i].top - b.top}px,0)` }, { transform: 'none' }], { duration: 900, easing: EASE }); });
   }
-  const pace = S.playing ? 1 : .45; for (const i of sea.querySelectorAll('.lv i,.lv u')) { const a = i.getAnimations()[0]; if (a && a.playbackRate !== pace) a.updatePlaybackRate(pace); }
-  for (const a of sky.runs) if (S.playing && !document.hidden ? a.playState !== 'running' : a.playState === 'running') S.playing && !document.hidden ? a.play() : a.pause();
+  flowTo(S.playing ? 1 : .45); for (const a of sky.runs) if (going ? a.playState !== 'running' : a.playState === 'running') going ? a.play() : a.pause();
 }
 document.addEventListener('visibilitychange', () => level());
 
@@ -288,7 +310,17 @@ function alunKey(e) {
 
 const LIT = '.lib li,.tracks li,.mini li', cursor = { x: -1, y: -1 };
 const roll = { on: false, t: 0, end() { roll.on = false; relight(); } };
-let lit = null, lightRaf = 0; const unlight = () => { lit?.style.setProperty('--ho', 0); lit = null; };
+let lit = null, lightRaf = 0;
+const within = (run, at) => at[0] + (at[1] - at[0]) * (run?.effect?.getComputedTiming().progress ?? 1);
+function beam(ul, y, h, on) {
+  const b = ul.beam ||= { y: [0, 0], h: [0, 0], o: [0, 0] }, o = within(b.fade, b.o), cold = o < .02, long = calm.matches ? 1 : 260, by = (frames, duration, easing) => ul.animate(frames, { pseudoElement: '::before', duration, easing, fill: 'both' });
+  if (y != null && (cold || b.y[1] !== y || b.h[1] !== h)) {
+    const from = cold ? y : within(b.slide, b.y), tall = cold ? h : within(b.slide, b.h), was = b.slide; b.y = [from, y]; b.h = [tall, h];
+    b.slide = by([{ transform: `translate3d(0,${from}px,0)`, height: `${tall}px` }, { transform: `translate3d(0,${y}px,0)`, height: `${h}px` }], long, EASE); was?.cancel();
+  }
+  if (b.o[1] !== on) { const was = b.fade; b.o = [o, on]; b.fade = by([{ opacity: o }, { opacity: on }], calm.matches ? 1 : 200, 'ease'); was?.cancel(); }
+}
+const unlight = () => { if (lit) beam(lit, null, null, 0); lit = null; };
 function relight() {
   if (roll.on || dq?.on) return; const li = cursor.x < 0 ? null : document.elementFromPoint(cursor.x, cursor.y)?.closest(LIT); li && !li.closest('.parting') ? glow(li) : unlight();
 }
@@ -296,7 +328,7 @@ const relightSoon = () => { if (lit || cursor.x >= 0) lightRaf ||= requestAnimat
 document.addEventListener('scroll', e => { if (!e.target.matches?.('.side,.main,.scroll')) return; if (!roll.on) { roll.on = true; unlight(); ghost.hide(); } clearTimeout(roll.t); roll.t = setTimeout(roll.end, 110); }, { capture: true, passive: true });
 function glow(li) {
   const ul = li.parentElement; if (lit !== ul) { unlight(); lit = ul; }
-  const y = li.offsetTop, h = li.offsetHeight, cold = ul.style.getPropertyValue('--ho') !== '1'; if (cold) ul.classList.add('snap'); ul.style.setProperty('--hy', y + 'px'); ul.style.setProperty('--hh', h + 'px'); if (cold) { void getComputedStyle(ul, '::before').transform; ul.classList.remove('snap'); } ul.style.setProperty('--ho', 1);
+  beam(ul, li.offsetTop, li.offsetHeight, 1);
 }
 document.addEventListener('pointerover', e => {
   if (roll.on) return; const li = e.target.closest(LIT); li ? glow(li) : unlight();
@@ -383,4 +415,4 @@ document.addEventListener('pointermove', e => {
 
 const drift = { x: 0, y: 0, tx: 0, ty: 0, raf: 0,
   run() { if (this.raf) return; let last = performance.now(); const step = t => { const f = 1 - Math.exp(-Math.min(.05, (t - last) / 1000) * 6); last = t; this.x += (this.tx - this.x) * f; this.y += (this.ty - this.y) * f; sea.querySelector('.sky').style.transform = `translate3d(${this.x.toFixed(2)}px,${this.y.toFixed(2)}px,0)`; this.raf = Math.hypot(this.tx - this.x, this.ty - this.y) > .05 ? requestAnimationFrame(step) : 0; }; this.raf = requestAnimationFrame(step); } };
-document.addEventListener('pointermove', e => { if (calm.matches || !S.stage || isDay()) return; drift.tx = (.5 - e.clientX / innerWidth) * 26; drift.ty = (.5 - e.clientY / innerHeight) * 16; drift.run(); }, { passive: true });
+document.addEventListener('pointermove', e => { if (calm.matches || !S.stage || silk.on || isDay()) return; drift.tx = (.5 - e.clientX / innerWidth) * 26; drift.ty = (.5 - e.clientY / innerHeight) * 16; drift.run(); }, { passive: true });

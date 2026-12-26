@@ -103,6 +103,16 @@ fn player_send(command: String, args: Value, player: State<'_, Arc<Player>>) -> 
     player.send(&command, &args)
 }
 
+#[tauri::command]
+fn reconnect(spotify: State<'_, Spotify>) {
+    spotify.reconnect();
+}
+
+#[tauri::command]
+fn player_revive(player: State<'_, Arc<Player>>) {
+    player.revive();
+}
+
 fn client(service: String) -> Spotify {
     #[cfg(debug_assertions)]
     if let Ok(url) = std::env::var("ALUN_FAKE") {
@@ -384,6 +394,8 @@ pub fn run() {
             player_install,
             player_key,
             player_send,
+            player_revive,
+            reconnect,
             radio::alike,
             shell::now,
             shell::mini,

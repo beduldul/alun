@@ -108,14 +108,14 @@ const showOf = s => list0({ id: s.id, kind: 'Podcast', name: s.name, by: s.publi
   let f = s; if (!s.images) { f = await api('/shows/' + s.id); showOf(f); } const r = await api(`/shows/${s.id}/episodes?limit=50&offset=${off}`);
   return { ids: r.items.map(e => e ? episode(e, f) : blank('Episode')), n: r.items.length, next: r.next, total: r.total }; } });
 let ME = null;
-const playlistOf = p => { const own = p.owner?.id === ME.id || p.collaborative;
-  return list0({ id: p.id, kind: 'Playlist', name: p.name || 'Untitled', by: p.owner?.display_name || 'Spotify', note: plain(p.description), pub: !!p.public, cover: cover(p.id, p.images), own, total: (p.items || p.tracks)?.total, get: async off => {
-    const r = await api(`/playlists/${p.id}/items?limit=50&offset=${off}&additional_types=track,episode`), at = {}, ids = r.items.map(i => { const x = i.item || i.track, id = track(x) || blank(x?.name || 'Unavailable song'); if (i.added_at) at[id] = i.added_at; return id; });
-    return { ids, at, n: r.items.length, next: r.next, total: r.total }; } }); };
+const playlistOf = p => { const chief = p.owner?.id === ME.id, own = chief || p.collaborative;
+  return list0({ boss: chief, collab: !!p.collaborative, snap: p.snapshot_id, id: p.id, kind: 'Playlist', name: p.name || 'Untitled', by: p.owner?.display_name || 'Spotify', note: plain(p.description), pub: !!p.public, cover: cover(p.id, p.images), own, total: (p.items || p.tracks)?.total, get: async off => {
+    const r = await api(`/playlists/${p.id}/items?limit=50&offset=${off}&additional_types=track,episode`), at = {}, from = {}, ids = r.items.map(i => { const x = i.item || i.track, id = track(x) || blank(x?.name || 'Unavailable song'); if (i.added_at) at[id] = i.added_at; if (p.collaborative) from[id] = i.added_by?.id === p.owner?.id && !chief ? p.owner.display_name || added(i.added_by) : added(i.added_by); return id; });
+    return { ids, at, from, n: r.items.length, next: r.next, total: r.total }; } }); };
 async function loadDisco(aid, g, more) {
-  if (!S.live || !aid) return; const d = DISCO[aid + g] ||= { ids: [], off: 0 }; if (d.busy || d.done || (d.off && !more)) return; d.busy = true;
-  try { const r = await api(`/artists/${aid}/albums?` + new URLSearchParams({ include_groups: g, limit: 10, offset: d.off })); d.ids = uniq([...d.ids, ...r.items.filter(Boolean).map(albumOf)]); d.off += r.items.length; d.done = !r.next; } catch { d.done = true; }
-  d.busy = false; if (view().v === 'list') settle(); if (!d.ids.length && g === 'album' && !LISTS[aid]?.grp && LISTS[aid]) { LISTS[aid].grp = 'single'; loadDisco(aid, 'single'); }
+  if (!S.live || !aid) return; const d = DISCO[aid + g] ||= { ids: [], off: 0 }; if (d.failed && performance.now() - d.failed > 15000) d.done = d.failed = false; if (d.busy || d.done || (d.off && !more)) return; d.busy = true;
+  try { const r = await api(`/artists/${aid}/albums?` + new URLSearchParams({ include_groups: g, limit: 10, offset: d.off })); d.ids = uniq([...d.ids, ...r.items.filter(Boolean).map(albumOf)]); d.off += r.items.length; d.done = !r.next; } catch (e) { d.done = true; d.failed = e.status !== 404 && performance.now(); }
+  d.busy = false; if (view().v === 'list') settle(); if (!d.ids.length && !d.failed && g === 'album' && !LISTS[aid]?.grp && LISTS[aid]) { LISTS[aid].grp = 'single'; loadDisco(aid, 'single'); }
 }
 async function loadTop(r) {
   if (!S.live || TOPS[r]) return;
@@ -138,10 +138,10 @@ async function loadSpotify() {
   S.liked = new Set(); S.asked = new Set(); S.me = name; S.face = [...(me.images || [])].sort((a, b) => (b.width || 0) - (a.width || 0))[0]?.url || ''; const first = saved && likes(saved);
   list0({ id: 'liked', kind: 'Playlist', name: 'Liked songs', by: name, cover: 'liked', total: first?.total, tracks: first?.ids || [], at: first?.at || {}, off: first?.n || 0, done: !!first && !first.next, get: async off => likes(await api('/me/tracks?limit=50&offset=' + off)) });
   const pl = (lists?.items || []).filter(Boolean).map(playlistOf), al = (albums?.items || []).map(i => albumOf(i.album)), ar = (artists?.items || []).map(artistOf), fo = (follows?.artists?.items || []).map(artistOf), sh = (shows?.items || []).map(i => showOf(i.show));
-  const top = uniq((tops?.items || []).map(t => track(t))); if (tops && artists) TOPS.short_term = { tracks: top, artists: ar }; if (top.length) LISTS['top-short_term'] = { id: 'top-short_term', kind: 'Top', name: 'Your top songs', tracks: top };
+  const top = uniq((tops?.items || []).map(t => track(t))); if (tops && artists) TOPS.short_term = { tracks: top, artists: ar }; if (top.length) LISTS['top-short_term'] = { id: 'top-short_term', kind: 'Top', name: 'Your top songs', by: 'Spotify', cover: 'dawn', tracks: top };
   const rec = uniq((recent?.items || []).map(i => track(i.track))), ctx = uniq((recent?.items || []).map(i => ctxOf(i.context))).filter(id => LISTS[id]);
   const q = uniq((queue?.queue || []).map(t => track(t))), now = track(queue?.currently_playing) || rec[0] || LISTS.liked.tracks[0] || 'none';
-  SIDE.splice(0, SIDE.length, 'liked', ...uniq([...pl, ...al, ...fo, ...sh])); S.have = new Set(SIDE); S.played = ctx; relink();
+  SIDE.splice(0, SIDE.length, 'liked', ...uniq([...pl, ...al, ...fo, ...sh])); S.have = new Set(SIDE); S.played = ctx; relink(); recallPins(); setTimeout(() => freshen().catch(() => {}), 25000);
   HOME.quick = uniq(['liked', ...ctx, ...pl, ...al]).slice(0, 8); HOME.top = top;
   HOME.rows = [['', '', uniq([...ctx, ...pl]).slice(0, 6)], ['', '', ar.slice(0, 7)], ['', '', al.slice(0, 12)]];
   Object.assign(S, { live: true, loading: false, panel: wide(), device: window.speaker ? window.speaker.label : S.device, now, playing: false, pos: 0, queue: q.length ? q.slice(0, 20) : LISTS.liked.tracks.filter(x => x !== now).slice(0, 20), recent: rec.filter(x => x !== now), hist: [{ v: 'home' }], hi: 0, ctx: null, res: null });
@@ -166,12 +166,12 @@ async function fill(id, all, more) {
   const need = () => !p.done && p.tracks.length < 5000;
   p.busy = (async () => { do {
     const first = !p.tracks.length;
-    try { const r = await p.get(p.off || 0); p.off = (p.off || 0) + (r.n || 0); p.tracks.push(...r.ids); if (r.total != null) p.total = r.total; if (r.at) Object.assign(p.at ||= {}, r.at); p.done = !r.next; if (view().id === id || S.ctx === id || id === 'liked') know(r.ids); }
+    try { const r = await p.get(p.off || 0); p.off = (p.off || 0) + (r.n || 0); p.tracks.push(...r.ids); if (r.total != null) p.total = r.total; if (r.at) Object.assign(p.at ||= {}, r.at); if (r.from) Object.assign(p.from ||= {}, r.from); p.done = !r.next; if (view().id === id || S.ctx === id || id === 'liked') know(r.ids); }
     catch (e) { p.done = true; p.again = e.status !== 403 && e.status !== 404; if (first) p.err = calmly(e); else if (view().id === id) toast(calmly(e)); }
     if (view().id === id) { if (first) enter(); render(); } else if (!first) settle();
   } while (all && need()); })(); await p.busy; p.busy = null;
   if (view().id === id) rewin();
-  const uri = KIND[p.kind] && id !== 'liked' && !mine(p) && !S.have.has(id) && !p.asked && uriList(p);
+  const uri = KIND[p.kind] && id !== 'liked' && !boss(p) && !S.have.has(id) && !p.asked && uriList(p);
   if (uri) { p.asked = true; api('/me/library/contains?' + new URLSearchParams({ uris: uri })).then(([yes]) => { if (yes) { S.have.add(id); render(); } }).catch(() => {}); }
 }
 let searchT, seq = 0;
@@ -251,14 +251,14 @@ function adopt(p, lag) {
   if (goal) {
     if (id !== S.now && (id === lastHeard || id === goal.back.now || !goal.soft && (now < goal.from + 2500 || S.recent.slice(0, 8).includes(id) || S.queue.slice(0, 8).includes(id)))) return again();
     if (id === S.now && !S.playing && p.is_playing) { goal = null; surely = 0; hold(false); along(id); lastHeard = id; S.wasOn = S.remote = true; out('pause'); return; }
-    if (id === S.now && S.playing && !p.is_playing && now < goal.from + 9000) return again();
+    if (id === S.now && S.playing && !p.is_playing && now < goal.from + 12000) { if (!goal.nudged && now > goal.from + 3500) { goal.nudged = true; const box = window.speaker; box?.active ? box.send('resume') : command('PUT', '/me/player/play').catch(() => {}); } return again(); }
   } else if (id !== S.now && S.own && S.playing && (starting || now < shaky) && S.pos < TRACKS[S.now].sec - 6 && (S.queue.slice(0, 3).includes(id) || S.recent.slice(0, 3).includes(id))) { begin(S.now); return again(); }
   if (now < surely) {
     if (anyone && id === lastHeard) return again();
     if (clock.wait && S.playing && id === S.now && !p.is_playing) return again();
-  }
+  } else if (!goal && !starting && clock.wait && S.playing && id === S.now && !p.is_playing && rescue()) return again();
   const waited = clock.wait, fresh = id !== S.now, from = ctxOf(p.context), away = !p.is_playing && !isAlun(p.device?.name) && hereNow(), name = away ? window.speaker.label : p.device?.name;
-  goal = null; hold(false); if (id !== lastHeard) { if (fresh && S.own && !S.queue.includes(id) && !plan.includes(id)) { S.own = false; S.radio = null; } along(id); } lastHeard = id; surely = 0; stale = null; anyone = false; S.wasOn = p.is_playing; if (p.is_playing && p.device?.name && !isAlun(p.device.name)) lent = now; S.mixed = !!p.shuffle_state;
+  goal = carry = null; hold(false); if (id !== lastHeard) { if (fresh && S.own && !S.queue.includes(id) && !plan.includes(id)) { S.own = false; S.radio = null; } along(id); } lastHeard = id; surely = 0; stale = null; anyone = false; S.wasOn = p.is_playing; if (p.is_playing && p.device?.name && !isAlun(p.device.name)) lent = now; S.mixed = !!p.shuffle_state;
   const pos = (p.progress_ms || 0) / 1000 + (p.is_playing ? lag : 0), mixed = S.own || now - straight < 4000 ? S.shuffle : S.mixed, novol = !away && p.device?.supports_volume === false;
   if (S.want && p.is_playing) { const w = S.want; S.want = null; if (w !== p.repeat_state) { p.repeat_state = w; out('repeat', w); } }
   const loop = S.want || p.repeat_state || 'off', dirty = fresh || p.is_playing !== S.playing || (name && name !== S.device) || mixed !== S.shuffle || loop !== S.repeat || novol !== !!S.novol || (!S.own && from !== S.ctx);
@@ -295,16 +295,20 @@ const aimAt = (what, stay) => {
   if (what !== 'play' && (what !== 'next' || S.guess || !S.playing)) { goal = null; return; } if (goal?.id === S.now) return;
   const now = performance.now(); if (goal) shaky = now + 10000; goal = { id: S.now, soft: what === 'next' && !S.own, stay: stay || what === 'next', from: now, at: now, tries: 0, back: backed || goal?.back || { now: lastHeard, queue: [...S.queue], recent: S.recent, qn: S.qn } }; backed = null;
 };
-let backed = null; const bookmark = () => { if (!goal) backed = { now: S.now, queue: [...S.queue], recent: [...S.recent], qn: S.qn, ctx: S.ctx, own: S.own, radio: S.radio, pos: S.pos }; };
+let backed = null; const bookmark = () => { carry = null; if (!goal) backed = { now: S.now, queue: [...S.queue], recent: [...S.recent], qn: S.qn, ctx: S.ctx, own: S.own, radio: S.radio, pos: S.pos }; };
 function insist() {
   if (S.free || !S.live) return; const now = performance.now(), g = goal;
-  if (!g) { if (clock.wait && !starting && now > surely) { hold(false); surely = 0; anyone = false; stale = null; heardAt = -1e9; hush = 0; follow(); } return; } if (g.id !== S.now) { goal = null; return; }
+  if (!g) { if (clock.wait && !starting && now > surely) { if (S.playing && !anyone && rescue()) return; hold(false); surely = 0; anyone = false; stale = null; heardAt = -1e9; hush = 0; follow(); } return; } if (g.id !== S.now) { goal = null; return; }
   if (!S.playing) return; hold(true); if (now - g.at < (g.tries ? 5000 : 5500) || starting > 1) return;
   if (g.soft && S.shuffle) return now - g.from > 15000 ? giveUp() : undefined;
-  if (g.tries < 7) { g.tries++; g.at = now; shaky = now + 12000; if (g.tries === 2) toast('Slow connection. Still trying…'); return void out('play', g.id, S.ctx, g.stay); }
+  if (g.tries < 7) { g.tries++; g.at = now; shaky = now + 12000; if (g.tries === 2 && !(g.sent && atHome() && window.speaker.revive())) toast('Slow connection. Still trying…'); return void out('play', g.id, S.ctx, g.stay); }
   giveUp();
 }
-function giveUp(why = 'Spotify isn’t answering. Check your connection and try again.') {
+let carry = null;
+function rescue() {
+  if (S.free || !atHome() || S.remote && !isAlun(S.device) && !hereNow() || (rescue.n || 0) > 2 || !window.speaker.revive()) return false; rescue.n = (rescue.n || 0) + 1; carry = { id: S.now, at: soundedAt() }; begin(S.now); return true;
+}
+function giveUp(why = goal?.busy ? 'Spotify is limiting requests. Try again in a minute.' : 'Spotify isn’t answering. Check your connection and try again.') {
   const b = goal?.back; goal = null; turn++; surely = 0; stale = null; hold(false); if (b && TRACKS[b.now] && b.now !== 'none') { way = -1; Object.assign(S, b, { playing: false }); plan = []; moves++; }
   S.playing = false; toast(why); render(); hush = 0; heardAt = -1e9; setTimeout(follow, 300);
 }
@@ -319,12 +323,13 @@ async function sendCmd(what, a, ctx, stay) {
   if (what === 'play' || what === 'context' || what === 'next' || what === 'prev' || what === 'resume' && !quick()) aimAt(what, stay);
   if (!go && what !== 'vol' && starting) await Promise.race([line, delay(4000)]);
   if (quick() && what !== 'shuffle' && what !== 'repeat' && await box.send(what, what === 'seek' ? Math.round(a * 1000) : a)) { hush = 0; clearTimeout(polling); polling = setTimeout(follow, clock.wait ? 2500 : 4000); return; }
+  if (what === 'resume' && home && !goal) { if (!S.playing) return; aimAt(what); }
   if (goal && what !== 'play') goal.at = performance.now();
-  const q = o => '?' + new URLSearchParams(o), mine = go ? ++turn : turn, before = line, old = () => go && mine !== turn; let done; line = new Promise(ok => { done = ok; }); if (go) starting++;
+  const q = o => '?' + new URLSearchParams(o), mine = go ? ++turn : turn, before = line, old = () => go && mine !== turn; let done, reborn = false; line = new Promise(ok => { done = ok; }); if (go) starting++;
   const run = async id => {
     const on = id ? q({ device_id: id }) : '';
-    if (what === 'play' || what === 'context') { if (!S.own && !S.free && !!S.mixed !== !!S.shuffle && (S.remote || id)) await command('PUT', '/me/player/shuffle' + q({ state: !!S.shuffle, ...(id && { device_id: id }) })).catch(() => {}); return command('PUT', '/me/player/play' + on, what === 'play' ? setList(a, ctx) : (moves++, plan = [], { context_uri: uriList(LISTS[a]) })); }
-    if (what === 'resume') { if (S.remote) return id ? command('PUT', '/me/player', { device_ids: [id], play: true }) : command('PUT', '/me/player/play'); return command('PUT', '/me/player/play' + on, { ...setList(S.now, S.ctx), position_ms: Math.round(S.pos * 1000) }); }
+    if (what === 'play' || what === 'context') { if (!S.own && !S.free && !!S.mixed !== !!S.shuffle && (S.remote || id)) await command('PUT', '/me/player/shuffle' + q({ state: !!S.shuffle, ...(id && { device_id: id }) })).catch(() => {}); return command('PUT', '/me/player/play' + on, what === 'play' ? { ...setList(a, ctx), ...(carry?.id === a && { position_ms: Math.round(carry.at * 1000) }) } : (moves++, plan = [], { context_uri: uriList(LISTS[a]) })); }
+    if (what === 'resume') { if (S.remote && !reborn) return id ? command('PUT', '/me/player', { device_ids: [id], play: true }) : command('PUT', '/me/player/play'); return command('PUT', '/me/player/play' + on, { ...setList(S.now, S.ctx), position_ms: Math.round(S.pos * 1000) }); }
     if (what === 'pause') return command('PUT', '/me/player/pause');
     if (what === 'next' || what === 'prev') return command('POST', `/me/player/${what === 'next' ? 'next' : 'previous'}`);
     if (what === 'seek') return command('PUT', '/me/player/seek' + q({ position_ms: Math.round(a * 1000) }));
@@ -339,16 +344,16 @@ async function sendCmd(what, a, ctx, stay) {
     await Promise.race([before, delay(4000)]); if (old()) return;
     if (what === 'resume' && !S.remote && home) S.own = true;
     for (let tries = 0; ; tries++) {
-      try { const id = await seat(); if (!old() && !S.free) await run(id); break; }
+      try { const id = await seat(); if (!old() && !S.free) { await run(id); if (goal) goal.sent = true; } break; }
       catch (e) {
         if (e.status !== 404 || !go) throw e; if (old()) break;
-        if (home && !box.blocked && tries < 12) { await delay(300 + tries * 50); if (old()) break; aimAt(what); if (tries % 4 === 3) box.forget(); continue; }
+        if (home && !box.blocked && tries < 12) { await delay(300 + tries * 50); if (old()) break; aimAt(what); if (tries > 3 && box.revive()) reborn = true; else if (tries % 4 === 3) box.forget(); continue; }
         const d = (await api('/me/player/devices'))?.devices?.filter(x => !x.is_restricted).sort((x, y) => (y.name === S.chosen) - (x.name === S.chosen) || isAlun(y.name) - isAlun(x.name))[0]; if (!d || home && !box.blocked && !isAlun(d.name)) throw e; await run(d.id); break;
       }
     }
     if (go && !old() && clock.wait) surely = performance.now() + 6000; if (goal && starting > 1) shaky = performance.now() + 10000;
   } catch (x) {
-    const weak = x.status === 0 || x.status === 429 || x.status >= 500; if (!old() && !(goal && weak)) {
+    const weak = x.status === 0 || x.status === 429 || x.status >= 500; if (goal) goal.busy = x.status === 429; if (!old() && !(goal && weak)) {
       hold(false); surely = 0; stale = null; heardAt = -1e9; goal = null;
       if (x.status === 404 && go) { S.playing = false; render(); if (box?.blocked && !box.ready) toast('Nothing to play on yet', 'Set up the player', ACT.sound); else if (box) { toast('Alun’s player didn’t start. Check your connection.', 'Try again', () => begin(S.now)); box.retry(); } else toast('Open Spotify on your phone or computer, then press play'); }
       else if (x.status !== 404 || !['seek', 'vol', 'shuffle', 'repeat', 'pause'].includes(what)) toast(x.status === 404 ? 'Nothing is playing right now' : x.why === 'PREMIUM_REQUIRED' ? 'Spotify needs Premium for this' : x.status === 0 ? 'Couldn’t reach Spotify. Check your connection and try again.' : 'Spotify didn’t accept that. Try again.');

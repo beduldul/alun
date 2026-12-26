@@ -21,6 +21,7 @@
   const head = (v, title) => `<div class="cove" aria-hidden="true"><div class="buoy"><i></i></div><strong>${esc(v)}</strong>${swells('f1', 'f2')}</div><div class="tell"><h2>${title}</h2>`;
   const notes = list => list.length ? `<ul>${list.map(l => `<li>${esc(l)}</li>`).join('')}</ul>` : '';
 
+  const coat = () => { const box = news.querySelector('.cove'), cv = silk.on && box && silk.shoot(nowCover(), isDay() ? 'day' : 'night', 470, 132, Math.min(2, devicePixelRatio || 1)); if (!cv || cv.parentNode === box) return; box.querySelector('canvas')?.remove(); box.classList.add('cloth'); box.prepend(cv); };
   function draw() {
     const f = up.found; if (!f) return;
     pill.querySelector('b').textContent = up.ready ? 'Update ready' : 'Update';
@@ -28,13 +29,13 @@
     const note = up.error || (f.stuck ? 'Move Alun to your Applications folder, open it from there, and update again.' : 'Alun closes and opens again by itself. Your music pauses for a moment.');
     const html = `${head(f.version, up.ready || f.stuck || up.error ? 'A new Alun is ready' : 'A new Alun is on its way')}${notes(lines(f.notes))}<p>${note}</p>
       <div class="dacts"><button class="quiet" data-act="updatelater">Later</button>${f.stuck || up.error.includes('GitHub') ? '<button class="main-play" data-act="updatepage">Open GitHub</button>' : `<button class="main-play" data-act="updatego">${up.error ? 'Try again' : 'Update now'}</button>`}</div></div>`;
-    if (news.dataset.for !== html) { news.dataset.for = html; news.innerHTML = html; }
+    if (news.dataset.for !== html) { news.dataset.for = html; news.innerHTML = html; if (news.classList.contains('on')) coat(); }
   }
 
   let hide = 0, wet = false;
-  const warm = on => { if (wet) return; if (on) { wash(hues()); water.at = water.v = 0; put(); } flood.hidden = !on; };
+  const warm = on => { if (wet) return; if (on) { wash(hues()); water.at = water.v = 0; put(); clearTimeout(laying); if (silk.on) laying = setTimeout(() => lay(silk.cloth(), -.3), 700); } else fold(); flood.hidden = !on; };
   const show = (on, linger) => {
-    clearTimeout(hide); warm(on); news.classList.toggle('on', on); news.inert = !on; pill.setAttribute('aria-expanded', on);
+    clearTimeout(hide); warm(on); if (on) coat(); news.classList.toggle('on', on); news.inert = !on; pill.setAttribute('aria-expanded', on);
     if (on && linger) hide = setTimeout(() => news.matches(':hover,:focus-within') ? show(true, linger) : show(false), linger);
   };
   const announce = () => { if (up.shown || !up.found) return; if (S.stage || document.hidden || wet || document.querySelector('dialog[open]')) return setTimeout(announce, 4000); up.shown = true; show(true, 12000); };
@@ -54,6 +55,9 @@
     return f;
   }
 
+  let sheet = null, laying = 0;
+  const lay = (cloth, hem) => { clearTimeout(laying); if (sheet || !cloth) return; sheet = silk.sheet(cloth, hem); if (!sheet) return; flood.classList.add('cloth'); flood.lastChild.before(sheet.el); put(); };
+  const fold = () => { clearTimeout(laying); sheet?.end(); sheet = null; flood.classList.remove('cloth'); silk.rest(false); };
   const water = { at: 0, to: 0, v: 0, on: false, done: null };
   function flow(t0) {
     const step = t => {
@@ -66,7 +70,7 @@
     };
     requestAnimationFrame(step);
   }
-  const put = () => { flood.firstChild.style.transform = `translate3d(0,${((1 - water.at) * (innerHeight + 170) - 170).toFixed(2)}px,0)`; };
+  const put = () => { if (sheet?.lost) fold(); if (sheet) return sheet.hem(water.at * 1.24 - .14, Math.min(.03, Math.abs(water.v) * .016)); flood.firstChild.style.transform = `translate3d(0,${((1 - water.at) * (innerHeight + 170) - 170).toFixed(2)}px,0)`; };
   const rise = to => new Promise(done => {
     water.to = to; water.done?.(); water.done = done;
     if (calm.matches) { water.at = to; water.v = 0; put(); water.done = null; return done(); }
@@ -80,24 +84,24 @@
   };
   const beat = () => flood.getAnimations({ subtree: true }).forEach(a => { if (a.animationName) a.currentTime = Date.now() % 36e5; });
   const wash = hues => { for (const k in hues) flood.style.setProperty('--' + k, hues[k]); };
-  const hues = () => { const c = getComputedStyle(document.documentElement); return Object.fromEntries(HUES.map(k => [k, c.getPropertyValue('--' + k)])); };
+  const hues = () => { const c = getComputedStyle(document.documentElement), h = Object.fromEntries(HUES.map(k => [k, c.getPropertyValue('--' + k)])), cloth = silk.cloth(); if (cloth) h.sea2 = cloth.plain; return h; };
   const pause = ms => new Promise(r => setTimeout(r, ms));
-  const drain = async () => { flood.classList.remove('deep', 'full', 'brim'); await rise(0); flood.hidden = true; flood.classList.remove('wet'); wet = false; };
+  const drain = async () => { flood.classList.remove('deep', 'full', 'brim'); silk.rest(false); await rise(0); fold(); flood.hidden = true; flood.classList.remove('wet'); wet = false; };
 
   ACT.update = () => { draw(); show(!news.classList.contains('on')); };
   ACT.updatelater = () => show(false);
   ACT.updatepage = () => { show(false); window.open(PAGE); };
   ACT.updatego = async () => {
     if (up.busy || !up.found) return; up.busy = true; up.error = ''; show(false);
-    const skin = hues(), v = up.found.version;
-    wet = true; wash(skin); water.at = water.v = 0; put(); flood.hidden = false; flood.classList.add('wet'); beat();
+    const skin = hues(), cloth = silk.cloth(), v = up.found.version;
+    wet = true; wash(skin); water.at = water.v = 0; lay(cloth, -.3); put(); flood.hidden = false; flood.classList.add('wet'); beat(); silk.rest(true);
     if (S.playing && !S.remote) ACT.toggle();
     tell('Updating Alun', up.ready ? `Version ${v}` : `Downloading ${up.part}%`);
     try {
       const lift = rise(.66); await pause(520); flood.classList.add('deep'); await lift;
       if (!up.ready) await fetchIt();
       tell('Updating Alun', `Version ${v}`); flood.classList.add('full'); await rise(1);
-      store.set('updated', { version: v, notes: lines(up.found.notes), hues: skin });
+      store.set('updated', { version: v, notes: lines(up.found.notes), hues: skin, cloth });
       tell('Opening the new Alun', `Version ${v}`); await pause(1400);
       flood.classList.add('brim'); if (HERE !== 'This Mac' || await TA?.window.getCurrentWindow().isFullscreen()) { flood.classList.add('dusk'); await pause(460); } await updater.install();
     } catch (e) {
@@ -114,9 +118,10 @@
     ask.disabled = false;
   };
 
+  const landed = v => [...flood.querySelector('.say').children].forEach((el, i) => { el.textContent = ['Opening the new Alun', `Version ${v}`][i]; });
   async function greet(last) {
     wash(last.hues); water.at = water.to = 1; put(); flood.hidden = false; flood.classList.add('deep', 'full');
-    [...flood.lastChild.children].forEach((el, i) => { el.textContent = ['Opening the new Alun', `Version ${last.version}`][i]; });
+    landed(last.version);
     const until = performance.now() + 4500; await pause(1100);
     while (S.loading && performance.now() < until) await pause(80);
     await pause(300); await drain();
@@ -129,7 +134,7 @@
   if (updater) {
     const last = store.get('updated'), quiet = () => { if (!up.busy) look().catch(() => {}); };
     store.set('updated', null);
-    if (last?.hues) { wet = true; flood.hidden = false; flood.classList.add('wet', 'brim', 'deep', 'full'); wash(last.hues); water.at = water.to = 1; put(); beat(); window.awash = last.hues.sea2; if (TA && !window.relay) { flood.classList.add('dusk'); window.seen = () => flood.classList.remove('dusk'); setTimeout(window.seen, 5000); } }
+    if (last?.hues) { wet = true; flood.hidden = false; flood.classList.add('wet', 'brim', 'deep', 'full'); wash(last.hues); landed(last.version); water.at = water.to = 1; if (last.cloth && silk.on) { lay(last.cloth, 1.1); silk.rest(true); } put(); beat(); window.awash = last.hues.sea2; if (TA && !window.relay) { flood.classList.add('dusk'); window.seen = () => flood.classList.remove('dusk'); setTimeout(window.seen, 5000); } }
     updater.version().then(v => {
       up.mine = v; word.textContent = `Alun ${v}`; $('.ver').hidden = false;
       if (last?.version === v) greet(last); else if (last) drain();

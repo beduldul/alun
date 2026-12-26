@@ -7,6 +7,12 @@ stillness(); addEventListener('storage', stillness); document.addEventListener('
 const enter = () => { card.classList.remove('open'); void card.offsetWidth; card.classList.add('open'); };
 const theme = s => { root.dataset.mode = s.mode; for (const v in s.vars) root.style.setProperty('--' + v, s.vars[v]); };
 const EASE = 'cubic-bezier(.2,.8,.2,1)';
+let bolt = 0;
+listen('float-cloth', async ({ payload: { src, way } }) => {
+  const mine = ++bolt; if (!src) { card.querySelectorAll('.cloth').forEach(i => i.remove()); return root.classList.remove('silk'); }
+  const img = new Image(); img.className = 'cloth'; img.alt = ''; img.src = src; await img.decode().catch(() => {}); if (mine !== bolt) return; const old = [...card.querySelectorAll('.cloth')]; old.length ? old.at(-1).after(img) : card.prepend(img); root.classList.add('silk');
+  img.animate([{ opacity: 0, transform: `translate3d(${way * 6}%,0,0) scale(1.12)` }, { opacity: 1, transform: 'none' }], { duration: old.length && !root.classList.contains('calm') ? 700 : 1, easing: EASE }).finished.catch(() => {}).then(() => old.forEach(i => i.remove()));
+});
 
 if (name === 'launcher') {
   let items = [], sel = 0, said = '';
@@ -16,7 +22,7 @@ if (name === 'launcher') {
   const leave = () => { act('gone'); win.hide(); }, run = i => { if (!items[i]) return; act(items[i].act); leave(); };
   listen('float-state', e => theme(e.payload));
   listen('float-list', ({ payload: l }) => { if (l.q !== q.value) return; const had = new Map([...ll.querySelectorAll('li[data-a]')].map(li => [li.dataset.a, li])), keep = l.q === said; said = l.q; items = l.items; if (!keep) sel = 0; sel = Math.max(0, Math.min(sel, items.length - 1));
-    ll.replaceChildren(slide, ...items.map((x, i) => { const old = had.get(x.act); if (old) { old.firstChild.classList.remove('fresh'); return old; } const li = document.createElement('li'); li.dataset.a = x.act; li.innerHTML = `<button tabindex="-1" class="fresh" style="animation-delay:${i * 22}ms"><img class="cov" src="${esc(x.src)}" alt=""><span class="nm">${esc(x.n)}</span><span class="sub">${esc(x.sub)}</span></button>`; return li; }));
+    ll.replaceChildren(slide, ...items.map((x, i) => { const old = had.get(x.act); if (old) { old.firstChild.classList.remove('come'); return old; } const li = document.createElement('li'); li.dataset.a = x.act; li.innerHTML = `<button tabindex="-1" class="come" style="animation-delay:${i * 22}ms"><img class="cov" src="${esc(x.src)}" alt=""><span class="nm">${esc(x.n)}</span><span class="sub">${esc(x.sub)}</span></button>`; return li; }));
     const key = items.map(x => x.act).join(); if (key !== slide.key) { slide.key = key; slide.replaceChildren(...[...ll.querySelectorAll('li[data-a]>button')].map(b => { const c = b.cloneNode(true); c.firstChild.decoding = 'sync'; return c; })); }
     if (!items.length) { const li = document.createElement('li'); li.className = 'none'; li.textContent = 'No matches.'; ll.append(li); } mark(!keep); });
   q.addEventListener('input', () => act('find:' + q.value));
@@ -33,10 +39,10 @@ if (name === 'launcher') {
   const $ = q => card.querySelector(q);
   listen('float-state', ({ payload: n }) => { const was = s; s = n; theme(n); const w = n.way || 1;
     if (was?.id !== n.id || was.artist !== n.artist) {
-      const img = new Image(); img.src = n.src; img.alt = ''; const old = $('.art img'); $('.art').append(img); const t = document.createElement('div'), gone = $('.txt div'); t.innerHTML = `<span class="nm">${esc(n.title)}</span><span class="sub">${esc(n.artist)}</span>`; $('.txt').append(t);
-      if (was) { const o = { duration: 520, easing: EASE, fill: 'both' };
-        img.animate([{ transform: `translateX(${w * 100}%)` }, { transform: 'none' }], o); old?.animate([{ transform: 'none' }, { transform: `translateX(${-w * 60}%)` }], o).finished.then(() => old.remove());
-        t.animate([{ opacity: 0, transform: `translateX(${w * 26}px)` }, { opacity: 1, transform: 'none' }], o); gone?.animate([{ opacity: 1 }, { opacity: 0, transform: `translateX(${-w * 26}px)` }], { ...o, duration: 260 }).finished.then(() => gone.remove()); }
+      const img = new Image(); img.src = n.src; img.alt = ''; const old = [...$('.art').children], gone = [...$('.txt').children], calm = root.classList.contains('calm'), t = document.createElement('div'); $('.art').append(img); t.innerHTML = `<span class="nm">${esc(n.title)}</span><span class="sub">${esc(n.artist)}</span>`; $('.txt').append(t);
+      if (was) { const o = { duration: calm ? 1 : 520, easing: EASE, fill: 'both' }, away = (l, frames, d) => l.forEach(n => { if (n.gone) return; n.gone = true; n.animate(frames, { ...o, ...(!calm && { duration: d }) }).finished.catch(() => {}).then(() => n.remove()); });
+        img.animate([{ transform: `translateX(${w * 100}%)` }, { transform: 'none' }], o); away(old, [{ transform: 'none' }, { transform: `translateX(${-w * 60}%)` }], 520);
+        t.animate([{ opacity: 0, transform: `translateX(${w * 26}px)` }, { opacity: 1, transform: 'none' }], o); away(gone, [{ opacity: 1 }, { opacity: 0, transform: `translateX(${-w * 26}px)` }], 260); }
     }
     if (was?.playing !== n.playing) { const b = $('.go'); b.innerHTML = svg(n.playing ? '<rect x="6.500" y="5.500" width="4" height="13" rx="1.300"/><rect x="13.500" y="5.500" width="4" height="13" rx="1.300"/>' : '<path d="M8.500 5.800v12.400c0 .8.900 1.300 1.600.800l9-6.200c.600-.400.600-1.200 0-1.600l-9-6.200c-.700-.500-1.600 0-1.600.800z"/>'); b.setAttribute('aria-label', n.playing ? 'Pause' : 'Play'); }
     bar?.cancel(); const pos = n.pos + (n.playing ? (Date.now() - n.at) / 1000 : 0); bar = $('.time i').animate([{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { duration: n.sec * 1000, fill: 'both' }); bar.currentTime = Math.min(pos, n.sec) * 1000; if (!n.playing) bar.pause();

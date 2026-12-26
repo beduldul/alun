@@ -2,7 +2,7 @@ const HELLO = { on: false, at: 0, note: '' };
 const FILL = { name: 'My Alun', about: 'My music player', get uri() { return REDIRECT; } };
 const hcopy = k => `<button class="hcopy" data-act="hcopy:${k}" aria-label="Copy ${esc(FILL[k])}"><code>${esc(FILL[k])}</code><span>Copy</span></button>`;
 const HSTEPS = [
-  () => `<h1>Welcome to Alun</h1><p>Your Spotify library, on a sea that takes its colors from every song.</p>
+  () => `<h1>Welcome to Alun</h1><p>Your Spotify library, on ${SET.ground === 'silk' ? 'silk' : 'a sea'} that takes its colors from every song.</p>
     <p>To log in, Spotify asks you to bring your own free Client ID. You make it once, in about two minutes, and it needs Spotify Premium.</p>
     <div class="hacts"><button class="main-play" data-act="hello:1" data-k="hgo">Set up my login</button><button class="quiet" data-act="hello:4">I have a Client ID</button></div>
     <ul class="hmore">${window.CLIENT_ID ? '<li>The owner of Alun added your email? <button data-act="hbuilt">Log in with Alun’s own ID</button></li>' : ''}<li>On a free plan? <a href="https://beduldul.github.io/alun/#friends">See how a friend can add you</a></li></ul>`,

@@ -201,9 +201,9 @@ function peek() {
   const el = $('.peek'); if (!el) return;
   const timed = L.state === 'synced' && !L.guess, l = timed ? L.lines[L.i] : null, txt = l && !l.dots ? l.text : '';
   el.classList.toggle('mute', !timed); if (el.dataset.t === txt && el.firstChild) return; el.dataset.t = txt;
-  const s = document.createElement('span'); s.textContent = txt || (timed ? '•••' : ''); const old = el.lastElementChild; [...el.children].forEach(x => x !== old && x.remove());
-  if (!old?.textContent || still()) return el.replaceChildren(s);
-  el.append(s); old.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translate3d(0,-14px,0)' }], { duration: 180, easing: 'ease-in', fill: 'forwards' }).finished.catch(() => {}).finally(() => old.remove());
+  const s = document.createElement('span'); s.textContent = txt || (timed ? '•••' : ''); const live = [...el.children].filter(x => !x.bye), old = live.at(-1); live.forEach(x => x !== old && x.remove()); if (old && performance.now() - old.born < 130 && !still()) { old.textContent = s.textContent; return; } s.born = performance.now();
+  if (!old?.textContent || still()) { live.forEach(x => x.remove()); el.append(s); return void (txt && move(s, [{ opacity: 0, transform: 'translate3d(0,16px,0)' }, { opacity: 1, transform: 'none' }], { duration: 460 })); }
+  old.bye = true; el.append(s); old.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translate3d(0,-14px,0)' }], { duration: 180, easing: 'ease-in', fill: 'forwards' }).finished.catch(() => {}).finally(() => old.remove());
   move(s, [{ opacity: 0, transform: 'translate3d(0,16px,0)' }, { opacity: 1, transform: 'none' }], { duration: 460, delay: 130, fill: 'backwards' });
 }
 
