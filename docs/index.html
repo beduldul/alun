@@ -1,81 +1,90 @@
 <!DOCTYPE html>
-<html lang="en" data-scene="peach">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Get into Alun in two minutes</title>
-<meta name="description" content="How to install Alun, make your own free Spotify Client ID and log in, with a picture for every step.">
-<meta property="og:title" content="Get into Alun in two minutes">
-<meta property="og:description" content="Install Alun, make a free Client ID and log in, with a picture for every step.">
-<meta property="og:image" content="https://beduldul.github.io/alun/img/home.webp">
-<meta name="theme-color" content="#ffe9dc">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23ffd9c4'/%3E%3Ccircle cx='20' cy='12' r='5' fill='%23c8402f'/%3E%3Cpath d='M0 20q4-5 8 0t8 0 8 0 8 0v12H0z' fill='%238a1f26'/%3E%3C/svg%3E">
+<title>Alun, a music player that takes its colors from your songs</title>
+<meta name="description" content="A light, good-looking player for your Spotify library, for Windows and Mac. Built in Rust, about 4 MB, free and open source.">
+<meta property="og:title" content="Alun">
+<meta property="og:description" content="Every song has a color. A music player for your Spotify library, free for Windows and Mac.">
+<meta property="og:image" content="https://beduldul.github.io/alun/img/card.jpg">
+<meta name="theme-color" content="#170a2c">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%234034b4'/%3E%3Cpath d='M6 18c3.500-6 7-6 10-2s6.500 4 10-2' fill='none' stroke='%23fff' stroke-width='3.200' stroke-linecap='round'/%3E%3C/svg%3E">
 <link rel="preload" href="mona.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="img/currents.webp" as="image">
 <style>
 @font-face{font-family:Mona;src:url(mona.woff2) format("woff2");font-weight:200 900;font-stretch:75% 125%;font-display:swap}
-@property --sky{syntax:"<color>";inherits:true;initial-value:#ffe9dc}
-@property --glow{syntax:"<color>";inherits:true;initial-value:#ffc9a6}
-@property --sea1{syntax:"<color>";inherits:true;initial-value:#f6b9a2}
-@property --sea2{syntax:"<color>";inherits:true;initial-value:#efa08c}
-@property --ink{syntax:"<color>";inherits:true;initial-value:#2a0f10}
-@property --soft{syntax:"<color>";inherits:true;initial-value:#4c2927}
-@property --acc{syntax:"<color>";inherits:true;initial-value:#821a21}
-:root{--wave:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='900' height='70' preserveAspectRatio='none' viewBox='0 0 900 70'%3E%3Cpath d='M0 35q225-58 450 0t450 0V71H0z'/%3E%3C/svg%3E");--line:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='14' viewBox='0 0 26 14'%3E%3Cpath d='M-13 7q6.500-9 13 0t13 0 13 0 13 0' fill='none' stroke='%23000' stroke-width='3.400'/%3E%3C/svg%3E");--mark:#e4482b;--ease:cubic-bezier(.23,1,.32,1);transition:--sky 1s,--glow 1s,--sea1 1s,--sea2 1s,--ink 1s,--soft 1s,--acc 1s}
-[data-scene=sage]{--sky:#e6f2ea;--glow:#bfe2cf;--sea1:#a5d2bf;--sea2:#8bc3ae;--ink:#0b2a24;--soft:#26463e;--acc:#0a4f43}
-[data-scene=blue]{--sky:#e5effb;--glow:#bfd9f7;--sea1:#a8c9ef;--sea2:#8db6e6;--ink:#0c1d38;--soft:#283b5a;--acc:#164184}
-[data-scene=lilac]{--sky:#f0e9fb;--glow:#dac6f5;--sea1:#cbb2ee;--sea2:#b99be5;--ink:#211137;--soft:#3d2c57;--acc:#4d2391}
-[data-scene=gold]{--sky:#fdf4dc;--glow:#f9dc98;--sea1:#f3cb76;--sea2:#eab855;--ink:#2a1c04;--soft:#4f3c19;--acc:#6b4000}
-[data-scene=rose]{--sky:#fdeaf0;--glow:#f9c3d6;--sea1:#f3abc4;--sea2:#ea90b0;--ink:#330d1e;--soft:#512a3a;--acc:#7f103d}
-*{box-sizing:border-box;margin:0;padding:0}html{scroll-behavior:smooth;scroll-padding-top:4vh;background:var(--sky)}body{font:500 18px/1.55 Mona,system-ui,sans-serif;color:var(--ink);overflow-x:clip;-webkit-font-smoothing:antialiased}
-a{color:var(--acc);font-weight:650;text-underline-offset:3px}button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}:focus-visible{outline:3px solid var(--acc);outline-offset:3px;border-radius:10px}
-.sky{position:fixed;inset:0;z-index:-1;overflow:hidden;background:radial-gradient(70% 80% at 96% -6%,var(--glow),transparent 75%),var(--sky)}
-.sun{position:absolute;left:0;top:0;width:150px;height:150px;border-radius:50%;background:#fff;opacity:.55;transform:translate(calc(6vw + var(--p,0)*76vw),calc(46vh - sin(var(--p,0)*180deg)*40vh))}
-.sea{position:absolute;left:0;right:0;top:0;height:200vh;transform:translateY(calc(86vh - var(--p,0)*44vh))}
-.sea i{position:absolute;left:0;right:-900px;top:0;bottom:0;background:var(--sea1);-webkit-mask:var(--wave) repeat-x 0 0/900px 70px,linear-gradient(#000 0 0) 0 69px/100% 100% no-repeat;mask:var(--wave) repeat-x 0 0/900px 70px,linear-gradient(#000 0 0) 0 69px/100% 100% no-repeat;animation:roll 26s linear infinite}
-.sea i+i{top:74px;background:var(--sea2);animation-duration:17s;animation-direction:reverse}@keyframes roll{to{transform:translateX(-900px)}}
-main,footer{width:min(1240px,100% - clamp(40px,9vw,140px));margin:auto}
-h1{font-size:clamp(50px,9.200vw,136px);font-weight:840;line-height:.9;letter-spacing:-.055em;text-wrap:balance}h2{font-size:clamp(38px,5.200vw,72px);font-weight:820;line-height:.98;letter-spacing:-.045em;text-wrap:balance}h3{font-size:21px;font-weight:750;letter-spacing:-.015em}
+:root{--ink:#fff;--soft:color-mix(in oklab,#fff 80%,var(--lite));--line:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='14' viewBox='0 0 26 14'%3E%3Cpath d='M-13 7q6.500-9 13 0t13 0 13 0 13 0' fill='none' stroke='%23000' stroke-width='3.400'/%3E%3C/svg%3E");--ease:cubic-bezier(.23,1,.32,1);--side:clamp(22px,6vw,110px);--deep:#170a2c;--mid:#5b3a8c;--lite:#e6d4ff}
+*{box-sizing:border-box;margin:0;padding:0}html{scroll-behavior:smooth;scroll-padding-top:4vh;background:var(--deep);color-scheme:dark}body{font:500 18px/1.55 Mona,system-ui,sans-serif;color:var(--ink);overflow-x:clip;-webkit-font-smoothing:antialiased}
+a{color:var(--lite);font-weight:650;text-underline-offset:3px}button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}:focus-visible{outline:3px solid #fff;outline-offset:3px;border-radius:10px}
+.silk{position:fixed;inset:0;width:100%;height:100vh;height:100lvh;z-index:-1;display:block;opacity:0;transition:opacity .9s}.silk.on{opacity:1}.plain .silk{display:none}.plain body{background:radial-gradient(90% 80% at 80% 10%,var(--mid),transparent 70%) fixed}
+h1{font-size:clamp(84px,14.500vw,236px);font-weight:640;line-height:.86;letter-spacing:-.055em;margin-left:-.05em}h2{font-size:clamp(38px,5.200vw,76px);font-weight:640;line-height:1;letter-spacing:-.042em;text-wrap:balance}h3{font-size:21px;font-weight:700;letter-spacing:-.015em}
 p{max-width:54ch;color:var(--soft)}p b,li b{color:var(--ink);font-weight:720}
-.hero{padding:clamp(48px,9vh,110px) 0 0}.hero .lede{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:26px 60px;margin:30px 0 clamp(34px,6vh,64px)}.hero .lede p{font-size:20px;max-width:46ch}
-.acts{display:flex;flex-wrap:wrap;gap:12px}.go,.calm{display:inline-block;padding:15px 26px;border-radius:99px;font-weight:720;text-decoration:none;transition:transform .2s var(--ease)}.go{background:var(--acc);color:#fff}.calm{background:color-mix(in oklab,#fff 62%,transparent);color:var(--ink)}.go:active,.calm:active{transform:scale(.97)}
-.shot{display:block;width:100%;height:auto;border-radius:clamp(12px,1.800vw,24px);box-shadow:0 40px 90px -30px color-mix(in oklab,var(--ink) 55%,transparent)}
-.step{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:clamp(30px,6vw,100px);align-items:center;min-height:100vh;padding:5vh 0 120px}.step h2{margin-bottom:22px}.step p+p{margin-top:12px}.step .acts{margin-top:26px}.pic{display:block}.pic img{display:block;width:100%;height:auto;filter:drop-shadow(0 30px 44px color-mix(in oklab,var(--ink) 30%,transparent))}.pic.wide img{border-radius:18px}#form .pic img{width:auto;max-width:100%;max-height:calc(100vh - 170px);margin:auto}.pair .pic+.pic{width:56%;margin:-34px -14px 0 auto}
+.acts{display:flex;flex-wrap:wrap;gap:12px}.go,.calm{display:inline-block;padding:15px 26px;border-radius:99px;font-weight:700;text-decoration:none;transition:transform .25s var(--ease),color 1s,background-color 1s}.go{background:#fff;color:var(--deep)}.calm{background:color-mix(in oklab,var(--deep) 62%,transparent);color:#fff}.go:active,.calm:active{transform:scale(.97)}
+.hero{position:relative;height:100svh;min-height:620px;padding:0 var(--side);display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4vw}
+.name{display:grid;justify-items:start}.mark{width:clamp(74px,9vw,148px);margin-bottom:clamp(10px,1.600vw,26px);fill:none;stroke:#fff;stroke-width:11;stroke-linecap:round}.name p{text-wrap:balance;margin:clamp(20px,2.600vw,38px) 0 clamp(22px,2.400vw,34px);max-width:34ch;font-size:clamp(18px,1.550vw,25px);line-height:1.4;color:#fff}
+.stage{--s:min(36vw,60svh);width:var(--s);margin-right:calc(var(--s)*.4);margin-top:-6svh}.spot{display:block;width:100%;aspect-ratio:1;border-radius:4px}.spot img{display:none}.plain .spot img{display:block;width:100%;height:100%;border-radius:4px}
+.dock{position:absolute;left:var(--side);right:var(--side);bottom:max(24px,4.200svh);display:flex;align-items:center;gap:clamp(14px,1.300vw,22px)}.now{width:clamp(180px,15.500vw,270px);font-size:clamp(17px,1.350vw,22px);line-height:1.3;color:#fff}.now :is(b,span){display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.now b{font-weight:700;letter-spacing:-.015em}.now span{font-size:.82em}
+.picks{display:flex;align-items:center;gap:10px}.pick,.hush{flex:none;width:clamp(42px,3.700vw,58px);aspect-ratio:1;border-radius:7px;transition:transform .45s var(--ease)}.pick img{display:block;width:100%;height:100%;border-radius:7px}.pick[aria-pressed=true]{transform:translateY(-9px) scale(1.12);margin:0 5px}.hush{display:grid;place-items:center;border-radius:50%;background:#fff;color:var(--deep)}.plain .hush{display:none}.hush svg{width:44%;fill:currentColor}.hush .b,.hush[aria-pressed=true] .a{display:none}.hush[aria-pressed=true] .b{display:block}
+.film{position:relative;margin:clamp(30px,9vh,120px) auto 0;width:min(100% - 2*var(--side)*.6,1720px,150svh);border-radius:clamp(10px,1.100vw,18px);overflow:hidden;box-shadow:0 70px 130px -50px #000c;background:#000}.film video{display:block;width:100%;height:auto;aspect-ratio:16/9;background:#000}.film .loop{position:absolute;inset:0;height:100%;object-fit:cover;opacity:0;transition:opacity .7s;pointer-events:none}.film .loop.on{opacity:1}
+.roll{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:16px;width:100%;border-radius:inherit;font-size:clamp(18px,2vw,30px);font-weight:680;letter-spacing:-.02em;text-shadow:0 2px 22px #000a;background:radial-gradient(46% 52% at 50% 50%,#0007,transparent)}.roll i{display:grid;place-items:center;width:clamp(68px,8vw,124px);aspect-ratio:1;border-radius:50%;background:#fff;transition:transform .5s var(--ease)}.roll svg{width:38%;margin-left:8%;fill:var(--deep)}.roll span{font-size:.68em;font-weight:560;letter-spacing:0}.roll:active i{transform:scale(.94)}.roll[hidden]{display:none}.film :focus-visible{outline-offset:-6px}
+.tour{height:calc(100svh + 260vh);margin-top:12vh;padding:0 var(--side)}.stick{position:sticky;top:0;height:100svh;display:grid;grid-template-columns:minmax(0,4fr) minmax(0,9fr);gap:clamp(28px,4vw,70px);align-items:center}.names{display:grid;gap:clamp(10px,1.400vw,20px);justify-items:start}.names button{text-align:left;font-size:clamp(22px,2.250vw,40px);line-height:1.04;letter-spacing:-.035em;font-weight:420;font-stretch:90%;color:color-mix(in oklab,#fff 70%,var(--mid));transition:font-weight .55s var(--ease),font-stretch .55s var(--ease),color .35s}.names button[aria-selected=true]{font-weight:740;font-stretch:104%;color:#fff}
+.view{perspective:1500px}.shots{position:relative;aspect-ratio:2000/1188;border-radius:clamp(10px,1.100vw,18px);overflow:hidden;background:var(--deep);box-shadow:0 60px 120px -40px #000b;transform:rotateX(calc(var(--ty,0)*-3.200deg)) rotateY(calc(var(--tx,0)*4.200deg))}.shots :is(img,i){position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.shots i{background:var(--lite)}#tell{position:relative;z-index:1;margin-top:26px;font-size:clamp(18px,1.450vw,23px);line-height:1.45;color:#fff;min-height:2.900em}
+.facts{padding:12vh var(--side) 22vh}.facts p{max-width:27ch;font-size:clamp(32px,5vw,84px);line-height:1.06;letter-spacing:-.04em;font-weight:620;color:#fff;text-wrap:pretty}.facts.sung b{display:inline-block;font:inherit;color:inherit;opacity:.26;transform:translateY(.09em);transition:opacity .5s var(--ease),transform .6s var(--ease)}.facts.sung b.on{opacity:1;transform:none}.facts b{font:inherit;color:inherit}
+main,footer{width:min(1320px,100% - 2*var(--side));margin:auto}
+.begin{padding:18vh 0 8vh}.begin h2{font-size:clamp(46px,8vw,124px);line-height:.94;letter-spacing:-.05em}.begin .lede{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:26px 60px;margin-top:34px}.begin .lede p{font-size:20px;max-width:46ch}
+.step{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:clamp(30px,6vw,100px);align-items:center;min-height:100vh;padding:5vh 0 120px}.step h2{margin-bottom:22px}.step p+p{margin-top:12px}.step .acts{margin-top:26px}.pic{display:block}.pic img{display:block;width:100%;height:auto;border-radius:14px;filter:drop-shadow(0 34px 46px #0009)}#form .pic img{width:auto;max-width:100%;max-height:calc(100vh - 170px);margin:auto}.pair .pic+.pic{width:56%;margin:-34px -14px 0 auto}
 .two{display:grid;gap:26px}.two h3{margin-bottom:4px}
-ol.do{list-style:none;display:grid;gap:18px;counter-reset:n;color:var(--soft)}ol.do>li{position:relative;padding-left:56px;min-height:38px;counter-increment:n}ol.do>li::before{content:counter(n);position:absolute;left:0;top:-4px;display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:var(--mark);color:#fff;font-weight:800;font-size:19px}
-.copy{display:flex;align-items:center;gap:12px;width:100%;max-width:460px;margin-top:7px;padding:6px 6px 6px 16px;border-radius:14px;background:color-mix(in oklab,#fff 66%,transparent);text-align:left}.copy code{flex:1;min-width:0;overflow-wrap:anywhere;font:600 16px/1.4 ui-monospace,Menlo,Consolas,monospace;color:var(--ink)}.copy span{min-width:84px;padding:9px 13px;border-radius:10px;background:var(--ink);color:var(--sky);font-weight:680;font-size:15px;text-align:center}
-.done{padding:12vh 0 8vh}.done h2{margin-bottom:20px}.done .shot{margin-top:44px}
+ol.do{list-style:none;display:grid;gap:18px;counter-reset:n;color:var(--soft)}ol.do>li{position:relative;padding-left:56px;min-height:38px;counter-increment:n}ol.do>li::before{content:counter(n);position:absolute;left:0;top:-4px;display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:var(--mark,#e4482b);color:#fff;font-weight:800;font-size:19px}
+.copy{display:flex;align-items:center;gap:12px;width:100%;max-width:460px;margin-top:7px;padding:6px 6px 6px 16px;border-radius:14px;background:#fff;text-align:left}.copy code{flex:1;min-width:0;overflow-wrap:anywhere;font:600 16px/1.4 ui-monospace,Menlo,Consolas,monospace;color:var(--deep)}.copy span{min-width:84px;padding:9px 13px;border-radius:10px;background:var(--deep);color:#fff;font-weight:680;font-size:15px;text-align:center}
+.done{padding:12vh 0 8vh}.done h2{margin-bottom:20px;font-size:clamp(46px,8vw,124px)}.shot{display:block;width:100%;height:auto;margin-top:44px;border-radius:clamp(10px,1.100vw,18px);box-shadow:0 60px 120px -40px #000b}
 .more{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:clamp(30px,6vw,100px);align-items:start;padding:12vh 0}.more h2{margin-bottom:20px}.more :is(p,ol,table)+:is(p,ol,table){margin-top:22px}
-table{width:100%;border-collapse:collapse;font-size:17px}th,td{padding:13px 14px 13px 0;text-align:left;vertical-align:top;border-bottom:1.5px solid color-mix(in oklab,var(--ink) 16%,transparent);color:var(--soft)}th{color:var(--ink);font-weight:720}
-.help{padding:10vh 0 6vh}.help h2{margin-bottom:28px}details{padding:18px 0;border-bottom:1.5px solid color-mix(in oklab,var(--ink) 16%,transparent)}summary{cursor:pointer;font-size:21px;font-weight:720;letter-spacing:-.015em;list-style:none;display:flex;justify-content:space-between;gap:20px}summary::-webkit-details-marker{display:none}summary::after{content:"+";font-weight:500;font-size:28px;line-height:1}details[open] summary::after{content:"–"}details p{margin-top:10px;max-width:68ch}
-footer{padding:40px 0 170px;font-size:16px}footer p{max-width:70ch}footer p+p{margin-top:8px}
-.bar{position:fixed;left:50%;bottom:18px;z-index:5;transform:translateX(-50%);display:grid;grid-template-columns:minmax(0,250px) minmax(0,1fr) auto;align-items:center;gap:22px;width:min(860px,100% - 28px);padding:11px 12px 11px 24px;border-radius:26px;background:color-mix(in oklab,#fff 62%,transparent);-webkit-backdrop-filter:blur(22px) saturate(1.5);backdrop-filter:blur(22px) saturate(1.5);box-shadow:inset 0 1px #fff8,0 18px 50px -18px color-mix(in oklab,var(--ink) 50%,transparent)}
-.bar b{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:16px;line-height:1.3;font-weight:740}.bar small{display:block;font-size:14px;line-height:1.3;color:var(--soft)}.way{position:relative;height:14px}.way::before{content:"";position:absolute;left:0;right:0;top:5.500px;height:3px;border-radius:3px;background:color-mix(in oklab,var(--ink) 20%,transparent)}.way{overflow:hidden}.way i::before{content:"";position:absolute;inset:0 -26px 0 0;background:var(--acc);-webkit-mask:var(--line) repeat-x 0 0/26px 14px;mask:var(--line) repeat-x 0 0/26px 14px;animation:lap 1.6s linear infinite}@keyframes lap{from{transform:translateX(-26px)}}.way i{position:absolute;inset:0;clip-path:inset(0 calc(100% - var(--s,0)*100%) 0 0);transition:clip-path .8s var(--ease)}
-.nav{display:flex;gap:8px}.nav button{display:grid;place-items:center;width:46px;height:46px;border-radius:50%;background:color-mix(in oklab,#fff 70%,transparent)}.nav button+button{background:var(--ink);color:var(--sky)}.nav button:disabled{opacity:.35;cursor:default}.nav svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.400;stroke-linecap:round;stroke-linejoin:round}
-@media (max-width:860px){body{font-size:17px}#form .pic img{max-height:none}.step,.more{grid-template-columns:minmax(0,1fr);min-height:0;padding:9vh 0;gap:34px}.hero .lede{align-items:start}.bar{grid-template-columns:minmax(0,1fr) auto;padding-left:20px}.way{display:none}}
-@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.sea i,.way i::before{animation:none}:root,.way i,.go,.calm{transition:none}}
+table{width:100%;border-collapse:collapse;font-size:17px}th,td{padding:13px 14px 13px 0;text-align:left;vertical-align:top;border-bottom:1.5px solid #ffffff30;color:var(--soft)}th{color:#fff;font-weight:720}
+.help{padding:10vh 0 6vh}.help h2{margin-bottom:28px}details{padding:18px 0;border-bottom:1.5px solid #ffffff30}summary{cursor:pointer;font-size:21px;font-weight:680;letter-spacing:-.015em;list-style:none;display:flex;justify-content:space-between;gap:20px}summary::-webkit-details-marker{display:none}summary::after{content:"+";font-weight:500;font-size:28px;line-height:1}details p{margin-top:10px;max-width:68ch}
+.end{min-height:100svh;display:grid;align-content:center;justify-items:center;gap:clamp(26px,4vh,48px);padding:0 var(--side);text-align:center}.end h2{font-size:clamp(46px,9vw,150px);line-height:.94;letter-spacing:-.05em;max-width:9ch;text-shadow:0 4px 60px color-mix(in oklab,var(--deep) 60%,transparent)}
+.end .acts{justify-content:center}footer{padding:40px 0 150px;font-size:16px}footer p{max-width:70ch}footer p+p{margin-top:8px}
+.bar{position:fixed;left:50%;bottom:18px;z-index:5;transform:translateX(-50%);display:grid;grid-template-columns:minmax(0,250px) minmax(0,1fr) auto;align-items:center;gap:22px;width:min(860px,100% - 28px);padding:11px 12px 11px 24px;border-radius:99px;background:color-mix(in oklab,var(--deep) 84%,var(--mid));box-shadow:0 22px 60px -16px #000a;transition:transform .5s var(--ease),visibility .5s,background-color 1s}.bar.away{transform:translate(-50%,160%);visibility:hidden}
+.bar b{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:16px;line-height:1.3;font-weight:700}.bar small{display:block;font-size:14px;line-height:1.3;color:var(--soft)}.way{position:relative;height:14px;overflow:hidden}.way::before{content:"";position:absolute;left:0;right:0;top:5.500px;height:3px;border-radius:3px;background:#ffffff2e}.way i{position:absolute;inset:0;clip-path:inset(0 calc(100% - var(--s,0)*100%) 0 0);transition:clip-path .8s var(--ease)}.way i::before{content:"";position:absolute;inset:0 -26px 0 0;background:#fff;-webkit-mask:var(--line) repeat-x 0 0/26px 14px;mask:var(--line) repeat-x 0 0/26px 14px;animation:lap 1.6s linear infinite}@keyframes lap{from{transform:translateX(-26px)}}
+.nav{display:flex;gap:8px}.nav button{display:grid;place-items:center;width:46px;height:46px;border-radius:50%;background:#ffffff24}.nav button+button{background:#fff;color:var(--deep)}.nav button:disabled{opacity:.4;cursor:default}.nav svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.400;stroke-linecap:round;stroke-linejoin:round}
+@media (hover:hover){.go:hover,.calm:hover{transform:translateY(-2px)}.names button:hover{color:#fff}.pick:not([aria-pressed=true]):hover{transform:translateY(-6px)}.roll:hover i{transform:scale(1.07)}}
+@media (max-width:860px){body{font-size:17px}.hero{grid-template-columns:minmax(0,1fr);align-content:start;gap:0;padding-top:7svh;height:auto;min-height:100svh;padding-bottom:34px}.stage{order:-1;--s:min(56vw,34svh);margin:0 0 22px calc((100% - var(--s)*1.43)/2)}.dock{position:static;flex-wrap:wrap;margin-top:34px}.now{flex:1;width:auto}.mark{width:58px;margin-bottom:8px}h1{font-size:clamp(72px,24vw,120px)}.picks{position:relative;flex:none;width:100vw;margin:0 calc(var(--side)*-1);overflow-x:auto;scrollbar-width:none;padding:14px var(--side) 6px}.pick,.hush{width:52px}.stick{grid-template-columns:minmax(0,1fr);align-content:center;gap:24px}.names{gap:9px}.names button{font-size:clamp(21px,6vw,34px)}.film{width:calc(100% - 28px)}.roll{gap:10px}#form .pic img{max-height:none}.step,.more{grid-template-columns:minmax(0,1fr);min-height:0;padding:9vh 0;gap:34px}.bar{grid-template-columns:minmax(0,1fr) auto}.way{display:none}}
+@media (max-height:600px){.tour{height:auto;padding-block:80px}.stick{position:static;height:auto}}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.way i::before{animation:none}.names button,.facts.sung b,.bar,.way i,.go,.calm,.pick,.roll i{transition:none}}
+details{interpolate-size:allow-keywords}details::details-content{height:0;overflow:clip;transition:height .45s var(--ease),content-visibility .45s allow-discrete}details[open]::details-content{height:auto}summary::after{transition:transform .35s var(--ease)}details[open] summary::after{content:"+";transform:rotate(45deg)}
+@supports (animation-timeline:view()){@media (prefers-reduced-motion:no-preference){.film{animation:swell linear both;animation-timeline:view();animation-range:entry 0% cover 46%}@keyframes swell{from{transform:translateY(8vh) scale(.82)}}.pic,.shot{animation:float linear both;animation-timeline:view();animation-range:entry 0% cover 42%}.pair .pic+.pic{animation-range:entry 0% cover 60%}@keyframes float{from{transform:translateY(110px) rotate(1.400deg)}}}}
 </style>
 </head>
 <body>
-<div class="sky" aria-hidden="true"><div class="sun"></div><div class="sea"><i></i><i></i></div></div>
-<main>
-<header class="hero" id="top" data-scene="peach">
-  <h1>Get into Alun in two minutes</h1>
-  <div class="lede"><p>Alun plays your Spotify library. The first time, Spotify asks you to bring your own Client ID. It’s free, you make it once, and every step below has a picture. You need Spotify Premium.</p><div class="acts"><a class="go" href="#install">Start</a><a class="calm" href="https://github.com/beduldul/alun/releases/latest">Download Alun</a></div></div>
-  <img class="shot" src="img/home.webp" width="2000" height="1137" alt="Alun playing a song, with the colors of the whole window taken from its cover">
+<canvas class="silk" aria-hidden="true"></canvas>
+<header class="hero" id="top" data-dim="0" data-shade=".82">
+  <div class="name"><svg class="mark" viewBox="0 0 148 52" aria-hidden="true"><path d="M8 34C28 2 52 2 74 26s46 24 66-8"/></svg><h1>Alun</h1><p>A music player for your Spotify library. Every song has a color, and Alun puts it on.</p><div class="acts"><a class="go" id="get" href="https://github.com/beduldul/alun/releases/latest">Download Alun</a><a class="calm" href="#guide">Set it up</a></div></div>
+  <div class="stage"><button class="spot" aria-label="Play the next song"><img src="img/currents.webp" width="1000" height="1000" alt=""></button></div>
+  <div class="dock"><button class="hush" aria-pressed="false" aria-label="Pause the silk"><svg class="a" viewBox="0 0 24 24"><path d="M6 4h4.500v16H6zM13.500 4H18v16h-4.500z"/></svg><svg class="b" viewBox="0 0 24 24"><path d="M7 3.500v17L20.500 12z"/></svg></button><p class="now" aria-live="polite"><b>Let It Happen</b><span>Tame Impala</span></p><div class="picks" role="group" aria-label="Pick a song to change the colors"><button class="pick" data-song="currents" data-name="Let It Happen" data-by="Tame Impala" aria-pressed="true" aria-label="Play Let It Happen by Tame Impala"><img src="img/currents-s.webp" width="160" height="160" alt=""></button><button class="pick" data-song="igor" data-name="EARFQUAKE" data-by="Tyler, The Creator" aria-pressed="false" aria-label="Play EARFQUAKE by Tyler, The Creator"><img src="img/igor-s.webp" width="160" height="160" alt=""></button><button class="pick" data-song="dreamland" data-name="Heat Waves" data-by="Glass Animals" aria-pressed="false" aria-label="Play Heat Waves by Glass Animals"><img src="img/dreamland-s.webp" width="160" height="160" alt=""></button><button class="pick" data-song="ocean" data-name="Thinkin Bout You" data-by="Frank Ocean" aria-pressed="false" aria-label="Play Thinkin Bout You by Frank Ocean"><img src="img/ocean-s.webp" width="160" height="160" alt=""></button><button class="pick" data-song="after" data-name="Blinding Lights" data-by="The Weeknd" aria-pressed="false" aria-label="Play Blinding Lights by The Weeknd"><img src="img/after-s.webp" width="160" height="160" alt=""></button><button class="pick" data-song="ram" data-name="Get Lucky" data-by="Daft Punk" aria-pressed="false" aria-label="Play Get Lucky by Daft Punk"><img src="img/ram-s.webp" width="160" height="160" alt=""></button><button class="pick" data-song="hard" data-name="BIRDS OF A FEATHER" data-by="Billie Eilish" aria-pressed="false" aria-label="Play BIRDS OF A FEATHER by Billie Eilish"><img src="img/hard-s.webp" width="160" height="160" alt=""></button><button class="pick" data-song="plastic" data-name="On Melancholy Hill" data-by="Gorillaz" aria-pressed="false" aria-label="Play On Melancholy Hill by Gorillaz"><img src="img/plastic-s.webp" width="160" height="160" alt=""></button></div></div>
 </header>
+<section class="film" id="film" data-dim=".3" aria-label="The Alun film"><video class="full" poster="img/film.webp" width="2560" height="1440" preload="none" playsinline><source src="alun-1440p120.mp4" type="video/mp4; codecs=&quot;hvc1.2.4.L156.B0, mp4a.40.2&quot;"><source src="alun-1080p.mp4" type="video/mp4"></video><video class="loop" src="loop.mp4" width="1280" height="720" preload="none" muted loop playsinline aria-hidden="true" tabindex="-1"></video><button class="roll"><i><svg viewBox="0 0 24 24"><path d="M6 3v18l16-9z"/></svg></i>Watch the film<span>One minute, sound on</span></button></section>
+<section class="tour" data-dim=".72" aria-label="What Alun does"><div class="stick"><div class="names" role="tablist" aria-label="What Alun does" aria-orientation="vertical">
+    <button role="tab" id="t0" aria-controls="view" aria-selected="true" data-img="app-home" data-say="Your whole library, with room to breathe. Every song repaints the window.">Colors from the cover</button>
+    <button role="tab" id="t1" aria-controls="view" aria-selected="false" tabindex="-1" data-img="app-full" data-say="Press the cover and it fills the window, engraved in waves behind the title.">A full view worth leaving open</button>
+    <button role="tab" id="t2" aria-controls="view" aria-selected="false" tabindex="-1" data-img="app-lyrics" data-say="Lines move on springs and each word lights up as it’s sung.">Lyrics, word by word</button>
+    <button role="tab" id="t3" aria-controls="view" aria-selected="false" tabindex="-1" data-img="app-search" data-say="Option Space on a Mac, Alt Shift Space on Windows. Type three letters, press Enter.">Any song from any app</button>
+    <button role="tab" id="t4" aria-controls="view" aria-selected="false" tabindex="-1" data-img="app-share" data-say="Five designs, with or without lyrics, ready for a story or a post.">Cards worth sharing</button></div>
+    <div class="view" id="view" role="tabpanel" aria-labelledby="t0"><div class="shots"><img src="img/app-home.webp" width="2000" height="1188" loading="lazy" alt="Alun’s home with Let It Happen playing"></div><p id="tell">Your whole library, with room to breathe. Every song repaints the window.</p></div></div></section>
+  <section class="facts" data-dim=".72" aria-label="The details"><p>About 4 MB to download. Built in Rust. Runs on Windows 10 and 11, and on Macs with Apple silicon. Free, and the code is open.</p></section>
+<main data-dim=".84">
+<header class="begin" id="guide" data-tone="currents" data-name="Get into Alun"><h2>Get into Alun in two minutes</h2><div class="lede"><p>The first time, Spotify asks you to bring your own Client ID. It’s free, you make it once, and every step below has a picture. You need Spotify Premium.</p><div class="acts"><a class="go" href="#install">Start</a></div></div></header>
 
-<section class="step" id="install" data-scene="sage" data-name="Install Alun">
+<section class="step" id="install" data-tone="lagoon" data-name="Install Alun">
   <div><h2>Install Alun</h2><p>Get the file for your computer from the <a href="https://github.com/beduldul/alun/releases/latest">download page</a> and open it. Your computer warns you because Alun isn’t signed by a registered developer yet.</p>
     <div class="two" style="margin-top:26px"><div><h3>Windows 10 and 11</h3><p>Open the <b>.exe</b>. Choose <b>More info</b>, then <b>Run anyway</b>.</p></div><div><h3>Mac with Apple silicon</h3><p>Open the <b>.dmg</b> and drag Alun to Applications. Open it once, then go to <b>System Settings</b>, <b>Privacy &amp; Security</b> and choose <b>Open Anyway</b>.</p></div></div></div>
   <div class="two"><a class="pic" href="img/windows.webp"><img src="img/windows.webp" width="1360" height="884" loading="lazy" alt="The Windows warning: first More info, then Run anyway"></a><a class="pic" href="img/mac.webp"><img src="img/mac.webp" width="1360" height="590" loading="lazy" alt="Privacy and Security on a Mac, with Open Anyway circled"></a></div>
 </section>
 
-<section class="step" id="dashboard" data-scene="blue" data-name="Open the dashboard">
+<section class="step" id="dashboard" data-tone="hard" data-name="Open the dashboard">
   <div><h2>Open the dashboard</h2><p>The dashboard is Spotify’s own page. Log in with the account you listen with, and accept the terms if it asks.</p><p>Then choose <b>Create app</b>. You aren’t really making an app. It’s how Spotify hands out a Client ID.</p><div class="acts"><a class="go" href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener">Open the dashboard</a></div></div>
   <a class="pic" href="img/dashboard.webp"><img src="img/dashboard.webp" width="1360" height="698" loading="lazy" alt="Spotify’s dashboard with the Create app button circled"></a>
 </section>
 
-<section class="step" id="form" data-scene="lilac" data-name="Fill in the form">
+<section class="step" id="form" data-tone="plum" data-name="Fill in the form">
   <div><h2>Fill in the form</h2><ol class="do">
     <li><b>App name</b><button class="copy" data-copy="My Alun"><code>My Alun</code><span>Copy</span></button></li>
     <li><b>App description</b><button class="copy" data-copy="My music player"><code>My music player</code><span>Copy</span></button></li>
@@ -85,29 +94,29 @@ footer{padding:40px 0 170px;font-size:16px}footer p{max-width:70ch}footer p+p{ma
   <a class="pic" href="img/form.webp"><img src="img/form.webp" width="1360" height="1971" loading="lazy" alt="The Create app form filled in, with the five steps numbered"></a>
 </section>
 
-<section class="step" id="clientid" data-scene="gold" data-name="Copy your Client ID">
+<section class="step" id="clientid" data-tone="amber" data-name="Copy your Client ID">
   <div><h2>Copy your Client ID</h2><p>Your new app has its own page. The Client ID is on it: 32 letters and numbers. Copy it.</p><p>Right below is the <b>client secret</b>. Leave it there. Alun never asks for it, and nobody else should either.</p></div>
   <a class="pic" href="img/clientid.webp"><img src="img/clientid.webp" width="1360" height="806" loading="lazy" alt="The app’s page with the Client ID circled. The client secret is marked as not needed"></a>
 </section>
 
-<section class="step" id="login" data-scene="rose" data-name="Log in">
+<section class="step" id="login" data-tone="after" data-name="Log in">
   <div><h2>Paste it and log in</h2><p>Open Alun, choose <b>I have a Client ID</b>, paste it and choose <b>Log in with Spotify</b>.</p><p>Your browser opens Spotify’s page. Choose <b>Agree</b>, then go back to Alun.</p></div>
   <div class="pair"><a class="pic wide" href="img/paste.webp"><img src="img/paste.webp" width="1170" height="788" loading="lazy" alt="Alun’s login screen with a Client ID pasted in"></a><a class="pic" href="img/agree.webp"><img src="img/agree.webp" width="1360" height="1141" loading="lazy" alt="Spotify’s permission page with the Agree button circled"></a></div>
 </section>
 
-<section class="done" id="done" data-scene="blue" data-name="You’re in">
+<section class="done" id="done" data-tone="dusk" data-name="You’re in">
   <h2>You’re in</h2><p>Your library fills in over a few seconds, and Alun remembers you from now on. Play something, then press <b>L</b> for the lyrics.</p>
-  <img class="shot" src="img/lyrics.webp" width="2000" height="1137" loading="lazy" alt="Alun’s lyrics view, with the cover, its record and the words">
+  <img class="shot" src="img/app-lyrics.webp" width="2000" height="1188" loading="lazy" alt="Alun’s lyrics view, with the cover, its record and the words">
 </section>
 
-<section class="more" id="friends" data-scene="sage" data-name="Add a friend">
+<section class="more" id="friends" data-tone="plastic" data-name="Add a friend">
   <div><h2>Add a friend</h2><p>Someone on a free plan can’t make a Client ID that works, but you can let them use yours. Up to five people fit.</p>
     <ol class="do"><li>In the dashboard, open your app and choose <b>User Management</b>.</li><li>Type their name and the email of their Spotify account, exactly as Spotify has it.</li><li>Choose <b>Add user</b> and send them your Client ID. Never the secret.</li></ol>
     <p>On a free plan, songs play through Spotify’s own player, with Spotify’s ads. Spotify decides whether they hear the full song or a preview.</p></div>
   <a class="pic" href="img/friends.webp"><img src="img/friends.webp" width="1360" height="868" loading="lazy" alt="User Management in the dashboard, with a name and an email filled in"></a>
 </section>
 
-<section class="more" id="sound" data-scene="lilac" data-name="Get the best sound">
+<section class="more" id="sound" data-tone="currents" data-name="Get the best sound">
   <div><h2>Get the best sound</h2><p>Alun plays in the best quality of its built-in player, and you don’t have to set anything.</p>
     <table><tr><th>Your plan</th><th>What to do</th></tr><tr><td>Any Premium plan</td><td>Nothing. Just play.</td></tr><tr><td>A plan with lossless</td><td>Set up lossless once, below.</td></tr></table>
     <p>Not every Premium plan has lossless. In Indonesia, India and a few other countries it only comes with Premium Platinum.</p>
@@ -115,7 +124,7 @@ footer{padding:40px 0 170px;font-size:16px}footer p{max-width:70ch}footer p+p{ma
   <a class="pic" href="img/quality.webp"><img src="img/quality.webp" width="1360" height="1176" loading="lazy" alt="Spotify on a phone: tap Alun Lossless, then choose Lossless in the quality settings"></a>
 </section>
 
-<section class="help" id="help" data-scene="gold" data-name="If something goes wrong">
+<section class="help" id="help" data-tone="ram" data-name="If something goes wrong">
   <h2>If something goes wrong</h2>
   <details><summary>“INVALID_CLIENT: Invalid redirect URI”</summary><p>The redirect URI in your app isn’t exactly the same as Alun’s. Open your app in the dashboard, choose <b>Edit</b>, and paste <b>http://127.0.0.1:4173/callback</b> again. There’s no slash at the end, and it’s http, not https. Then choose <b>Save</b>.</p></details>
   <details><summary>Alun says the Client ID isn’t right</summary><p>It should be 32 letters and numbers. Use the copy button next to <b>Client ID</b> in the dashboard, and check that you didn’t copy the secret.</p></details>
@@ -127,19 +136,68 @@ footer{padding:40px 0 170px;font-size:16px}footer p{max-width:70ch}footer p+p{ma
   <details><summary>Something else</summary><p>Tell us on <a href="https://github.com/beduldul/alun/issues">GitHub</a> what you did and which system you use.</p></details>
 </section>
 </main>
-<footer><p>Spotify’s pages are drawn here, so yours can look a little different. The songs and covers in the pictures of Alun are made up.</p><p>Alun is a free, open-source project. It isn’t made or endorsed by Spotify. <a href="https://github.com/beduldul/alun">See the code</a></p></footer>
-<nav class="bar" aria-label="Steps"><div><b id="what">Five short steps</b><small id="where">About two minutes</small></div><div class="way" aria-hidden="true"><i></i></div><div class="nav"><button id="prev" aria-label="Previous step" disabled><svg viewBox="0 0 24 24"><path d="M12 19V5M5.500 11.500 12 5l6.500 6.500"/></svg></button><button id="next" aria-label="Next step"><svg viewBox="0 0 24 24"><path d="M12 5v14M5.500 12.500 12 19l6.500-6.500"/></svg></button></div></nav>
+<section class="end" data-dim=".3" data-tone="dusk"><h2>Every song has its own light</h2><div class="acts"><a class="go" href="https://github.com/beduldul/alun/releases/latest">Download Alun</a><a class="calm" href="https://github.com/beduldul/alun">See the code</a></div></section>
+<footer data-dim=".84"><p>Spotify’s pages are drawn here, so yours can look a little different. Albums and songs shown here belong to their artists and labels. The lines in the lyrics picture and in the film are ours, written as an example.</p><p>Alun is a free, open-source project. It isn’t made or endorsed by Spotify.</p></footer>
+<nav class="bar away" aria-label="Steps"><div><b id="what">Five short steps</b><small id="where">About two minutes</small></div><div class="way" aria-hidden="true"><i></i></div><div class="nav"><button id="prev" aria-label="Previous step" disabled><svg viewBox="0 0 24 24"><path d="M12 19V5M5.500 11.500 12 5l6.500 6.500"/></svg></button><button id="next" aria-label="Next step"><svg viewBox="0 0 24 24"><path d="M12 5v14M5.500 12.500 12 19l6.500-6.500"/></svg></button></div></nav>
+<script src="silk.js"></script>
 <script>
-const root = document.documentElement, $ = s => document.querySelector(s), parts = [...document.querySelectorAll('[data-scene][id]')], steps = parts.filter(p => p.matches('.step')).length;
-let at = -1, raf = 0;
+const root = document.documentElement, $ = s => document.querySelector(s), all = s => [...document.querySelectorAll(s)], parts = all('main [data-tone][id]'), steps = parts.filter(p => p.matches('.step')).length, zones = all('[data-dim]'), end = $('.end');
+const quiet = matchMedia('(prefers-reduced-motion: reduce)'), fine = matchMedia('(hover:hover) and (pointer:fine)');
+const picks = all('.pick'), hush = $('.hush'), spot = $('.spot'); let song = 'currents', tone = 'currents', tops = null, zone = null, at = -1, raf = 0, touched = false, still = false;
+const wear = t => { if (t === tone) return; tone = t; const c = Silk.tones[t]; root.style.setProperty('--deep', c[3]); root.style.setProperty('--mid', c[1]); root.style.setProperty('--lite', c[2]); };
+const play = (b, flip) => {
+  const k = b.dataset.song; if (k === song) return; song = k; picks.forEach(p => p.setAttribute('aria-pressed', p === b)); if (innerWidth < 861) { const r = $('.picks'); r.scrollTo({ left: b.offsetLeft - r.clientWidth / 2, behavior: quiet.matches ? 'auto' : 'smooth' }); }
+  $('.now b').textContent = b.dataset.name; $('.now span').textContent = b.dataset.by; spot.firstElementChild.src = `img/${k}.webp`; if (!quiet.matches) $('.now').animate([{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }], { duration: 700, delay: 260, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' }); wear(k); if (still) freeze(false); Silk.cover(k, flip);
+};
+const follow = () => picks[(picks.findIndex(p => p.dataset.song === song) + 1) % picks.length], freeze = v => { still = v; hush.setAttribute('aria-pressed', v); hush.setAttribute('aria-label', v ? 'Move the silk' : 'Pause the silk'); Silk.pause(v || rolling()); };
+picks.forEach(b => { b.onclick = () => { touched = true; play(b, false); }; b.onpointerenter = () => Silk.load?.(b.dataset.song); }); spot.onclick = () => { touched = true; play(follow(), true); }; hush.onclick = () => freeze(!still);
+setInterval(() => { if (touched || still || quiet.matches || document.hidden || scrollY > innerHeight * .4) return; play(follow(), picks.indexOf(follow()) % 2 === 1); }, 6500);
+$('.hero').addEventListener('pointerdown', e => { if (!e.target.closest('button,a')) Silk.ripple(e.clientX, e.clientY); });
+if (Silk.ok) { Silk.spot(spot); requestAnimationFrame(() => requestAnimationFrame(() => $('.silk').classList.add('on'))); (async () => { for (const b of picks) { await Silk.load(b.dataset.song).done; await new Promise(r => (window.requestIdleCallback || setTimeout)(r, { timeout: 400 })); } })(); }
 function look() {
-  raf = 0; const line = innerHeight * .5, end = $('#done').offsetTop; let n = 0; parts.forEach((p, i) => { if (p.getBoundingClientRect().top <= line) n = i; });
-  root.style.setProperty('--p', Math.min(1, Math.max(0, scrollY / end)).toFixed(4)); if (n === at) return; at = n;
-  const p = parts[n]; root.dataset.scene = p.dataset.scene; $('#what').textContent = p.dataset.name || 'Five short steps'; $('#where').textContent = !n ? 'About two minutes' : n <= steps ? `Step ${n} of ${steps}` : n === steps + 1 ? 'All done' : 'Good to know';
+  raf = 0; const y = scrollY, line = y + innerHeight * .55; tops ||= [zones, parts].map(l => l.map(e => { let t = 0; for (let o = e; o; o = o.offsetParent) t += o.offsetTop; return t; })); let z = zones[0], n = 0; tops[0].forEach((t, i) => { if (t <= line) z = zones[i]; }); tops[1].forEach((t, i) => { if (t <= line) n = i; });
+  if (z !== zone) { zone = z; Silk.view?.({ dim: +z.dataset.dim, shade: +(z.dataset.shade || 0) }); } Silk.view?.({ pan: y / innerHeight * .3 });
+  const guide = z.matches('main'); $('.bar').classList.toggle('away', !guide); const want = guide ? parts[n].dataset.tone : z.dataset.tone || (z.matches('footer') ? 'dusk' : song); if (want !== tone) { wear(want); Silk.scene(want, .7); }
+  if (n === at) return; at = n; const p = parts[n]; $('#what').textContent = p.dataset.name; $('#where').textContent = !n ? 'About two minutes' : n <= steps ? `Step ${n} of ${steps}` : n === steps + 1 ? 'All done' : 'Good to know';
   $('.way i').style.setProperty('--s', Math.min(1, n / steps)); $('#prev').disabled = !n; $('#next').disabled = n === parts.length - 1;
 }
-const go = n => parts[Math.max(0, Math.min(parts.length - 1, n))].scrollIntoView();
-addEventListener('scroll', () => { raf ||= requestAnimationFrame(look); }, { passive: true }); addEventListener('resize', look); look();
+const go = n => parts[Math.max(0, Math.min(parts.length - 1, n))].scrollIntoView(), film = $('.film .full'), loop = $('.film .loop'), roll = $('.roll'); function rolling() { return !film.paused && !film.ended; }
+addEventListener('scroll', () => { raf ||= requestAnimationFrame(look); }, { passive: true }); new ResizeObserver(() => { tops = null; raf ||= requestAnimationFrame(look); }).observe(document.body); look();
+roll.onclick = () => film.play().catch(() => {});
+film.onplaying = () => { roll.hidden = true; film.controls = true; loop.classList.remove('on'); loop.pause(); Silk.pause(true); };
+film.onpause = () => Silk.pause(still); film.onended = () => { film.controls = false; film.load(); roll.hidden = false; Silk.pause(still); if (!quiet.matches) loop.play().catch(() => {}); };
+loop.onplaying = () => { if (!roll.hidden) loop.classList.add('on'); };
+new IntersectionObserver(([e]) => { if (!e.isIntersecting && rolling()) film.pause(); if (roll.hidden || quiet.matches) return; e.isIntersecting ? loop.play().catch(() => {}) : loop.pause(); }, { threshold: .15 }).observe(film);
+if (/Mac/.test(navigator.platform) && navigator.maxTouchPoints < 2) $('#get').textContent = 'Download for Mac'; else if (/Win/.test(navigator.platform)) $('#get').textContent = 'Download for Windows';
+const tabs = [...document.querySelectorAll('[role=tab]')], shots = $('.shots'), tour = $('.tour'), plates = tabs.map((t, k) => { if (!k) return shots.firstElementChild; const i = new Image(2000, 1188); i.alt = t.textContent; return i; });
+let shown = 0, ready = null;
+const fetchPlates = () => ready ||= Promise.all(plates.map((i, k) => { if (k) i.src = `img/${tabs[k].dataset.img}.webp`; else i.loading = 'eager'; return i.decode().catch(() => {}); }));
+new IntersectionObserver((es, o) => { if (es[0].isIntersecting) { o.disconnect(); fetchPlates(); } }, { rootMargin: '120% 0px' }).observe(tour);
+const crest = (y, turn, up) => { const top = Array.from({ length: 25 }, (_, i) => `${(i / 24 * 100).toFixed(2)}% ${(y + Math.sin(i / 24 * 7.4 + turn) * 5.5 + Math.sin(i / 24 * 14 - turn * 1.6) * 2).toFixed(2)}%`); return `polygon(${top.join()},100% ${up ? 112 : -12}%,0% ${up ? 112 : -12}%)`; };
+const wash = (up, late) => Array.from({ length: 21 }, (_, k) => { const t = k / 20, e = t < .5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2; return { clipPath: crest(up ? 109 - 120 * e : -9 + 120 * e, late + t * 4.2, up) }; });
+async function show(k) {
+  if (k === shown) return; const up = k > shown; shown = k; const b = tabs[k];
+  tabs.forEach((t, i) => { t.setAttribute('aria-selected', i === k); t.tabIndex = i === k ? 0 : -1; }); $('#view').setAttribute('aria-labelledby', b.id);
+  const tell = $('#tell'); if (!quiet.matches) tell.animate([{ opacity: 0, transform: `translateY(${up ? 14 : -14}px)` }, { opacity: 1, transform: 'none' }], { duration: 520, easing: 'cubic-bezier(.2,.8,.2,1)' }); tell.textContent = b.dataset.say;
+  await fetchPlates(); if (shown !== k) return; const plate = plates[k]; plate.getAnimations().forEach(a => a.cancel());
+  if (quiet.matches) return shots.replaceChildren(plate);
+  const foam = document.createElement('i'); shots.append(foam, plate);
+  foam.animate(wash(up, .9), { duration: 760, fill: 'both' }); const run = plate.animate(wash(up, 0), { duration: 760, delay: 110, fill: 'both' });
+  await run.finished.catch(() => {}); foam.remove(); if (shots.lastElementChild === plate) { shots.replaceChildren(plate); run.cancel(); }
+}
+const pinned = () => getComputedStyle($('.stick')).position === 'sticky', room = () => tour.offsetHeight - innerHeight;
+const pickTab = k => { if (!pinned()) return show(k); scrollTo({ top: tour.getBoundingClientRect().top + scrollY + room() * (k + .5) / tabs.length }); };
+tabs.forEach((b, k) => { b.onclick = () => pickTab(k); b.onkeydown = e => { const d = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key]; if (!d) return; e.preventDefault(); const n = (k + d + tabs.length) % tabs.length; tabs[n].focus({ preventScroll: true }); pickTab(n); }; });
+const facts = $('.facts'), line = facts.querySelector('p');
+if (!quiet.matches) { line.innerHTML = line.textContent.split(' ').map(w => `<b>${w}</b>`).join(' '); facts.classList.add('sung'); }
+const words = [...line.querySelectorAll('b')];
+let walk = 0; const step = () => {
+  walk = 0; if (pinned()) { const r = tour.getBoundingClientRect(); if (r.top < innerHeight && r.bottom > 0) show(Math.max(0, Math.min(tabs.length - 1, Math.floor(-r.top / room() * tabs.length)))); }
+  if (words.length) { const r = line.getBoundingClientRect(), sung = (innerHeight * .86 - r.top) / (r.height + innerHeight * .3) * words.length; words.forEach((w, i) => w.classList.toggle('on', i < sung)); }
+};
+addEventListener('scroll', () => { walk ||= requestAnimationFrame(step); }, { passive: true }); addEventListener('resize', step); step();
+let tx = 0, ty = 0, gx = 0, gy = 0, lean = 0; const tilt = () => { tx += (gx - tx) * .09; ty += (gy - ty) * .09; shots.style.setProperty('--tx', tx.toFixed(4)); shots.style.setProperty('--ty', ty.toFixed(4)); lean = Math.abs(gx - tx) + Math.abs(gy - ty) > .002 ? requestAnimationFrame(tilt) : 0; };
+if (fine.matches && !quiet.matches) { tour.addEventListener('pointermove', e => { const r = shots.getBoundingClientRect(); gx = Math.max(-1, Math.min(1, (e.clientX - r.left - r.width / 2) / r.width * 1.4)); gy = Math.max(-1, Math.min(1, (e.clientY - r.top - r.height / 2) / r.height * 1.4)); lean ||= requestAnimationFrame(tilt); }); tour.addEventListener('pointerleave', () => { gx = gy = 0; lean ||= requestAnimationFrame(tilt); }); }
 $('#next').onclick = () => go(at + 1); $('#prev').onclick = () => go(at - 1);
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-copy]'); if (!b) return; const s = b.querySelector('span');

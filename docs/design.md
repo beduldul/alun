@@ -24,7 +24,8 @@ Alun is a full music app for a Spotify library: library, home, search, queue, ly
 | `app/src/player.rs` | Installs and controls Spotify Soloist, the optional lossless player |
 | `app/src/shell.rs` | Launcher, mini player, tray, media keys and the global shortcut |
 | `ui/welcome.js` | The first-run login, shown until someone has logged in once |
-| `docs/index.html` | The guide at beduldul.github.io/alun |
+| `docs/index.html` | The website at beduldul.github.io/alun, with the film and the guide |
+| `docs/silk.js` | The live silk on the website. It draws in WebGL, matches the display up to 120 fps and lowers its own detail when a computer is busy |
 | `app/src/smooth.rs` | Lifts WebKit's 60 fps limit on macOS |
 
 The refresh token stays in Rust and is saved in Keychain or Credential Manager. No client secret is used. The interface can only ask for paths inside Spotify's Web API.
