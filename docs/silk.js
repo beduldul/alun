@@ -1,9 +1,9 @@
-const Silk = (() => {
-  const TONES = {
-    currents: ['#1b0c33', '#5b3a8c', '#e6d4ff', '#170a2c'], igor: ['#8a3f63', '#f2a5bd', '#fff0f3', '#43152b'], dreamland: ['#2a2b86', '#9a7be8', '#ffd9f4', '#1d1a55'], ocean: ['#7a2a06', '#ff7a1c', '#fff0d8', '#431703'],
-    after: ['#1f0507', '#a01f1c', '#ffc9ae', '#2b080a'], ram: ['#0d0f14', '#4a5468', '#f3e6c8', '#12151c'], hard: ['#020d1c', '#12508a', '#cfe9ff', '#041730'], plastic: ['#3a1206', '#c5521a', '#ffd9a3', '#351005'],
-    dusk: ['#06051a', '#4034b4', '#ffd4e4', '#0e0a30'], lagoon: ['#03201f', '#12776f', '#d6fff2', '#04211f'], amber: ['#1f1204', '#a56a1c', '#ffe6b0', '#271704'], plum: ['#230618', '#8f2a66', '#ffd3ea', '#29081d']
-  };
+const TONES = {
+  currents: ['#1b0c33', '#5b3a8c', '#e6d4ff', '#170a2c'], igor: ['#8a3f63', '#f2a5bd', '#fff0f3', '#43152b'], dreamland: ['#2a2b86', '#9a7be8', '#ffd9f4', '#1d1a55'], ocean: ['#7a2a06', '#ff7a1c', '#fff0d8', '#431703'],
+  after: ['#1f0507', '#a01f1c', '#ffc9ae', '#2b080a'], ram: ['#0d0f14', '#4a5468', '#f3e6c8', '#12151c'], hard: ['#020d1c', '#12508a', '#cfe9ff', '#041730'], plastic: ['#3a1206', '#c5521a', '#ffd9a3', '#351005'],
+  dusk: ['#06051a', '#4034b4', '#ffd4e4', '#0e0a30'], lagoon: ['#03201f', '#12776f', '#d6fff2', '#04211f'], amber: ['#1f1204', '#a56a1c', '#ffe6b0', '#271704'], plum: ['#230618', '#8f2a66', '#ffd3ea', '#29081d']
+};
+const weave = (canvas, first, tell, apart) => {
   const FRONT = `precision highp float;precision highp int;uniform float uT;uniform vec4 uFr;
 float hs(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*f*(f*(f*6.-15.)+10.);return mix(mix(hs(i),hs(i+vec2(1,0)),f.x),mix(hs(i+vec2(0,1)),hs(i+1.),f.x),f.y);}
@@ -53,38 +53,49 @@ if(uOn>0.){vec3 ro=vec3(0,0,D),rd=ray();float R=uCov.z,z=uCov.w,ca=cos(uTurn),sa
 o=vec4(tone(c)+(hs(gl_FragCoord.xy+fract(uT))-.5)*.012,1.);}`;
   const lin = h => [1, 3, 5].map(i => { const v = parseInt(h.slice(i, i + 2), 16) / 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; });
   const PAL = Object.fromEntries(Object.entries(TONES).map(([k, v]) => [k, v.map(lin)]));
-  const canvas = document.querySelector('.silk'), calm = matchMedia('(prefers-reduced-motion: reduce)');
   const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, powerPreference: 'high-performance' });
-  const api = { ok: false, tones: TONES, scene() {}, cover() {}, ripple() {}, pause() {} };
-  if (!gl || !gl.getExtension('EXT_color_buffer_float')) { document.documentElement.classList.add('plain'); return api; }
+  if (!gl || !gl.getExtension('EXT_color_buffer_float')) return tell('plain');
   gl.getExtension('OES_texture_float_linear');
   const VERT = '#version 300 es\nvoid main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0,1);}';
   const build = frag => { const p = gl.createProgram(); for (const [t, s] of [[gl.VERTEX_SHADER, VERT], [gl.FRAGMENT_SHADER, frag]]) { const h = gl.createShader(t); gl.shaderSource(h, s); gl.compileShader(h); gl.attachShader(p, h); } gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw Error([...gl.getAttachedShaders(p)].map(h => gl.getShaderInfoLog(h)).join('')); const u = {}; for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) { const a = gl.getActiveUniform(p, i); u[a.name.replace('[0]', '')] = [gl.getUniformLocation(p, a.name), a.type]; } return { p, u }; };
   const put = (P, o) => { for (const k in o) { const q = P.u[k]; if (!q) continue; const [l, t] = q, v = o[k]; t === gl.FLOAT ? gl.uniform1f(l, v) : t === gl.SAMPLER_2D ? gl.uniform1i(l, v) : t === gl.FLOAT_VEC2 ? gl.uniform2fv(l, v) : t === gl.FLOAT_VEC3 ? gl.uniform3fv(l, v) : gl.uniform4fv(l, v); } };
   let fold, bend, look, lay, high, hf, map, fb, low, lf, mw = 0, mh = 0, lw = 0, lh = 0;
-  try { fold = build(FOLD); bend = build(SLOPE); look = build(LOOK); lay = build(LAY); } catch (e) { console.error(e); document.documentElement.classList.add('plain'); return api; }
+  try { fold = build(FOLD); bend = build(SLOPE); look = build(LOOK); lay = build(LAY); } catch (e) { console.error(e); return tell('plain'); }
   gl.bindVertexArray(gl.createVertexArray()); fb = gl.createFramebuffer(); lf = gl.createFramebuffer(); hf = gl.createFramebuffer();
   const blank = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, blank); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([20, 20, 24, 255]));
-  const art = {}, load = k => art[k] ||= (() => { const a = { t: blank, ready: false }; a.done = fetch(`img/${k}.webp`).then(r => r.blob()).then(b => createImageBitmap(b)).then(async i => { while (cur.k < 1) await new Promise(r => setTimeout(r, 60)); const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 10, gl.SRGB8_ALPHA8, i.width, i.height); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, i); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); for (const w of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, w, gl.CLAMP_TO_EDGE); i.close(); a.t = t; a.ready = true; a.at = performance.now(); wake(); }).catch(() => {}); return a; })();
+  const art = {}, load = k => art[k] ||= (() => { const a = { t: blank, ready: false }; a.done = fetch(`img/${k}.webp`).then(r => r.blob()).then(b => createImageBitmap(b)).then(async i => { while (cur.k < 1) await new Promise(r => setTimeout(r, 60)); const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 10, gl.SRGB8_ALPHA8, i.width, i.height); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, i); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); for (const w of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, w, gl.CLAMP_TO_EDGE); i.close(); a.t = t; a.ready = true; a.at = performance.now(); wake(); }).catch(() => {}).then(() => tell('art', k)); return a; })();
   const ease = x => x * x * x * (x * (x * 6 - 15) + 10), mix = (a, b, t) => a + (b - a) * t, clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
-  let W = 0, HH = 0, scale = 1.15, floor = .42, goal = 0, beats = [], top = 1.15, calmFor = 0, time = 40, last = 0, raf = 0, held = false, slow = 0, frames = 0;
-  const cur = { a: 'currents', b: 'currents', k: 1, dur: 1500, dir: [1, 0], high: 0, flip: false }, next = [], rings = []; let song = 'currents', songWas = 'currents', dim = 0, dimTo = 0, shade = 0, shadeTo = 0, spot = null, place = null, near = true, turn = 0, disc = 0, amp = .36, ampTo = .36, turns = 0, pan = 0, panTo = 0;
+  let W = first.w, HH = first.h, dots = first.dots, quiet = first.quiet, asleep = first.asleep, held = false, time = 40, last = 0, raf = 0;
+  const FULL = 1.15, FAST = 1000 / 120, FLOOR = .42; let scale = FULL, beat = FAST, gap = 0, due = 0, drawn = 0, until = 3, costs = [], easy = 0, wait = 1, stuck = 0, shown = 0;
+  let far = first.y, speed = 0, came = 0, roll = first.y;
+  const cur = { a: 'currents', b: 'currents', k: 1, dur: 1500, dir: [1, 0], high: 0, flip: false }, next = [], rings = []; let song = 'currents', songWas = 'currents', dim = 0, dimTo = 0, shade = 0, shadeTo = 0, place = null, near = true, turn = 0, disc = 0, amp = .36, ampTo = .36, turns = 0, pan = 0, panTo = 0;
   const touch = { x: 0, y: 0, z: 0, to: 0, tx: 0, ty: 0 }, light = { x: 0, y: 0 };
   const plane = (old, to, w, h, kind = gl.RGBA16F, how = gl.LINEAR) => { if (old) gl.deleteTexture(old); const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, kind, w, h); for (const f of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, f, how); for (const f of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, f, gl.CLAMP_TO_EDGE); gl.bindFramebuffer(gl.FRAMEBUFFER, to); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); return t; };
   const size = () => {
-    W = canvas.clientWidth || innerWidth; HH = canvas.clientHeight || innerHeight; const ratio = Math.min(devicePixelRatio || 1, !near ? Math.max(scale, .8) : scale > .55 ? 2 : 1.25), w = Math.max(2, Math.round(W * ratio)), h = Math.max(2, Math.round(HH * ratio)); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+    const ratio = Math.min(dots, !near ? Math.max(scale, .8) : scale > .55 ? 2 : 1.25), w = Math.max(2, Math.round(W * ratio)), h = Math.max(2, Math.round(HH * ratio)); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
     const r = W / HH, big = scale > .8 ? 1280 : 900, nw = r > 1 ? big : Math.round(big * r), nh = r > 1 ? Math.round(big / r) : big; if (nw !== mw || nh !== mh) { mw = nw; mh = nh; high = plane(high, hf, mw, mh, gl.R32F, gl.NEAREST); map = plane(map, fb, mw, mh); }
     const s = Math.min(scale, ratio), sw = Math.max(2, Math.round(W * s)), sh = Math.max(2, Math.round(HH * s)); if (sw !== lw || sh !== lh) { lw = sw; lh = sh; low = plane(low, lf, lw, lh); }
   };
-  const locate = () => { if (!spot) return; const b = spot.getBoundingClientRect(); place = b.width ? { x: b.left + scrollX, y: b.top + scrollY, w: b.width } : null; wake(); };
   const world = (x, y, z = 0) => { const v = (4.11 - z) * .2493; return [(x / W * 2 - 1) * W / HH * v, (1 - y / HH * 2) * v]; };
   const begin = q => { Object.assign(cur, { a: cur.b, b: q.tone, k: 0, dur: q.flip ? 1150 : 1700, high: q.flip ? .1 : q.high ?? .95, flip: q.flip, song: q.song }); const g = [-.42, 2.75, .55, -2.6, .3, 2.4][turns++ % 6]; cur.dir = [Math.cos(g), Math.sin(g)]; if (q.song) { songWas = song; song = q.song; } };
+  const sync = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+  const weigh = cost => {
+    costs.push(cost); if (costs.length < 3) { until = 1; return; } const real = Math.min(...costs), room = Math.max(beat, gap); costs = []; until = Math.round(900 / room);
+    const fit = goal => Math.max(FLOOR, Math.min(FULL, scale * Math.sqrt(goal / real)));
+    if (real > room * (beat > 14 && scale > .7 ? .7 : .85)) { easy = 0; const less = fit(room * .55); if (less < .8 && !gap && beat < 14) { gap = beat * 2; scale = Math.max(scale * .8, fit(gap * .6)); } else if (scale === FLOOR && room < 30) { if (++stuck > 1) { gap = room * 2; stuck = 0; } } else scale = less; wait = Math.min(40, wait * 2); size(); }
+    else if (stuck = 0, gap && real < beat * .75 && scale === FLOOR) gap = 0; else if (real < room * .36 && ++easy > wait * 3) { easy = 0; if (scale < FULL) { scale = Math.min(FULL, scale * 1.18); size(); } else if (gap && real < gap * .24) gap = 0; }
+    tell('info', { shown, at: performance.now(), scale, beat, gap, cost: real, time, dim, tone: cur.b, k: cur.k });
+  };
+  const follow = (now, dt) => {
+    const age = now - came, aim = far + (age < 48 ? speed * Math.min(age, 20) : 0); roll = Math.abs(aim - roll) > HH ? aim : roll + (aim - roll) * (1 - Math.exp(-dt / 11)); if (Math.abs(aim - roll) < .05) roll = aim;
+  };
   const draw = now => {
-    raf = 0; const dt = Math.min(50, now - last || 16); last = now; const quiet = calm.matches; if (!quiet) time += dt / 1000;
+    if (gap && now - drawn < gap - beat * .5) return again(); drawn = now;
+    const dt = Math.min(50, now - last || 16), test = --until <= 0; last = now; if (!quiet) time += dt / 1000; follow(now, dt); let from = 0; if (test) { sync(); from = performance.now(); }
     if (cur.k < 1) { cur.k = quiet ? 1 : Math.min(1, cur.k + dt / cur.dur * (next.length ? 1.6 : 1)); } if (cur.k >= 1 && next.length) begin(next.shift());
     const g = quiet ? 1 : 1 - Math.exp(-dt / 260); dim += (dimTo - dim) * g; shade += (shadeTo - shade) * g; amp += (ampTo - amp) * g; pan += (panTo - pan) * (quiet ? 1 : 1 - Math.exp(-dt / 160)); const s = 1 - Math.exp(-dt / 110); touch.x += (touch.tx - touch.x) * s; touch.y += (touch.ty - touch.y) * s; touch.z += (touch.to - touch.z) * (1 - Math.exp(-dt / 320)); touch.to *= Math.exp(-dt / 700); const li = 1 - Math.exp(-dt / 500); light.x += ((touch.tx * .12) - light.x) * li; light.y += ((touch.ty * .12) - light.y) * li;
     const run = cur.k < 1, e = run ? mix(cur.k, cur.k * cur.k * (3 - 2 * cur.k), .6) : 1, ratio = W / HH, reach = Math.hypot(ratio, 1) * 1.15 + .7, front = [...cur.dir, run ? reach * (2 * e - 1) : 9, run ? cur.high : 0], half = [ratio * 1.12 + .12, 1.18];
-    const box = place && { left: place.x, top: place.y - scrollY, width: place.w, height: place.w, bottom: place.y - scrollY + place.w }, z = .74, seen = box && box.bottom > -40 && box.top < HH + 40 && box.width > 0; if (!!seen !== near) { near = !!seen; size(); } let c = [0, 0, 0, z]; if (seen) { const q = world(box.left + box.width / 2, box.top + box.height / 2, z); c = [q[0], q[1] + .012 * Math.sin(time * 1.5), box.width / HH * (4.11 - z) * .2493, z]; }
+    const box = place && { left: place.x, top: place.y - roll, width: place.w, height: place.w, bottom: place.y - roll + place.w }, z = .74, seen = box && box.bottom > -40 && box.top < HH + 40 && box.width > 0; if (!!seen !== near) { near = !!seen; size(); } let c = [0, 0, 0, z]; if (seen) { const q = world(box.left + box.width / 2, box.top + box.height / 2, z); c = [q[0], q[1] + .012 * Math.sin(time * 1.5), box.width / HH * (4.11 - z) * .2493, z]; }
     if (!run) songWas = song; const p0 = load(songWas), p1 = load(song); turn = run && cur.flip && cur.song ? ease(cur.k) * Math.PI : 0; const want = run && cur.song ? 0 : 1; disc += (want - disc) * (quiet ? 1 : 1 - Math.exp(-dt / (want ? 420 : 130)));
     const rg = new Float32Array(12); for (let i = rings.length; i--;) { const r = rings[i]; r.age += dt / 1000; if (r.age > 2.4) rings.splice(i, 1); } rings.slice(-3).forEach((r, i) => rg.set([r.x, r.y, .05 + r.age * 1.3, .09 * Math.exp(-r.age * 1.7) * Math.min(1, r.age * 9)], i * 4));
     const A = PAL[cur.a], B = PAL[cur.b], key = [-.55 + .07 * Math.sin(time * .35) + light.x, .62 + light.y, .62], kl = Math.hypot(...key);
@@ -92,15 +103,44 @@ o=vec4(tone(c)+(hs(gl_FragCoord.xy+fract(uT))-.5)*.012,1.);}`;
     const born = a => a.ready ? quiet ? 1 : clamp((now - a.at) / 500) : 0, tall = W < 860, eye = { uT: time, uFr: front, uKey: key.map(v => v / kl), uCov: c, uTurn: turn, uOn: seen ? 1 : 0, uDisc: seen ? disc * born(p1) : 0 };
     gl.bindFramebuffer(gl.FRAMEBUFFER, lf); gl.viewport(0, 0, lw, lh); gl.useProgram(look.p); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, map); put(look, { ...eye, uH: 0, uRes: [lw, lh], uHalf: half, a0: A[0], a1: A[1], a2: A[2], a3: A[3], b0: B[0], b1: B[1], b2: B[2], b3: B[3], uAmp: amp, uDim: dim, uTop: .18 + amp * 1.75 + (run ? cur.high * 1.15 : 0), uCalm: tall ? [.54, .24, 1, shade] : [.2, .62, 0, shade] }); gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, canvas.width, canvas.height); gl.useProgram(lay.p); [low, p0.t, p1.t].forEach((t, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); }); put(lay, { ...eye, uS: 0, uC0: 1, uC1: 2, uRes: [canvas.width, canvas.height], uSpin: -time * 2.2, uHas0: born(p0), uHas1: born(p1) }); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.activeTexture(gl.TEXTURE0);
-    if (!quiet && dt < 49) { frames++; slow += dt; if (frames === 30) { const avg = slow / frames; if (avg > goal * 1.18) calmFor = 0; else calmFor++; if (calmFor > 11 && scale < top) { calmFor = 0; scale = Math.min(top, scale * 1.15); size(); } else if (avg > goal * 1.18 && scale > floor) { if (now > 20000) top = Math.max(floor, Math.min(top, scale * .97)); scale = Math.max(floor, scale * Math.max(.72, Math.min(.92, goal / avg * 1.1))); size(); } frames = 0; slow = 0; } }
-    if (!held && !document.hidden && (!quiet || Math.abs(dimTo - dim) > .001)) raf = requestAnimationFrame(draw);
+    shown++; if (test) { sync(); const done = performance.now(); sync(); weigh(Math.max(.1, done - from - (performance.now() - done))); } again();
   };
-  const wake = () => { if (!raf && !held && !document.hidden) { last = performance.now(); raf = requestAnimationFrame(draw); } };
+  const again = () => { raf = 0; if (held || asleep || quiet && Math.abs(dimTo - dim) <= .001) return; raf = apart ? setTimeout(tick, Math.max(0, (due += FAST) - performance.now())) : requestAnimationFrame(draw); };
+  const tick = () => { const now = performance.now(); if (now - due > 24) due = now; draw(due); };
+  const wake = () => { if (raf || held || asleep || !ready) return; last = due = performance.now(); raf = apart ? setTimeout(tick) : requestAnimationFrame(draw); };
   const ask = q => { const end = next.length ? next[next.length - 1].tone : cur.b; if (end === q.tone && !q.song) return; if (cur.k < 1) { next.length = 0; if (cur.b !== q.tone || q.song) next.push(q); } else begin(q); wake(); };
-  addEventListener('resize', () => { size(); locate(); wake(); }); document.addEventListener('visibilitychange', wake); calm.addEventListener('change', wake);
-  addEventListener('pointermove', e => { const [x, y] = world(e.clientX, e.clientY); const d = Math.hypot(x - touch.tx, y - touch.ty); touch.tx = x; touch.ty = y; if (e.pointerType !== 'touch') touch.to = Math.min(1, touch.to + d * 1.6); }, { passive: true });
-  canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); held = true; document.documentElement.classList.add('plain'); });
-  const tune = now => { beats.push(now); if (beats.length < 14) return requestAnimationFrame(tune); const gaps = beats.slice(1).map((v, i) => v - beats[i]).sort((x, y) => x - y); goal = clamp(gaps[4], 6.9, 17); raf = 0; wake(); };
-  size(); raf = requestAnimationFrame(tune);
-  return Object.assign(api, { ok: true, load, scene: (tone, high) => ask({ tone, high }), cover: (k, flip) => load(k).done.then(() => ask({ tone: k, song: k, flip })), now: () => next.find(q => q.song)?.song || song, busy: () => cur.k < 1, view: o => { if (o.dim != null) dimTo = o.dim; if (o.shade != null) shadeTo = o.shade; if (o.amp != null) ampTo = o.amp; if (o.pan != null) panTo = o.pan; wake(); }, spot: el => { spot = el; new ResizeObserver(locate).observe(document.body); locate(); }, ripple: (x, y) => { const [a, b] = world(x, y); rings.push({ x: a, y: b, age: 0 }); if (rings.length > 3) rings.shift(); wake(); }, pause: v => { held = v; wake(); }, info: () => ({ goal, scale, time, dim, tone: cur.b, k: cur.k }) });
+  let ready = false; const beats = [], tune = now => { beats.push(now); if (beats.length < 12) return requestAnimationFrame(tune); const gaps = beats.slice(1).map((v, i) => v - beats[i]).sort((x, y) => x - y); beat = clamp(gaps[5], 6.9, 17); ready = true; wake(); };
+  canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); held = true; tell('plain'); });
+  size(); if (apart) { ready = true; wake(); } else requestAnimationFrame(tune);
+  return {
+    size: (w, h, d) => { W = w; HH = h; dots = d; size(); wake(); }, place: p => { place = p; wake(); }, quiet: v => { quiet = v; wake(); }, asleep: v => { asleep = v; wake(); }, pause: v => { held = v; wake(); },
+    roll: y => { const now = performance.now(), took = now - came; speed = took < 60 && took > 1 ? speed * .35 + (y - far) / took * .65 : 0; far = y; came = now; wake(); },
+    move: (x, y, press) => { const [a, b] = world(x, y), d = Math.hypot(a - touch.tx, b - touch.ty); touch.tx = a; touch.ty = b; if (press) touch.to = Math.min(1, touch.to + d * 1.6); },
+    ripple: (x, y) => { const [a, b] = world(x, y); rings.push({ x: a, y: b, age: 0 }); if (rings.length > 3) rings.shift(); wake(); },
+    load: k => { load(k); }, scene: (tone, high) => ask({ tone, high }), cover: (k, flip) => load(k).done.then(() => ask({ tone: k, song: k, flip })),
+    view: o => { if (o.dim != null) dimTo = o.dim; if (o.shade != null) shadeTo = o.shade; if (o.amp != null) ampTo = o.amp; if (o.pan != null) panTo = o.pan; wake(); }
+  };
+};
+const Silk = typeof document === 'undefined' ? null : (() => {
+  const canvas = document.querySelector('.silk'), calm = matchMedia('(prefers-reduced-motion: reduce)'), art = {}, queue = []; let port = null, spot = null, info = {}, plain = false, box = '';
+  const send = (...m) => port ? port(m) : queue.push(m), measure = () => [canvas.clientWidth || innerWidth, canvas.clientHeight || innerHeight, devicePixelRatio || 1];
+  const first = () => { const [w, h, dots] = measure(); return { w, h, dots, quiet: calm.matches, asleep: document.hidden, y: scrollY }; }, open = go => { port = go; queue.splice(0).forEach(m => port(m)); };
+  const hear = (k, v) => { if (k === 'art') art[v]?.done1(); else if (k === 'info') info = v; else if (k === 'plain') { plain = true; document.documentElement.classList.add('plain'); for (const a in art) art[a].done1(); } };
+  const here = () => { if (port || plain) return; const loom = weave(canvas, first(), hear, false); if (loom) open(([k, ...v]) => loom[k](...v)); else plain = true; };
+  if (window.Worker && window.OffscreenCanvas && canvas.transferControlToOffscreen) {
+    const w = new Worker(document.currentScript.src), late = setTimeout(() => { w.terminate(); here(); }, 5000);
+    w.onerror = () => { if (!port) { clearTimeout(late); w.terminate(); here(); } };
+    w.onmessage = ({ data: [k, v] }) => { if (k !== 'able') return hear(k, v); clearTimeout(late); if (!v) { w.terminate(); return here(); } const c = canvas.transferControlToOffscreen(); w.postMessage(['canvas', c, first()], [c]); open(m => w.postMessage(m)); };
+  } else here();
+  const locate = () => { if (!spot) return; const b = spot.getBoundingClientRect(), p = b.width ? { x: b.left + scrollX, y: b.top + scrollY, w: b.width } : null, was = box; box = JSON.stringify(p); if (box !== was) send('place', p); };
+  addEventListener('resize', () => { send('size', ...measure()); locate(); }); document.addEventListener('visibilitychange', () => send('asleep', document.hidden)); calm.addEventListener('change', () => send('quiet', calm.matches));
+  addEventListener('scroll', () => send('roll', scrollY), { passive: true }); addEventListener('pointermove', e => send('move', e.clientX, e.clientY, e.pointerType !== 'touch'), { passive: true });
+  const load = k => { if (!art[k]) { let done1; const done = new Promise(r => { done1 = r; }); art[k] = { done, done1 }; if (plain) done1(); else send('load', k); } return art[k]; };
+  return { ok: !!window.WebGL2RenderingContext, tones: TONES, load, scene: (tone, high) => send('scene', tone, high), cover: (k, flip) => { load(k); send('cover', k, flip); }, view: o => send('view', o), ripple: (x, y) => send('ripple', x, y), pause: v => send('pause', v), info: () => info, spot: el => { spot = el; new ResizeObserver(locate).observe(document.body); locate(); } };
 })();
+if (typeof document === 'undefined') {
+  let loom = null; const tell = (...m) => postMessage(m), able = () => { try { const g = new OffscreenCanvas(1, 1).getContext('webgl2'), ok = !!g?.getExtension('EXT_color_buffer_float'); g?.getExtension('WEBGL_lose_context')?.loseContext(); return ok; } catch { return false; } };
+  const slow = /AppleWebKit/.test(navigator.userAgent) && !/Chrome\/|Chromium/.test(navigator.userAgent);
+  onmessage = ({ data: [k, ...v] }) => { if (k === 'canvas') loom = weave(v[0], v[1], tell, slow || !self.requestAnimationFrame); else loom?.[k]?.(...v); };
+  tell('able', able());
+}
