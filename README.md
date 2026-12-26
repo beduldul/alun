@@ -53,6 +53,12 @@ Play a single song and Alun fills the queue with songs like it. It looks them up
 
 Open the lyrics and press **Share**, or right-click any song, album or playlist. Pick one of five designs, a shape for stories or posts, and the lines you want. Then save or copy the picture, or send it to Instagram, WhatsApp, X, Telegram, Threads or Facebook. Alun opens the site in your browser with the song's link filled in where the site allows it. You add the picture there, because none of these sites let another app attach it for you.
 
+## Make it yours
+
+Settings has 15 fonts, day and night, and the size of the lyrics. The font you pick is used everywhere, from song titles and lyrics to share cards.
+
+Wrapped and Your Top Songs playlists in your library stay at the top of it. Spotify doesn't tell other apps what else you've pinned, so for anything more press **+** in the library, choose **Pin from a Spotify link** and paste the link.
+
 ## Shortcuts
 
 | | macOS | Windows |
@@ -91,6 +97,6 @@ Updates are signed. The private key is the `TAURI_SIGNING_PRIVATE_KEY` secret of
 
 ## License
 
-The code is under the [MIT License](LICENSE). The Mona Sans font has its own license, the [SIL Open Font License](ui/fonts/OFL.txt).
+The code is under the [MIT License](LICENSE). The fonts have their own license, the [SIL Open Font License](ui/fonts/licenses).
 
 Alun is a personal, non-commercial project. It isn't made or endorsed by Spotify.

@@ -154,7 +154,7 @@ input[type=range]:is(:hover,:focus-visible)::-webkit-slider-thumb{opacity:1}
 .out .disc b{animation:spin 3.6s linear infinite}
 @keyframes spin{to{transform:rotate(1turn)}}
 .hero>div:last-child{transition:transform .7s var(--ease)}
-.hero.live>div:last-child{transform:translateX(clamp(24px,4vw,44px));padding-right:clamp(24px,4vw,44px)}
+.hero>div:last-child{padding-right:clamp(24px,4vw,44px)}.hero.live>div:last-child{transform:translateX(clamp(24px,4vw,44px))}
 .up{border-radius:4px;transition:transform .16s var(--ease)}.up:active{transform:scale(.95)}
 .track{position:relative;height:18px}
 .track input{position:absolute;inset:0;background:none}
@@ -172,7 +172,7 @@ input[type=range]:is(:hover,:focus-visible)::-webkit-slider-thumb{opacity:1}
 .mini.q li{touch-action:none;user-select:none}
 .dragging .lib button{outline:1.5px dashed color-mix(in oklab,var(--ink) 26%,transparent);outline-offset:-2px}
 .lib .drop{outline:2px solid var(--acc)!important;transform:translateX(6px)}
-.pop:popover-open{animation:pop .18s var(--ease)}@keyframes pop{from{opacity:0;transform:scale(.96)}}
+@keyframes pop{from{opacity:0;transform:scale(.96)}}
 .minip{position:fixed;z-index:5;left:0;top:0;width:330px;display:flex;align-items:center;gap:6px;padding:10px;border-radius:15px;background:var(--pop);color:var(--ink);box-shadow:0 16px 50px #0007;cursor:grab;touch-action:none;user-select:none}
 .minip:active{cursor:grabbing}.minip[hidden]{display:none}.minip .ti{margin-left:7px}
 .stage{grid-row:1/3;grid-column:1/-1;z-index:2;display:flex;flex-direction:column;justify-content:space-between;gap:24px;padding:34px clamp(24px,4vw,56px) 34px;opacity:0;visibility:hidden;transform:translateY(46px);transition:transform .5s var(--ease),opacity .3s,visibility .5s}

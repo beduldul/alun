@@ -1,4 +1,5 @@
 Object.assign(I, { gear: '<circle class="l" cx="12" cy="12" r="3"/><path class="l" d="M12 3.500v2.700M12 17.800v2.700M3.500 12h2.700M17.800 12h2.700M6 6l1.900 1.900M16.100 16.100 18 18M18 6l-1.900 1.900M7.900 16.100 6 18"/>' });
+I.leave = '<path class="l" d="M14 4.500h4.500v15H14M4.500 12H15M11.500 8.500 15 12l-3.500 3.500"/>';
 const saveSet = () => store.set('set', SET);
 const stillness = () => document.documentElement.classList.toggle('calm', calm.matches);
 stillness(); quiet.addEventListener('change', stillness);
@@ -11,6 +12,7 @@ PAGES.settings = () => {
   return `<h1>Settings</h1>
   <section class="prefs"><h2>Look</h2><ul>
     ${line3('Colors', 'Day and night can follow the cover of the song.', seg('look', S.mode, [['auto', 'Follow the cover'], ['day', 'Day'], ['night', 'Night']]))}
+    <li class="wide"><div><b>Font</b><p>Titles, lyrics and everything else change together.</p></div><div class="fonts" role="radiogroup" aria-label="Font">${Object.entries(FONTS).map(([k, [head, , weight, track, , wide = 100]]) => `<button role="radio" data-act="font:${k}" data-k="font-${k}" aria-checked="${k === FONT}"><b style="font-family:${esc(stack(head))};font-weight:${weight};letter-spacing:${track};font-stretch:${wide}%">${esc(idle() ? 'Every song' : parts(TRACKS[S.now].title)[0])}</b><span>${head}</span></button>`).join('')}</div></li>
     ${line3('Lyrics size', '', seg('lyricsize', String(S.lsize), [['0.8', 'Small'], ['1', 'Medium'], ['1.25', 'Large']]))}
     ${line3('Animations', 'Turn this off to keep everything still.', flick('still', !calm.matches, 'Animations'))}</ul></section>
   <section class="prefs"><h2>Playing</h2><ul>
@@ -25,9 +27,15 @@ PAGES.settings = () => {
     ${line3(S.live ? `Logged in as ${esc(S.me)}` : 'Spotify', '', S.live ? '<button class="quiet" data-act="leave" data-k="set-leave">Log out</button>' : '<button class="quiet" data-act="login" data-k="set-login">Log in</button>')}</ul></section>`;
 };
 Object.assign(ACT, {
-  settings: () => { if ($('#connect').open) $('#connect').close(); if (S.stage) S.stage = false; if (view().v !== 'settings') go({ v: 'settings' }); },
+  settings: () => { if ($('#connect').open) $('#connect').close(); if (view().v === 'settings' && !S.stage) return; const to = () => { S.stage = false; view().v === 'settings' ? paintAll() : go({ v: 'settings' }); }; S.stage ? glide(to) : to(); },
   look: v => { if (v === S.mode) return; S.mode = v; store.set('mode', v); render(); alunAfter(); },
-  lyricsize: v => { S.lsize = +v; store.set('lsize', S.lsize); $('.lyrics').style.setProperty('--ls', S.lsize); render(); },
+  myprofile: () => { $('#connect').close(); window.open(`https://open.spotify.com/user/${encodeURIComponent(ME.id)}`, '_blank', 'noopener'); },
+  font: async id => {
+    if (id === FONT || !FONTS[id]) return; store.set('font', id); await fontReady(id); if (store.get('font') !== id) return; const all = ['.top', '.side', '.view', '.panel', '.cur', '.ctl', '.ext2'].map($).filter(Boolean);
+    const out = still() ? [] : all.map(el => el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 130, easing: 'ease-in', fill: 'forwards' })); await Promise.all(out.map(a => a.finished)).catch(() => {});
+    if (store.get('font') === id) { wear(id); sizes.clear(); render(); fit(); underline(); gauge(); syncLyrics(true); } out.forEach((a, i) => { a.cancel(); move(all[i], [{ opacity: 0 }, { opacity: 1 }], { duration: 320 }); });
+  },
+  lyricsize: v => { S.lsize = +v; store.set('lsize', S.lsize); $('.lyrics').style.setProperty('--ls', S.lsize); gauge(); syncLyrics(true); render(); },
   still: () => { SET.still = !calm.matches; saveSet(); stillness(); render(); },
   explicit: () => { SET.explicit = !SET.explicit; saveSet(); if (!SET.explicit) S.queue = S.queue.filter(playable); render(); if (S.playing && barred(S.now)) ACT.next(); },
   keepon: () => { SET.more = !SET.more; saveSet(); if (!SET.more) S.radio = null; render(); if (SET.more) topUp(); },

@@ -17,7 +17,7 @@ function passOver(id) {
   setTimeout(() => { if (S.now === id) { ACT.next(); if (!cut) toast(`Skipped ${TRACKS[id].title}`); } });
 }
 
-let plan = [], lined = [], moves = 0, straight = -1e9;
+let plan = [], lined = [], unmixed = [], moves = 0, straight = -1e9, mixedLast = null, mixedTries = 0;
 const atHome = () => !!window.speaker && !S.free && (!S.chosen || isAlun(S.chosen));
 const orderOf = p => shownOf(p).filter(playable);
 function orderly(id, ctx) {
@@ -36,15 +36,19 @@ function along(id) {
 }
 function reshuffle() {
   const p = LISTS[S.ctx], fed = lined.length && S.queue[S.qn] === lined[0] ? 1 : 0, first = S.queue.slice(0, S.qn + fed), left = x => x !== S.now && !first.includes(x);
-  if (S.radio || !p?.tracks.length) { if (S.shuffle) S.queue = [...first, ...shuffled(S.queue.slice(first.length))]; return; }
+  if (S.radio || !p?.tracks.length) {
+    const rest = S.queue.slice(first.length); if (S.shuffle) { unmixed = rest; S.queue = [...first, ...shuffled(rest)]; return; }
+    const at = x => { const i = unmixed.indexOf(x); return i < 0 ? 1e6 : i; }; S.queue = [...first, ...rest.sort((a, b) => at(a) - at(b))]; unmixed = []; return;
+  }
   const l = orderOf(p); S.fed = p.tracks.length; S.queue = [...first, ...(S.shuffle ? shuffled(l) : l.slice(l.indexOf(S.now) + 1)).filter(left)];
 }
 function goRound() {
   const p = LISTS[S.ctx], l = p ? orderOf(p) : []; if (l.length < 2) return false; S.fed = p.tracks.length; S.queue = S.shuffle ? shuffled(l.filter(x => x !== S.now)) : l; return true;
 }
 function straighten() {
-  if (!S.own || !S.mixed || performance.now() - straight < 4000) return; straight = performance.now();
-  if (!S.shuffle) { S.shuffle = true; reshuffle(); settle(); }
+  const rose = S.mixed && mixedLast === false; mixedLast = !!S.mixed; if (!S.mixed) { mixedTries = 0; return; }
+  if (!S.own || performance.now() - straight < 4000 * 2 ** mixedTries) return; straight = performance.now(); mixedTries = Math.min(5, mixedTries + 1);
+  if (rose && !S.shuffle) { S.shuffle = true; reshuffle(); settle(); }
   out('shuffle', false);
 }
 
@@ -132,7 +136,7 @@ Object.assign(ACT, {
   block: id => { const t = TRACKS[id]; if (BLOCK.songs[id]) { unbar('songs', id); return toast(`${t.title} can play again`); } BLOCK.songs[id] = { name: t.title, by: t.artist }; store.set('block', BLOCK); S.queue = S.queue.filter(x => x !== id); render(); toast(`${t.title} won’t play again`, 'Undo', () => unbar('songs', id)); if (id === S.now && S.playing) ACT.next(); },
   blockartist: id => { const p = LISTS[id]; if (BLOCK.artists[id]) { unbar('artists', id); return toast(`${p.name} can play again`); } BLOCK.artists[id] = { name: p.name }; store.set('block', BLOCK); S.queue = S.queue.filter(playable); render(); toast(`${p.name} won’t play again`, 'Undo', () => unbar('artists', id)); if (S.playing && barred(S.now)) ACT.next(); },
   unbar: (kind, id) => unbar(kind, id),
-  pin: id => { const on = !S.pins.includes(id); flip('.lib li', () => { S.pins = on ? [id, ...S.pins] : S.pins.filter(x => x !== id); store.set('pins', S.pins); render(); }); toast(`${LISTS[id].name} ${on ? 'pinned' : 'unpinned'}`); },
+  pin: id => { const on = !pinned(id); flip('.lib li', () => { S.pins = on ? [id, ...S.pins] : S.pins.filter(x => x !== id); store.set('pins', S.pins); store.set('loose', on ? store.get('loose', []).filter(x => x !== id) : [...new Set([...store.get('loose', []), id])]); if (!on && linked().some(x => x.id === id)) { store.set(byMe('linked'), linked().filter(x => x.id !== id)); if (!S.have.has(id)) SIDE.splice(SIDE.indexOf(id), 1); } render(); }); toast(`${LISTS[id].name} ${on ? 'pinned' : 'unpinned'}`); },
   alike: async id => { const t = TRACKS[id], mid = 'mix-like-' + id; toast('Finding songs…'); const l = await similar(id).catch(() => []); if (!l.length) return toast('Couldn’t find similar songs'); LISTS[mid] = { id: mid, kind: 'Mix', name: `Like ${parts(t.title)[0]}`, by: 'Alun', note: `Starts from ${t.title} by ${t.artist}`, cover: t.cover, tracks: [id, ...l] }; know(l); ACT.open(mid); },
   savemix: id => { const p = LISTS[id]; edit(null, [...p.tracks], p.name); },
   clone: async id => { const p = LISTS[id]; await fill(id, true); if (p.err) return toast(p.err); if (!p.tracks.length) return toast('There’s nothing to copy'); edit(null, p.tracks.filter(x => !TRACKS[x].gone), `${p.name} copy`.slice(0, 100)); },

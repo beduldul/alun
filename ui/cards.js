@@ -6,7 +6,7 @@ const CARD = {
 (() => {
   const PAD = 84, SMALL = 38;
   const thin = (color, a) => color.replace(')', ` / ${a})`);
-  const type = (x, z, wide = true, weight = 780) => { x.font = `${weight} ${z}px "${wide ? 'Mona Wide' : 'Mona Sans'}"`; x.letterSpacing = `${(-z * (weight > 700 ? Math.min(.038, .008 + z * .0003) : .006)).toFixed(2)}px`; };
+  const type = (x, z, wide = true, weight = 780) => { x.font = `${weight} ${z}px "${cardFace(wide)}", "Mona Sans"`; x.letterSpacing = `${(-z * (weight > 700 ? Math.min(.038, .008 + z * .0003) : .006)).toFixed(2)}px`; };
   const wide = (x, s) => x.measureText(s).width;
   const bits = text => text.trim().match(/[\u3040-\u30ff\u3400-\u9fff\uf900-\ufaff][\u3001\u3002\uff01\uff0c\uff1f\u30fc\u3041\u3043\u3045\u3047\u3049\u3063\u3083\u3085\u3087\u30a1\u30a3\u30a5\u30a7\u30a9\u30c3\u30e3\u30e5\u30e7]*\s*|[^\s\u3040-\u30ff\u3400-\u9fff\uf900-\ufaff]+\s*/gu) || [text];
   const leftward = s => /[\u0590-\u08ff\ufb1d-\ufefc]/.test(s), joined = /[\u0590-\u109f\u1780-\u17ff\ufb1d-\ufefc]/;

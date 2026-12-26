@@ -38,11 +38,13 @@ const isAlun = d => d === 'Alun' || d === 'Alun Lossless';
 const dev = d => d === HERE || isAlun(d) || S.types?.[d] === 'Computer' ? 'mac' : S.types?.[d] === 'Speaker' ? 'vol' : 'device';
 const ic = n => `<svg viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
 const shuffled = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const duo = () => `<span class="duo">${ic('play')}${ic('pause')}</span>`;
+const playBtn = (act, on, k) => `<button class="main-play${on ? ' on' : ''}" data-act="${act}" data-k="${k}" aria-label="${on ? 'Pause' : 'Play'}">${duo()}<span class="duo" aria-hidden="true"><b>Play</b><b>Pause</b></span></button>`;
 const btn = (act, icon, label, o = {}) => `<button class="ib ${o.cls || ''}" data-act="${act}" data-k="${o.k || act}" aria-label="${esc(label)}" title="${esc(label)}"${o.on == null ? '' : ` aria-pressed="${o.on}"`}${o.off ? ' disabled' : ''}>${ic(icon)}</button>`;
 const load = u => { const i = new Image(); i.src = u; return i.decode().catch(() => {}); };
 const hd = c => COVERS[c].ready ? COVERS[c].hd || COVERS[c].src : COVERS[c].src;
 const prep = c => c.prep ||= (c.hd && load(c.hd).then(() => { c.ready = true; if (c === nowCover()) hdSoon(); }), Promise.race([Promise.all([c.job, load(c.src)]), new Promise(r => setTimeout(r, 450))]).then(() => { c.ok = true; }));
-let hdT; const hdSoon = () => { clearTimeout(hdT); hdT = setTimeout(() => shifting || vt || preparing ? hdSoon() : paintAll(), 90); };
+let hdT; const hdSoon = () => { clearTimeout(hdT); hdT = setTimeout(() => preparing ? hdSoon() : paintAll(), 90); };
 const cov = (c, cls = '') => `<img class="cov ${cls}" src="${esc(cls.includes('big') ? hd(c) : COVERS[c].src)}" alt="" decoding="sync" draggable="false">`;
 
 const rec = (c, on) => `<div class="rec ${on ? 'out' : ''}"><i class="disc"><b></b></i>${cov(c, 'big')}</div>`;
@@ -61,7 +63,7 @@ const mini = () => { const t = TRACKS[S.now]; return `${cov(t.cover)}<div class=
 function player() {
   const t = TRACKS[S.now], pos = t.idle ? 0 : S.pos, sec = t.idle ? 0 : t.sec;
   return `<div class="cur${t.idle ? ' none' : ''}"><button class="up" data-act="stage" data-k="stage" aria-label="Expand" title="Expand" aria-expanded="${!!S.stage}">${cov(t.cover)}</button><div class="ti"><span class="nm">${albId(t) ? `<button class="lnk" data-act="${t.ep ? 'show' : 'album'}:${albId(t)}" title="Go to ${esc(t.album)}">${esc(t.title)}</button>` : esc(t.title)}</span><span class="sub">${t.idle ? S.live ? 'Pick a song to start' : S.loading ? '' : 'Log in to start' : who(t, 'button')}</span></div>${t.idle ? '' : btn(`like:${S.now}`, 'heart', S.liked.has(S.now) ? 'Remove from Liked songs' : 'Add to Liked songs', { on: S.liked.has(S.now), k: 'like-now' }) + btn(`song:${S.now}`, 'more', 'More', { k: 'more-now' })}</div>
-  <div class="ctl"><div class="bs">${t.ep ? btn('hop:-15', 'back15', 'Back 15 seconds') : btn('shuffle', 'shuffle', 'Shuffle', { on: S.shuffle })}${btn('prev', 'prev', 'Previous')}${btn('toggle', S.playing ? 'pause' : 'play', S.playing ? 'Pause' : 'Play', { cls: 'pp' })}${btn('next', 'next', 'Next')}${t.ep ? btn('hop:15', 'fwd15', 'Forward 15 seconds') : btn('repeat', S.repeat === 'track' ? 'once' : 'repeat', { off: 'Repeat', context: 'Repeating this list', track: 'Repeating this song' }[S.repeat], { on: S.repeat !== 'off' })}</div>
+  <div class="ctl"><div class="bs">${t.ep ? btn('hop:-15', 'back15', 'Back 15 seconds') : btn('shuffle', 'shuffle', 'Shuffle', { on: S.shuffle })}${btn('prev', 'prev', 'Previous')}<button class="ib pp${S.playing ? ' on' : ''}" data-act="toggle" data-k="toggle" aria-label="${S.playing ? 'Pause' : 'Play'}" title="${S.playing ? 'Pause' : 'Play'}">${duo()}</button>${btn('next', 'next', 'Next')}${t.ep ? btn('hop:15', 'fwd15', 'Forward 15 seconds') : btn('repeat', S.repeat === 'track' ? 'once' : 'repeat', { off: 'Repeat', context: 'Repeating this list', track: 'Repeating this song' }[S.repeat], { on: S.repeat !== 'off' })}</div>
   <div class="seek"><span id="pos">${mmss(pos)}</span><div class="track"><span class="wv"><span class="run"><span><i class="wave"></i></span></span><span class="left"></span></span><input id="seek" type="range" min="0" max="${t.sec}" step=".1" value="${pos}" ${t.idle ? 'disabled' : ''} aria-label="Seek" data-k="seek"><span class="marks">${marks()}</span><span class="knob"><b></b></span></div><span>${mmss(sec)}</span></div></div>
   <div class="ext2">${S.sleep ? `<button class="dev" data-act="sleep" data-k="sleep" title="Sleep timer">${ic('timer')}<span>${sleepLeft()}</span></button>` : ''}<button class="dev" data-act="devices" data-k="devices" aria-haspopup="true">${ic(dev(S.device))}<span class="${S.hifi && S.device === 'Alun Lossless' ? 'hifi' : ''}" title="${esc(S.device === 'Alun Lossless' && S.hifi || S.device)}">${S.hifi && S.device === 'Alun Lossless' ? esc(S.hifi.split(',')[0]) : esc(S.device)}</span></button>${btn('mini', 'mini', 'Mini player', { on: !!S.mini, k: 'mini-btn' })}${btn('panel', 'queue', 'Queue', { on: paneOn(), k: 'panel-btn' })}<span class="vol ${S.novol ? 'off' : ''}">${btn('mute', S.vol ? 'vol' : 'mute', S.vol ? 'Mute' : 'Unmute')}<input id="vol" type="range" min="0" max="100" value="${S.vol}" ${S.novol ? 'disabled title="This device sets its own volume"' : ''} aria-label="Volume" data-k="vol" style="--p:${S.vol}%"></span></div>`;
 }
@@ -89,10 +91,11 @@ function kids(a, b) {
   y.forEach((n, i) => x[i] ? morph(x[i], n) : a.append(n));
   x.slice(y.length).forEach(n => n.remove());
 }
-const paint = (sel, html) => { const el = $(sel), under = S.stage && !ebb && /side|view|panel/.test(sel); if (under && el.html === html) return; el.html = under ? html : ''; const t = document.createElement('template'); t.innerHTML = html; kids(el, t.content); };
+const paint = (sel, html) => { const el = $(sel); if (el.html === html) return; el.html = html; const t = document.createElement('template'); t.innerHTML = html; kids(el, t.content); };
 
 const quiet = matchMedia('(prefers-reduced-motion:reduce)');
-const calm = { get matches() { return SET.still ?? (HERE === 'This Mac' && quiet.matches); } };
+let quietNow = quiet.matches; quiet.addEventListener('change', () => { quietNow = quiet.matches; });
+const calm = { get matches() { return SET.still ?? (HERE === 'This Mac' && quietNow); } };
 const PAGES = { home: () => alunHome(), search: v => search(v.q), top: () => topPage(), list: v => list(v.id) };
 const EASE = 'cubic-bezier(.23,1,.32,1)';
 const move = (el, frames, o) => calm.matches || !el ? null : el.animate(frames, { duration: 260, easing: EASE, ...o });
@@ -106,7 +109,7 @@ const inWords = x => x.split(' ').map(w => `<b class="w">${esc(w)}</b>`).join(' 
 function fit() {
   document.querySelectorAll('.fit:not(.going)').forEach(el => {
     const W = el.clientWidth, top = parseFloat(getComputedStyle(el).getPropertyValue('--max')) || 120, H = el.closest('.now') ? Math.min(top, innerHeight * .17) : top, txt = el.dataset.fit, w = txt.split(' ');
-    if (!W) return; const key = [txt, W, H, sizes.size && measure(txt)].join('|'); if (el.done === key && el.firstElementChild) return; el.done = key;
+    if (!W) return; const key = [txt, W, H, measure(txt)].join('|'); if (el.done === key && el.firstElementChild) return; el.done = key;
     let best = [Math.min(H, W / measure(txt)), [txt]];
     for (let i = 1; i < w.length; i++) { const l = [w.slice(0, i).join(' '), w.slice(i).join(' ')], z = Math.min(H * .74, W / Math.max(...l.map(measure))); if (z > best[0] * 1.12) best = [z, l]; }
     el.style.fontSize = Math.floor(best[0] * .985) + 'px'; el.replaceChildren(...best[1].map(x => { const b = document.createElement('span'); b.innerHTML = inWords(x); return b; }));
@@ -119,18 +122,18 @@ let lastView = '', lastNow = S.now, lastHi = 0, way = 1, lastV = null;
 let shade = '';
 const nowCover = () => COVERS[TRACKS[S.now].cover], theme = () => { const c = nowCover(); return [S.now, isDay(), c.h, c.c].join(); };
 function render() {
-  if (shifting || waiting.length) return;
   if (preparing) return paintAll();
   if (theme() === shade) return paintAll();
   if (!shade) { prep(nowCover()); shade = theme(); return paintAll(); }
   surge();
 }
-let later = false, sliding = false; const settle = () => { if (waves.length) later = true; else render(); };
+const numb = (sel, on) => { const el = $(sel); if (el.inert !== on) el.inert = on; };
+let later = false, sliding = false, paneWas = null; const settle = () => { if (waves.length) later = true; else render(); };
 function paintAll() {
   later = false;
   for (const id of [S.now, S.queue[0], S.queue[1], S.recent[0]]) if (TRACKS[id]) prep(COVERS[TRACKS[id].cover]);
   if (view().v === 'list' && !LISTS[view().id]) S.hist[S.hi] = { v: 'home' };
-  const key = document.activeElement?.dataset?.k, v = view(), sig = JSON.stringify([v.v, v.id, v.tile]), app = $('.app'), before = places();
+  const key = document.activeElement?.dataset?.k, v = view(), sig = JSON.stringify([v.v, v.id, v.tile]), app = $('.app'), next = panel(), moved = $('.panel').html !== next, before = moved ? places() : new Map();
   const changed = S.now !== lastNow, old = changed && !still() ? capture() : null, kept = old && [...[...document.querySelectorAll('.view>*')].slice(1), ...document.querySelectorAll('.lead .acts')].map(el => [el, el.getBoundingClientRect().top]);
   if (!preparing) tint(nowCover());
   if (!S.stage) S.sheet = false; app.classList.toggle('sheet', !!S.sheet); app.classList.toggle('has-panel', S.panel); app.classList.toggle('staged', !!S.stage || ebb); app.classList.toggle('playing', S.playing); app.classList.toggle('sing', !!S.sing);
@@ -139,25 +142,23 @@ function paintAll() {
   if (sig !== lastView) { if (lastV) { lastV.top = $('.main').scrollTop; lastV.win = win; } win = v.win || [0, 44]; lastV = v; }
   const html = PAGES[v.v](v);
   if (sig !== lastView) {
-    $('.view').innerHTML = html; $('.main').scrollTop = v.top || 0; if (!v.top) enter();
-    if (lastView && !shifting) move($('.view'), [{ opacity: 0, transform: `translateX(${S.hi < lastHi ? -22 : 22}px)` }, { opacity: 1, transform: 'none' }]);
+    repage(html, v.top || 0); if (!v.top) enter();
     lastView = sig; lastHi = S.hi;
   } else if (v.v === 'mixes' && !sliding) flip('.huelist li', () => paint('.view', html)); else paint('.view', html);
-  paint('.panel', panel()); $('.panel').inert = !paneOn();
-  paint('.stage', alunStage()); $('.stage').inert = !S.stage;
-  ['.top', '.side', '.main'].forEach(x => $(x).inert = S.stage);
+  const open = paneOn(); if (moved) paint('.panel', next); if (moved || open !== paneWas) underline(); paneWas = open; numb('.panel', !open);
+  paint('.stage', alunStage()); numb('.stage', !S.stage); ['.top', '.side', '.main'].forEach(x => numb(x, !!S.stage));
   fit();
   paint('.player', player()); paint('.minip', mini()); $('.minip').hidden = !S.mini;
-  for (const [id, [li, top]] of places()) if (before.has(id)) { const d = before.get(id)[1] - top; if (Math.abs(d) > 1) move(li, [{ transform: `translateY(${d}px)` }, { transform: 'none' }], { duration: 520 }); }
+  if (moved) for (const [id, [li, top]] of places()) if (before.has(id)) { const d = before.get(id)[1] - top; if (Math.abs(d) > 1) move(li, [{ transform: `translateY(${d}px)` }, { transform: 'none' }], { duration: 520 }); }
   document.querySelectorAll('.mini.q li').forEach(li => { if (li.fresh) { li.fresh = false; if (before.size) move(li, [{ opacity: 0, transform: 'translateY(18px)' }, { opacity: 1, transform: 'none' }], { duration: 420 }); } });
   if (changed) { lastNow = S.now; document.querySelectorAll('.wordfly').forEach(x => x.land()); release(old); }
   if (kept) for (const [was, y] of kept) { const el = was.isConnected || !was.matches('.acts') ? was : $('.lead .acts'); if (!el) continue; const d = y - el.getBoundingClientRect().top; if (el.isConnected && Math.abs(d) > 1) move(el, [{ transform: `translateY(${d}px)` }, { transform: 'none' }], { duration: 620, ...(el.matches('.acts') && { easing: 'cubic-bezier(.6,0,.2,1)' }) }); }
-  const me = $('.me'); me.className = S.live ? 'me' : 'me join'; me.hidden = !S.live && S.loading; me.textContent = S.live ? S.me[0].toUpperCase() : 'Log in'; me.title = S.live ? S.me : 'Log in with Spotify';
-  $('.src').textContent = S.live ? 'Music data from Spotify.' : '';
-  $('#cform').hidden = !!S.live; $('#cout').hidden = !S.live; $('#ctitle').textContent = S.live ? S.me : 'Log in to Spotify';
+  const me = $('.me'), mark = S.live ? S.me + S.face : ''; me.className = S.live ? 'me face' : 'me join'; me.hidden = !S.live && S.loading; if (me.mark !== mark) { me.mark = mark; S.live ? me.innerHTML = faceOf() : me.textContent = 'Log in'; } me.title = S.live ? S.me : 'Log in with Spotify';
+  const credit = S.live ? 'Music data from Spotify.' : ''; if ($('.src').textContent !== credit) $('.src').textContent = credit;
+  $('#cform').hidden = !!S.live; $('#cout').hidden = !S.live; $('#connect').classList.toggle('mine', !!S.live); $('#ctitle').textContent = S.live ? S.me : 'Log in to Spotify';
   $('#back').disabled = S.hi === 0; $('#fwd').disabled = S.hi === S.hist.length - 1;
   if (document.activeElement !== $('#q')) $('#q').value = v.v === 'search' ? v.q : '';
-  selbar(); alunAfter(); print(); window.told?.();
+  selbar(); alunAfter(); print(); window.told?.(); relightSoon();
   if (key && document.activeElement === document.body) document.querySelector(`[data-k="${CSS.escape(key)}"]`)?.focus({ preventScroll: true });
 }
 function go(v) { S.hist = [...S.hist.slice(0, S.hi + 1), v]; S.hi++; S.sel.clear(); if (!wide()) S.panel = false; render(); }
@@ -225,7 +226,7 @@ const fillDevices = () => {
 };
 
 const ACT = {
-  go: v => { if (v === 'top') loadTop(S.range); if (S.stage) S.stage = false; go({ v }); }, open: (id, el) => { $('#launch').close(); if (LISTS[id]?.kind === 'Top') return ACT.go('top'); const p = LISTS[id]; if (!p) return; fill(id); if (p.tracks.length) know(p.tracks); if (p.kind === 'Album' && p.artists?.[0]) loadDisco(p.artists[0].id, 'album'); if (view().id === id && !S.stage) return; dive(el, () => { S.stage = false; go({ v: 'list', id }); }); },
+  go: v => { if (v === 'top') loadTop(S.range); if (!S.stage) return go({ v }); glide(() => { S.stage = false; go({ v }); }); }, open: (id, el) => { $('#launch').close(); if (LISTS[id]?.kind === 'Top') return ACT.go('top'); const p = LISTS[id]; if (!p) return; fill(id); if (p.tracks.length) know(p.tracks); if (p.kind === 'Album' && p.artists?.[0]) loadDisco(p.artists[0].id, 'album'); const there = view().id === id, to = () => { S.stage = false; there ? paintAll() : go({ v: 'list', id }); }; if (S.stage) return glide(to); if (!there) dive(el, to); },
   play: (id, ctx) => { $('#launch').close(); if (TRACKS[id].gone) return toast('Spotify can’t play this one'); if (barred(id)) return refuse(id); if (id === S.now && ctx === S.ctx) return ACT.toggle(); bookmark(); play(id, ctx); return out('play', id, ctx); }, toggle: () => { S.playing = !S.playing; render(); out(S.playing ? 'resume' : 'pause'); },
   next: () => {
     const id = S.queue[0], was = S.now; if (!id && S.own && !S.radio && S.repeat !== 'context') tuneTo(was);
@@ -244,7 +245,7 @@ const ACT = {
   mini: () => { S.mini = !S.mini; render(); if (S.mini) { corner(1, 1, true); move($('.minip'), [{ opacity: 0, scale: .92 }, { opacity: 1, scale: 1 }]); } },
   tab: t => { S.tab = t; render(); }, panel: () => { S.stage ? slideSheet() : slidePanel(() => { S.panel = !S.panel; render(); }); if (!paneOn()) $('[data-k="panel-btn"]').focus({ preventScroll: true }); },
   back: () => { S.hi--; render(); recall(); }, fwd: () => { S.hi++; render(); recall(); },
-  'focus-search': () => { if (view().v !== 'search') go({ v: 'search', q: '' }); $('#q').focus(); },
+  'focus-search': () => { const v = view(); if (S.stage) glide(() => { S.stage = false; go({ v: 'search', q: '' }); }); else if (v.v !== 'search' || v.q || v.tile) go({ v: 'search', q: '' }); else $('.main').scrollTo({ top: 0, behavior: calm.matches ? 'auto' : 'smooth' }); $('#q').value = ''; $('#q').focus(); },
   devices: () => { const d = $('#devices'); if (d.matches(':popover-open')) return d.hidePopover(); d.showPopover(); fillDevices(); d.querySelector('button').focus(); },
   device: d => { d = decodeURIComponent(d); S.device = S.chosen = d; $('#devices').hidePopover(); render(); $('.dev[data-act=devices]').focus(); toast(`Playing on ${d}`); out('device', d); },
   launch: () => openLaunch(),
@@ -252,7 +253,15 @@ const ACT = {
 
 let sel = 0;
 ACT.keys = () => { $('#connect').close(); $('#keys').showModal(); };
-ACT.connect = () => { $('#launch').close(); if (newcomer()) return HELLO.on || hello(); if (!$('#connect').open) $('#connect').showModal(); };
+ACT.connect = () => {
+  $('#launch').close(); if (newcomer()) return HELLO.on || hello(); const d = $('#connect'); if (d.open) return;
+  if (S.live) { $('#cform').hidden = true; $('#cout').hidden = false; d.classList.add('mine'); say(''); $('#cout').innerHTML = profile(); const r = $('.me').getBoundingClientRect(); d.style.setProperty('--ay', `${r.bottom + 10}px`); d.style.setProperty('--ax', `${Math.max(12, innerWidth - r.right - 4)}px`); $('.me').setAttribute('aria-expanded', 'true'); }
+  d.showModal(); if (S.live) d.querySelector('.does button').focus({ focusVisible: false });
+};
+$('#connect').addEventListener('close', () => $('.me').removeAttribute('aria-expanded'));
+const faceOf = () => `${esc([...S.me][0].toUpperCase())}${S.face ? `<img alt="" src="${esc(S.face)}" draggable="false">` : ''}`;
+const profile = () => `<div class="who"><span class="face">${faceOf()}</span><div><h2>${esc(S.me)}</h2><p>${S.free ? 'Spotify Free' : 'Spotify Premium'}</p></div></div><div class="does">${[['settings', 'gear', 'Settings'], ['myprofile', 'out', 'Open your Spotify profile'], ['leave', 'leave', 'Log out']].map(([a, i, l]) => `<button data-act="${a}">${ic(i)}<span>${l}</span></button>`).join('')}</div>`;
+document.addEventListener('error', e => { if (e.target.matches?.('.face img')) { S.face = ''; e.target.remove(); } }, true);
 ACT.leave = () => { store.set('past', []); if (ME) store.set(byMe('found'), []); net.leave(); };
 function openLaunch() { $('#lq').value = ''; sel = 0; launchList(); $('#launch').showModal(); $('#lq').focus(); }
 function launchItems(q) {
@@ -288,7 +297,7 @@ document.addEventListener('pointermove', e => {
   dq.to = clamp(dq.i + Math.round(dy / dq.h), 0, dq.all.length - 1);
   dq.all.forEach((x, j) => { x.style.transform = j === dq.i ? `translateY(${dy}px)` : j > dq.i && j <= dq.to ? `translateY(${-dq.h}px)` : j < dq.i && j >= dq.to ? `translateY(${dq.h}px)` : ''; });
 });
-for (const ev of ['pointerup', 'pointercancel']) document.addEventListener(ev, e => { const d = dq; dq = null; if (!d?.on) return; swallow(); reorder(d.i, ev === 'pointerup' ? d.to : d.i); });
+for (const ev of ['pointerup', 'pointercancel']) document.addEventListener(ev, e => { const d = dq; dq = null; if (!d?.on) return; swallow(); $('.panel').html = null; reorder(d.i, ev === 'pointerup' ? d.to : d.i); });
 
 const mp = { x: 0, y: 0, vx: 0, vy: 0, tx: 0, ty: 0, raf: 0 };
 const put = () => { $('.minip').style.transform = `translate(${mp.x}px,${mp.y}px)`; };

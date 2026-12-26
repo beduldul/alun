@@ -90,13 +90,13 @@
     } catch { toast(what === 'copy' ? 'Couldn’t copy the picture. Try Save picture instead.' : what === 'save' ? 'Couldn’t save the picture' : 'Couldn’t share the picture. Try Save picture instead.'); }
     pic.busy = false;
   });
-  dlg.addEventListener('close', () => { big++; small++; pic.canvas = pic.art = null; [...dlg.querySelectorAll('canvas')].forEach(free); });
+  dlg.addEventListener('close', () => { big++; small++; pic.canvas = pic.art = null; setTimeout(() => { if (!dlg.open) [...dlg.querySelectorAll('canvas')].forEach(free); }, 240); });
   const canShare = () => { try { return !!navigator.canShare?.({ files: [new File([''], 'a.png', { type: 'image/png' })] }); } catch { return false; } };
   ACT.picture = async id => {
     id = typeof id === 'string' && (TRACKS[id] || LISTS[id]) ? id : S.now; if (TRACKS[id]?.idle) return toast('Play a song first, then share it'); Object.assign(pic, { id, ...about(id), lines: [], from: 0, to: -1, canvas: null, art: null, busy: false });
     const cached = L.id === id && L.state === 'synced' || L.cache.has(id); if (cached) { pic.lines = await verses(id); startLines(); } pic.show = pic.lines.length ? 'words' : 'song';
     dlg.querySelector('.goes').innerHTML = [...Object.entries(GOES).map(([k, [n]]) => [k, n, k]), ...(canShare() ? [['more', 'More', 'share']] : [])].map(([k, n, i]) => `<button data-photo="${k}">${ic(i)}<span>${n}</span></button>`).join('');
-    if (!dlg.open) dlg.showModal(); controls(); const c = COVERS[pic.cover], art = await image(c.hd || c.src) || await image(c.src); await c.job; await Promise.all(['Wide', 'Sans'].map(f => document.fonts.load(`780 60px "Mona ${f}"`))); if (pic.id !== id || !dlg.open) return;
+    if (!dlg.open) dlg.showModal(); controls(); const c = COVERS[pic.cover], art = await image(c.hd || c.src) || await image(c.src); await c.job; await Promise.all([true, false].map(w => document.fonts.load(`780 60px "${cardFace(w)}"`))); if (pic.id !== id || !dlg.open) return;
     pic.art = art; redo(); (c.carving ||= c.deep ? null : carve(c))?.then?.(() => { if (pic.id === id && dlg.open) thumbs(); });
     if (!cached) { const l = await verses(id); if (pic.id !== id || !dlg.open || !l.length) return; pic.lines = l; startLines(); pic.show = 'words'; redo(); }
   };

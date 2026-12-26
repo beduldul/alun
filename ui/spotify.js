@@ -135,17 +135,17 @@ async function loadSpotify() {
   COVERS.none = NOART; COVERS.dawn = DAWN; TRACKS.none = SILENCE;
   COVERS.liked = { src: flat('#c8432f', '<path d="M12 17.500C7.500 14.300 6.300 12.200 6.800 10.100c.600-2.200 3.900-2.700 5.200-.300 1.300-2.400 4.600-1.900 5.200.300.500 2.100-.700 4.200-5.200 7.400z" fill="#fff"/>'), h: 25, c: .11, h2: 40 };
   const name = me.display_name || 'You', likes = r => { const at = {}, ids = r.items.map(i => { const id = track(i.track || i.item) || blank('Unavailable song'); at[id] = i.added_at; S.liked.add(id); S.asked.add(id); return id; }); return { ids, at, n: r.items.length, next: r.next, total: r.total }; };
-  S.liked = new Set(); S.asked = new Set(); S.me = name; const first = saved && likes(saved);
+  S.liked = new Set(); S.asked = new Set(); S.me = name; S.face = [...(me.images || [])].sort((a, b) => (b.width || 0) - (a.width || 0))[0]?.url || ''; const first = saved && likes(saved);
   list0({ id: 'liked', kind: 'Playlist', name: 'Liked songs', by: name, cover: 'liked', total: first?.total, tracks: first?.ids || [], at: first?.at || {}, off: first?.n || 0, done: !!first && !first.next, get: async off => likes(await api('/me/tracks?limit=50&offset=' + off)) });
   const pl = (lists?.items || []).filter(Boolean).map(playlistOf), al = (albums?.items || []).map(i => albumOf(i.album)), ar = (artists?.items || []).map(artistOf), fo = (follows?.artists?.items || []).map(artistOf), sh = (shows?.items || []).map(i => showOf(i.show));
   const top = uniq((tops?.items || []).map(t => track(t))); if (tops && artists) TOPS.short_term = { tracks: top, artists: ar }; if (top.length) LISTS['top-short_term'] = { id: 'top-short_term', kind: 'Top', name: 'Your top songs', tracks: top };
   const rec = uniq((recent?.items || []).map(i => track(i.track))), ctx = uniq((recent?.items || []).map(i => ctxOf(i.context))).filter(id => LISTS[id]);
   const q = uniq((queue?.queue || []).map(t => track(t))), now = track(queue?.currently_playing) || rec[0] || LISTS.liked.tracks[0] || 'none';
-  SIDE.splice(0, SIDE.length, 'liked', ...uniq([...pl, ...al, ...fo, ...sh])); S.have = new Set(SIDE); S.played = ctx;
+  SIDE.splice(0, SIDE.length, 'liked', ...uniq([...pl, ...al, ...fo, ...sh])); S.have = new Set(SIDE); S.played = ctx; relink();
   HOME.quick = uniq(['liked', ...ctx, ...pl, ...al]).slice(0, 8); HOME.top = top;
   HOME.rows = [['', '', uniq([...ctx, ...pl]).slice(0, 6)], ['', '', ar.slice(0, 7)], ['', '', al.slice(0, 12)]];
   Object.assign(S, { live: true, loading: false, panel: wide(), device: window.speaker ? window.speaker.label : S.device, now, playing: false, pos: 0, queue: q.length ? q.slice(0, 20) : LISTS.liked.tracks.filter(x => x !== now).slice(0, 20), recent: rec.filter(x => x !== now), hist: [{ v: 'home' }], hi: 0, ctx: null, res: null });
-  await prep(nowCover()); sizes.clear(); lastView = ''; lastV = null; render(); follow(); know([now, ...rec, ...top].filter(x => x !== 'none'));
+  await prep(nowCover()); sizes.clear(); lastView = ''; lastV = null; render(); window.pastShow(); follow(); know([now, ...rec, ...top].filter(x => x !== 'none'));
   loadEpisodes();
   for (const [r, path, make] of [[lists, '/me/playlists', playlistOf], [albums, '/me/albums', i => albumOf(i.album)], [shows, '/me/shows', i => showOf(i.show)]])
     for (let x = r, off = 50; x?.next && off < 1000; off += 50) { x = await soft(`${path}?limit=50&offset=${off}`); const ids = (x?.items || []).filter(Boolean).map(make).filter(id => !SIDE.includes(id)); SIDE.push(...ids); ids.forEach(id => S.have.add(id)); render(); }
@@ -259,7 +259,7 @@ function adopt(p, lag) {
   }
   const waited = clock.wait, fresh = id !== S.now, from = ctxOf(p.context), away = !p.is_playing && !isAlun(p.device?.name) && hereNow(), name = away ? window.speaker.label : p.device?.name;
   goal = null; hold(false); if (id !== lastHeard) { if (fresh && S.own && !S.queue.includes(id) && !plan.includes(id)) { S.own = false; S.radio = null; } along(id); } lastHeard = id; surely = 0; stale = null; anyone = false; S.wasOn = p.is_playing; if (p.is_playing && p.device?.name && !isAlun(p.device.name)) lent = now; S.mixed = !!p.shuffle_state;
-  const pos = (p.progress_ms || 0) / 1000 + (p.is_playing ? lag : 0), mixed = S.own ? S.shuffle : S.mixed, novol = !away && p.device?.supports_volume === false;
+  const pos = (p.progress_ms || 0) / 1000 + (p.is_playing ? lag : 0), mixed = S.own || now - straight < 4000 ? S.shuffle : S.mixed, novol = !away && p.device?.supports_volume === false;
   if (S.want && p.is_playing) { const w = S.want; S.want = null; if (w !== p.repeat_state) { p.repeat_state = w; out('repeat', w); } }
   const loop = S.want || p.repeat_state || 'off', dirty = fresh || p.is_playing !== S.playing || (name && name !== S.device) || mixed !== S.shuffle || loop !== S.repeat || novol !== !!S.novol || (!S.own && from !== S.ctx);
   if (fresh) {

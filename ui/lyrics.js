@@ -104,7 +104,8 @@ function spread(text, sing) {
   return w.map(x => { const d = (x.length + 1.5) / all * sing, o = { text: x, s: at, d: Math.max(.18, d) }; at += d; return o; });
 }
 
-const lineText = l => { const w = l.ws?.map(x => x.text) ?? l.text.split(/\s+/); return `<span class="blur" aria-hidden="true">${w.map(x => `<span class="w">${esc(x)}</span>`).join(' ')}</span><span class="ws">${w.map(x => `<span class="w"><u>${esc(x)}</u>${l.ws ? `<i aria-hidden="true"><b>${esc(x)}</b></i>` : ''}</span>`).join(' ')}</span>`; };
+const wordsOf = l => l.ws?.map(x => x.text) ?? l.text.split(/\s+/), leanText = l => `<span class="ws">${wordsOf(l).map(x => `<span class="w">${esc(x)}</span>`).join(' ')}</span>`;
+const lineText = l => { const w = wordsOf(l); return `<span class="blur" aria-hidden="true">${w.map(x => `<span class="w">${esc(x)}</span>`).join(' ')}</span><span class="ws">${w.map(x => `<span class="w"><u>${esc(x)}</u>${l.ws ? `<i aria-hidden="true"><b>${esc(x)}</b></i>` : ''}</span>`).join(' ')}</span>`; };
 const hushed = () => /none|instrumental|error/.test(L.state) && !idle();
 
 function build() {
@@ -116,11 +117,12 @@ function build() {
   box.className = 'lx set ' + L.state + (L.guess ? ' guess' : ''); box.style.transform = ''; $('.app').classList.toggle('wordless', hushed());
   const say = { loading: '', none: 'No lyrics out there for this one yet.', instrumental: 'No words in this one. Just listen.', error: 'Couldn’t reach the lyrics service.' }[L.state];
   box.innerHTML = say != null ? `<p class="lnone">${say}</p>${L.state === 'error' ? '<button class="main-play" data-act="relyric">Try again</button>' : ''}`
-    : L.lines.map((l, i) => l.dots ? `<div class="ln dots" data-i="${i}" style="--t:${(l.end - l.t).toFixed(2)}s"><i></i><i></i><i></i></div>` : `<button class="ln" data-i="${i}" data-act="line:${i}" tabindex="-1">${lineText(l)}</button>`).join('') + `<p class="ln credit">${L.credit || ''}</p>`;
-  if (L.state === 'synced') { L.rows = [...box.children].map(el => ({ el, sharp: el.querySelector('.ws'), blur: el.querySelector('.blur'), y: null, k: null, a: null, c: null, on: false, run: null, notes: null, shown: true })); gauge(); L.i = -1; syncLyrics(true); }
+    : L.lines.map((l, i) => l.dots ? `<div class="ln dots" data-i="${i}" style="--t:${(l.end - l.t).toFixed(2)}s"><i></i><i></i><i></i></div>` : `<button class="ln" data-i="${i}" data-act="line:${i}" tabindex="-1">${leanText(l)}</button>`).join('') + `<p class="ln credit">${L.credit || ''}</p>`;
+  if (L.state === 'synced') { L.rows = [...box.children].map(el => ({ el, sharp: null, blur: null, y: null, k: null, a: null, c: null, on: false, run: null, notes: null, shown: true })); gauge(); L.i = -1; syncLyrics(true); }
   box.offsetWidth; box.classList.remove('set'); soak();
   if (show && L.state !== 'loading') move(box, [{ opacity: 0, transform: `translate3d(0,${way * 40}px,0)` }, { opacity: 1, transform: 'none' }], { duration: 620, delay: 120, fill: 'backwards' });
 }
+function wake(r, l) { if (r.sharp || !l || l.dots) return; r.el.innerHTML = lineText(l); r.sharp = r.el.querySelector('.ws'); r.blur = r.el.querySelector('.blur'); r.c = null; }
 const gauge = () => { L.high = $('.lyrics').clientHeight; for (const r of L.rows) { r.h = r.el.offsetHeight; r.mid = r.el.offsetTop + r.h / 2; } };
 
 const now = () => S.pos - S.loff;
@@ -143,11 +145,14 @@ function swing(s, t) {
 }
 const pose = (y, k) => `translate3d(0,${y.toFixed(2)}px,0) scale(${k.toFixed(4)})`, stay = x => ({ at: 0, x, v: 0, to: x, prev: null });
 function place(r, y, k) { r.run?.cancel(); r.run = null; r.y = stay(y); r.k = stay(k); r.el.style.transform = pose(y, k); }
+function curve([a, u], [b, v], span) {
+  const far = 3 * (b - a) / span; return Math.abs(b - a) < .05 ? 'linear' : `cubic-bezier(.3333,${(u / far).toFixed(4)},.6667,${(1 - v / far).toFixed(4)})`;
+}
 function aim(r, y, k, wait) {
   if (r.y.to === y && r.k.to === k) return;
-  const t = beat0(), at = t + wait, long = wait + .98, n = 34, when = i => (i / n) ** 1.45;
+  const t = beat0(), at = t + wait, long = wait + .98, knots = [...(wait ? [0] : []), ...Array.from({ length: 11 }, (_, i) => wait + (i / 10) ** 1.45 * .98)];
   for (const [key, to] of [['y', y], ['k', k]]) { const was = r[key], [x, v] = swing(was, at); if (t >= was.at) was.prev = null; r[key] = { at, x, v, to, prev: was }; }
-  const frames = Array.from({ length: n + 1 }, (_, i) => ({ offset: when(i), transform: i === n ? pose(y, k) : pose(swing(r.y, t + when(i) * long)[0], swing(r.k, t + when(i) * long)[0]) }));
+  const path = knots.map(d => swing(r.y, t + d)), last = knots.length - 1, frames = knots.map((d, i) => ({ offset: Math.min(1, d / long), transform: i === last ? pose(y, k) : pose(path[i][0], swing(r.k, t + d)[0]), easing: i === last ? 'linear' : curve(path[i], path[i + 1], knots[i + 1] - d) }));
   r.el.style.transform = pose(y, k); const run = r.el.animate(frames, { duration: long * 1000 }); run.startTime = t * 1000; r.run?.cancel(); r.run = run;
 }
 
@@ -165,7 +170,7 @@ function light(jump) {
     const d = j - L.i, far = Math.abs(d); if (r.on !== (d === 0)) { r.on = d === 0; r.el.classList.toggle('on', r.on); } if (!r.shown) { if (far > 7) return; r.shown = true; r.el.classList.remove('far'); place(r, before, REST); }
     const k = d === 0 ? 1 : REST, a = (tone[far] ?? 0) * (d < 0 ? .75 * Math.min(1, Math.max(0, (r.mid + y - roof) / 70)) : 1), c = CLEAR[far] ?? 0, top = r.mid + Math.min(y, before) - r.h / 2;
     if (jump || !r.y || far > 7 || top > L.high) place(r, y, k); else aim(r, y, k, Math.min(8, Math.max(0, d + 1)) * .034);
-    if (r.a !== a) { r.a = a; r.el.style.opacity = a.toFixed(3); } if (r.sharp && r.c !== c) { r.c = c; r.sharp.style.opacity = c; r.blur.style.opacity = 1 - c; }
+    if (far < 9) wake(r, L.lines[j]); if (r.a !== a) { r.a = a; r.el.style.opacity = a.toFixed(3); } if (r.sharp && r.c !== c) { r.c = c; r.sharp.style.opacity = c; r.blur.style.opacity = 1 - c; }
     if (r.notes && (jump || d < 0 || d > 1)) { if (jump) rest(r); else setTimeout(() => { if (L.rows[L.i] !== r && L.rows[L.i + 1] !== r) rest(r); }, 700); }
   });
   const p = now(); if (L.i >= 0) { on.el.style.setProperty('--o', (L.lines[L.i].t - p).toFixed(3) + 's'); tune(L.i, p); }
@@ -177,7 +182,7 @@ const WIPE = [{ transform: 'translate3d(-100%,0,0)' }, { transform: 'none' }], P
 function tune(i, p) {
   const l = L.lines[i], r = L.rows[i]; if (!l?.ws || !r?.shown || r.notes || still() || !S.stage || !S.sing) return;
   r.el.classList.add('near'); r.notes = [];
-  [...r.sharp.children].forEach((w, n) => {
+  wake(r, l); [...r.sharp.children].forEach((w, n) => {
     const { s, d } = l.ws[n], ink = w.lastElementChild, o = { delay: s * 1000, duration: d * 1000, fill: 'both' }, held = d > .95;
     r.notes.push(ink.animate(WIPE, o), ink.firstElementChild.animate(POUR, o), w.animate(held ? BLOOM : LIFT, { ...o, duration: Math.max(held ? d + .3 : .5, d) * 1000, easing: held ? 'ease-in-out' : 'cubic-bezier(.3,0,.3,1)' }));
   });

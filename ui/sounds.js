@@ -31,14 +31,14 @@
     if (!v) { delete on[kind]; setTimeout(() => { x.live.forEach(n => n.stop()); x.g.disconnect(); }, 2200); }
     if (!any()) sleepy = setTimeout(() => ctx.suspend(), 2600);
   }
-  const look = () => { const b = $('#seabtn'); b.setAttribute('aria-pressed', any()); b.classList.toggle('lit', any()); };
+  const look = () => { document.querySelectorAll('[data-act=sounds]').forEach(x => x.setAttribute('aria-pressed', any())); $('#seabtn').classList.toggle('lit', any()); };
   const box = document.createElement('div'); box.id = 'seabox'; box.className = 'pop'; box.popover = 'auto'; document.body.append(box);
   const b = document.createElement('button'); b.id = 'seabtn'; b.className = 'ib'; b.dataset.act = 'sounds'; b.title = 'Sea sounds'; b.setAttribute('aria-label', 'Sea sounds'); b.innerHTML = ic('waves'); $('#mode').after(b); look();
   const fill = () => { box.innerHTML = `<h3>Sea sounds</h3><p>Play them under your music, or on their own.</p>${Object.entries(KINDS).map(([k, l]) => `<label class="mixer">${ic(k)}<span>${l}</span><input type="range" min="0" max="100" value="${amount[k]}" data-sea="${k}" style="--p:${amount[k]}%" aria-label="${l}"></label>`).join('')}<button data-act="seaoff" class="off">${ic(any() ? 'pause' : 'play')}${any() ? 'Stop' : 'Start'}</button>`; };
   const keep = () => { if (any()) store.set('sea', { ...amount }); };
   box.addEventListener('input', e => { const k = e.target.dataset.sea; if (!k) return; const v = +e.target.value; e.target.style.setProperty('--p', v + '%'); const was = any(); set(k, v); keep(); look(); if (any() !== was) box.querySelector('.off').innerHTML = `${ic(any() ? 'pause' : 'play')}${any() ? 'Stop' : 'Start'}`; });
   const all = go => { if (go) for (const k in KINDS) set(k, last[k] || 0); else { Object.assign(last, { waves: 0, rain: 0, wind: 0, fire: 0 }, amount); for (const k in KINDS) set(k, 0); } if (go && !any()) set('waves', 60); look(); };
-  ACT.sounds = () => { if (box.matches(':popover-open')) return box.hidePopover(); fill(); box.showPopover(); const r = b.getBoundingClientRect(), shown = r.width > 0; box.style.top = (shown ? r.bottom + 10 : 62) + 'px'; box.style.left = clamp((shown ? r.right : innerWidth - 60) - box.offsetWidth, 8, innerWidth - box.offsetWidth - 8) + 'px'; };
+  ACT.sounds = () => { if (box.matches(':popover-open')) return box.hidePopover(); fill(); box.showPopover(); const r = (S.stage && $('[data-k=stage-sea]') || b).getBoundingClientRect(), shown = r.width > 0; box.style.top = (shown ? r.bottom + 10 : 62) + 'px'; box.style.left = clamp((shown ? r.right : innerWidth - 60) - box.offsetWidth, 8, innerWidth - box.offsetWidth - 8) + 'px'; };
   ACT.seaoff = () => { all(!any()); if (box.matches(':popover-open')) fill(); };
   window.hushSea = () => { if (!any()) return; master.gain.setTargetAtTime(0, ctx.currentTime, 2.5); setTimeout(() => all(false), 9000); };
   window.seaOn = any;

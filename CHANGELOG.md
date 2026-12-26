@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.6.0
+
+- Fonts: choose from 15 in Settings. Titles, lyrics, the mini player and share cards all follow your choice
+- Your Spotify photo is in the top right corner, and your profile opens smoothly from it
+- Wrapped and Your Top Songs playlists in your library are pinned for you. Pin any other playlist, album or artist by pasting its Spotify link
+- Sea sounds can be turned on and off in the lyrics too
+- Clicking the search box always shows your recent searches
+- Turning shuffle off now stays off and brings back the original order
+- Pressing play or pause on an album or playlist no longer moves the title and the buttons
+- The light on the water fades out gently when you leave the lyrics
+- Fixed the highlight that stayed behind in the library and the queue, and the player bar changing brightness while you switch playlists
+- Uses less memory after listening for a while, and changing songs is smoother, most of all in the lyrics
+
 ## 0.5.5
 
 - The moon and sun now light the water the way they do at sea: a path of light that starts narrow at the horizon, widens towards you and glitters with the waves

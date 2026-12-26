@@ -31,6 +31,7 @@ function pastBox(most = PAST.most) {
   if (PAST.order) { const at = r => PAST.order.indexOf(r.it.id); l = [...l].sort((a, b) => at(a) - at(b)); }
   return `<section class="past"><div class="hd"><h2>Recent searches</h2><button class="morebtn" data-act="forget" data-k="forget">Clear all</button></div>${l.length ? `<ul class="finds">${l.slice(0, most).map(pastRow).join('')}</ul>` : ''}${words.length ? `<div class="chips" role="group" aria-label="Words you searched for">${words.map(w => chip('again:' + encodeURIComponent(w), esc(w))).join('')}</div>` : ''}</section>`;
 }
+const pastNone = '<section class="past none"><div class="hd"><h2>Recent searches</h2></div><p>Songs, albums, artists and playlists you open from a search show up here.</p></section>';
 function pastPage(q) { if (q.trim() || !lastView.startsWith('["search"')) PAST.order = null; return q.trim() ? '' : pastBox(); }
 
 {
@@ -38,13 +39,14 @@ function pastPage(q) { if (q.trim() || !lastView.startsWith('["search"')) PAST.o
   const mark = i => rows().forEach((b, k) => { b.classList.toggle('sel', k === i); if (k === i) b.scrollIntoView({ block: 'nearest' }); });
   const at = () => rows().findIndex(b => b.classList.contains('sel'));
   const hide = () => { if (open()) box.hidePopover(); field.setAttribute('aria-expanded', 'false'); };
-  const show = () => {
-    if (open() || field.value || view().v === 'search' || document.activeElement !== field) return; const html = pastBox(7); if (!html) return;
-    box.innerHTML = html; const r = $('.find').getBoundingClientRect(), w = Math.min(innerWidth - 24, Math.max(400, $('.find').offsetWidth * 1.03));
+  const onPage = () => { const p = $('.view .past'), b = p?.getBoundingClientRect(); return !!b && b.top > 40 && b.top < innerHeight * .6; };
+  let fresh = true; const show = () => {
+    if (open() || !S.live || document.activeElement !== field || onPage() || field.value && !fresh) return; fresh = false; box.innerHTML = pastBox(7) || pastNone; const r = $('.find').getBoundingClientRect(), w = Math.min(innerWidth - 24, Math.max(400, $('.find').offsetWidth * 1.03));
     Object.assign(box.style, { width: w + 'px', left: clamp(r.left + r.width / 2 - w / 2, 12, innerWidth - w - 12) + 'px', top: r.bottom + 9 + 'px' }); box.showPopover(); box.scrollTop = 0; field.setAttribute('aria-expanded', 'true');
   };
   field.setAttribute('aria-controls', 'finds'); field.setAttribute('aria-expanded', 'false');
-  field.addEventListener('click', show); field.addEventListener('blur', hide); field.addEventListener('input', hide); addEventListener('resize', hide);
+  field.addEventListener('click', () => { if (fresh && field.value && field.selectionStart === field.selectionEnd) field.select(); show(); }); field.addEventListener('blur', () => { fresh = true; hide(); }); field.addEventListener('input', () => { if (field.value) { fresh = false; hide(); } else show(); }); addEventListener('resize', hide);
+  window.pastShow = show;
   box.addEventListener('mousedown', e => e.preventDefault());
   box.addEventListener('pointermove', e => { const i = rows().indexOf(e.target.closest('li')?.querySelector('.hit')); if (i !== at()) mark(i); });
   box.addEventListener('click', e => {
@@ -63,7 +65,7 @@ function pastPage(q) { if (q.trim() || !lastView.startsWith('["search"')) PAST.o
     if (home.matches('.view .finds')) PAST.order ||= pastFinds().map(r => r.it.id); setTimeout(jot, 0, b.dataset.act);
   }, true);
   document.addEventListener('error', e => { if (e.target.matches?.('.finds .cov')) e.target.src = NOART.src; }, true);
-  const redraw = () => { if (open()) { const html = pastBox(7); html ? box.innerHTML = html : hide(); } if (view().v === 'search') render(); };
+  const redraw = () => { if (open()) box.innerHTML = pastBox(7) || pastNone; if (view().v === 'search') render(); };
   Object.assign(ACT, {
     unfind: id => flip('.finds li', () => { dropPast(id); redraw(); }),
     forget: () => { const was = [store.get('past', []), pastFinds()]; store.set('past', []); keepPast([]); PAST.order = null; redraw(); toast('Recent searches cleared', 'Undo', () => { store.set('past', was[0]); keepPast(was[1]); redraw(); }); },

@@ -66,7 +66,7 @@ function hear(v) {
   if (!SND.active) return;
   if (v.type === 'position_sync') { heardAt = now; const s = at(v.position) / 1000; if (!stale && Math.abs(S.pos - s) > .6) { S.pos = s; tick(true); } }
   if (v.type === 'volume_changed' && !$('#vol')?.matches(':active')) { S.vol = v.volume; render(); }
-  if (v.type === 'options_changed') { S.mixed = !!v.options.shuffle; if (!S.own) S.shuffle = S.mixed; else straighten(); S.repeat = v.options.repeat || 'off'; render(); }
+  if (v.type === 'options_changed') { S.mixed = !!v.options.shuffle; if (!S.own) S.shuffle = S.mixed; straighten(); S.repeat = v.options.repeat || 'off'; render(); }
 }
 
 const sdk = {
