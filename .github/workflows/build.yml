@@ -47,12 +47,13 @@ jobs:
             screencapture -x screen.png || true
           fi
           if [ "$RUNNER_OS" = Windows ]; then
-            powershell -Command "\$n='alun','msedgewebview2'; function used { (Get-Process \$n -ErrorAction SilentlyContinue | Measure-Object CPU -Sum).Sum }; \$a=used; Start-Sleep 5; \$b=used; \$m=(Get-Process \$n -ErrorAction SilentlyContinue | Measure-Object PrivateMemorySize64 -Sum).Sum/1MB; 'memory {0:n0} MB in three windows, processor {1:n0} percent of one core' -f \$m,((\$b-\$a)*20)" >> smoke.txt || true
+            powershell -Command "\$n='alun','msedgewebview2'; function used { (Get-Process \$n -ErrorAction SilentlyContinue | Measure-Object CPU -Sum).Sum }; \$a=used; Start-Sleep 5; \$b=used; \$m=(Get-Process \$n -ErrorAction SilentlyContinue | Measure-Object PrivateMemorySize64 -Sum).Sum/1MB; 'memory {0:n0} MB in three windows, processor {1:n0} percent of one core' -f \$m,((\$b-\$a)*20)" > size.txt 2>&1 || true
             open() { tasklist //FI "IMAGENAME eq alun.exe" | grep -qi "alun.exe"; }
             for i in $(seq 20); do open || break; sleep 1; done
             if open; then echo "FAIL still running after closing" >> smoke.txt; else echo "closed" >> smoke.txt; fi
           fi
           kill %1 || true
+          cat size.txt >> smoke.txt 2>/dev/null || true
           cat smoke.txt
           grep -q DONE smoke.txt && ! grep -q FAIL smoke.txt
       - uses: actions/upload-artifact@v4
