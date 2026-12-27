@@ -12,6 +12,7 @@
 - Fixed memory that kept growing with every song on the Mac. After dozens of songs, Alun now uses about as much as when it started
 - Alun opens faster, and boxes such as your profile and Share open and close without a hitch. Scrolling the lyrics by hand is smoother too
 - Pressing the lyrics or close button many times in a row no longer leaves the screen half open
+- The mini player and quick search now change right away when you switch between Sea and Silk
 
 ## 0.6.1
 

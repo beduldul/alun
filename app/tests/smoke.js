@@ -5,7 +5,10 @@ if (self === top) {
   addEventListener('unhandledrejection', e => say('FAIL', L, String(e.reason)));
   addEventListener('securitypolicyviolation', e => say('FAIL CSP', e.violatedDirective, e.blockedURI));
   addEventListener('load', async () => {
-    if (L !== 'main') { await wait(1500); return say(L, document.getElementById('card').textContent.slice(0, 60) || 'empty'); }
+    if (L !== 'main') {
+      await wait(1500); const card = document.getElementById('card'), look = getComputedStyle(card), rules = await (await fetch('float.css')).text(), lost = [...new Set([...rules.matchAll(/var\(--([\w-]+)/g)].map(m => m[1]))].filter(n => !look.getPropertyValue('--' + n).trim()), solid = !/transparent|rgba|\//.test(look.backgroundColor) && look.backgroundImage !== 'none';
+      await say(solid && !lost.length ? L + ' solid ok' : 'FAIL see-through ' + L, look.backgroundColor, lost); return say(L, card.textContent.slice(0, 60) || 'empty');
+    }
     await wait(2500); await say('view', document.documentElement.className, document.querySelector('.lead h1').textContent);
     for (const k of ['com.widevine.alpha', 'com.microsoft.playready', 'com.apple.fps']) {
       const ok = await navigator.requestMediaKeySystemAccess(k, [{ initDataTypes: ['cenc', 'sinf', 'skd'], audioCapabilities: [{ contentType: 'audio/mp4; codecs="mp4a.40.2"' }] }]).then(() => 'yes', e => 'no: ' + e.name);

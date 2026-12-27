@@ -1,4 +1,5 @@
 html,body{background:none!important;height:100%;overflow:hidden;user-select:none}
+[data-look=alun][data-mode=day]{--hover:#ffffff8c;--pop:color-mix(in oklab,var(--field) 45%,#fff)}[data-look=alun][data-mode=night]{--hover:#ffffff1c;--pop:color-mix(in oklab,var(--field) 90%,#fff)}
 html{transition:--field .8s,--glow .8s,--ink .8s,--acc .8s,--sea2 .8s}
 #card{position:relative;background:linear-gradient(var(--pop),var(--pop)),var(--field);color:var(--ink);font:500 15px/1.4 var(--font);box-shadow:0 0 0 .5px #0003,0 9px 20px -7px #0007;overflow:hidden}
 #card::before{content:"";position:absolute;inset:0;background:radial-gradient(90% 120% at 100% 0,var(--glow),transparent 62%);opacity:.5;pointer-events:none}#card>:not(.x,.time){position:relative}
