@@ -121,9 +121,9 @@ function keepGoing() {
   keepGoing.busy = true; moves++; command('POST', '/me/player/queue?' + new URLSearchParams({ uri: uriOf(id) })).then(() => { lined.push(id); plan.unshift(id); if (S.queue[0] !== id) S.drop.add(id); }, () => { keepGoing.rest = performance.now() + 5000; }).finally(() => { keepGoing.busy = false; });
 }
 
-async function lull() {
+async function lull(step) {
   S.playing = false; hush = performance.now() + 7000; const loud = S.vol, box = window.speaker?.active && S.remote && !S.novol ? window.speaker : null;
-  if (box) for (let i = 9; i >= 0; i--) { await box.send('vol', Math.round(loud * i / 10)); await new Promise(r => setTimeout(r, 350)); }
+  if (box) for (let i = 9; i >= 0; i--) { await box.send('vol', Math.round(loud * i / 10)); await new Promise(r => setTimeout(r, step)); }
   await out('pause'); if (box) setTimeout(() => box.send('vol', loud), 900); window.hushSea?.();
 }
 
@@ -138,7 +138,7 @@ Object.assign(ACT, {
   blockartist: id => { const p = LISTS[id]; if (BLOCK.artists[id]) { unbar('artists', id); return toast(`${p.name} can play again`); } BLOCK.artists[id] = { name: p.name }; store.set('block', BLOCK); thin(playable); render(); toast(`${p.name} won’t play again`, 'Undo', () => unbar('artists', id)); if (S.playing && barred(S.now)) ACT.next(); },
   unbar: (kind, id) => unbar(kind, id),
   pin: id => { const on = !pinned(id); flip('.lib li', () => { S.pins = on ? [id, ...S.pins] : S.pins.filter(x => x !== id); store.set('pins', S.pins); store.set('loose', on ? store.get('loose', []).filter(x => x !== id) : [...new Set([...store.get('loose', []), id])]); if (!on && linked().some(x => x.id === id)) { store.set(byMe('linked'), linked().filter(x => x.id !== id)); if (!S.have.has(id) && SIDE.includes(id)) SIDE.splice(SIDE.indexOf(id), 1); } render(); }); toast(`${LISTS[id].name} ${on ? 'pinned' : 'unpinned'}`); },
-  alike: async id => { const t = TRACKS[id], mid = 'mix-like-' + id; toast('Finding songs…'); const l = await similar(id).catch(() => []); if (!l.length) return toast('Couldn’t find similar songs'); LISTS[mid] = { id: mid, kind: 'Mix', name: `Like ${parts(t.title)[0]}`, by: 'Alun', note: `Starts from ${t.title} by ${t.artist}`, cover: t.cover, tracks: [id, ...l] }; know(l); ACT.open(mid); },
+  alike: async id => { const t = TRACKS[id], mid = 'mix-like-' + id, from = view(), full = S.stage; toast('Finding songs…'); const l = await similar(id).catch(() => []); if (!l.length) return toast('Couldn’t find similar songs'); LISTS[mid] = { id: mid, kind: 'Mix', name: `Like ${parts(t.title)[0]}`, by: 'Alun', note: `Starts from ${t.title} by ${t.artist}`, cover: t.cover, tracks: [id, ...l] }; know(l); if (view() === from && S.stage === full) ACT.open(mid); else toast(`Songs like ${parts(t.title)[0]} are ready`, 'Open', () => ACT.open(mid)); },
   savemix: id => { const p = LISTS[id]; edit(null, [...p.tracks], p.name); },
   clone: async id => { const p = LISTS[id]; await fill(id, true); if (p.err) return toast(p.err); if (!p.tracks.length) return toast('There’s nothing to copy'); edit(null, p.tracks.filter(x => !TRACKS[x].gone), `${p.name} copy`.slice(0, 100)); },
   dedupe: async id => {

@@ -5,7 +5,7 @@ const mine = p => !!p && p.kind === 'Playlist' && p.own && p.id !== 'liked';
 const kindOf = p => p.kind === 'Album' ? { single: 'Single', compilation: 'Compilation' }[p.type] || 'Album' : p.kind;
 const many = (n, a, b = a + 's') => `${n.toLocaleString('en-US')} ${n === 1 ? a : b}`;
 const chunk = (a, n) => Array.from({ length: Math.ceil(a.length / n) }, (_, i) => a.slice(i * n, i * n + n));
-const store = { get: (k, d) => { try { return JSON.parse(localStorage.getItem('alun-' + k)) ?? d; } catch { return d; } }, set: (k, v) => localStorage.setItem('alun-' + k, JSON.stringify(v)) };
+const store = { get: (k, d) => { try { return JSON.parse(localStorage.getItem('alun-' + k)) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem('alun-' + k, JSON.stringify(v)); return true; } catch { return false; } } };
 const SET = { explicit: true, more: true, still: null, ground: 'sea', ...store.get('set', {}) };
 Object.assign(S, { qn: 0, drop: new Set(), pins: store.get('pins', []), sel: new Set(), have: new Set(SIDE), asked: new Set(), lf: '', lq: '', ls: store.get('sort', 'recent'), stab: 'all', range: 'short_term', played: [], mode: store.get('mode', 'auto'), lsize: store.get('lsize', 1) });
 $('.lyrics').style.setProperty('--ls', S.lsize);
@@ -170,15 +170,17 @@ async function commit(undo, ...calls) {
 const byUris = (m, uris) => chunk(uris, 40).map(u => [m, '/me/library?' + new URLSearchParams({ uris: u.join(',') })]);
 
 async function setLiked(ids, on) {
-  if (!may('lib')) return false; const l = LISTS.liked, was = [new Set(S.liked), [...l.tracks], l.total, l.off], eps = ids.filter(id => TRACKS[id].ep); ids = ids.filter(id => S.liked.has(id) !== on && !TRACKS[id].gone); if (!ids.length) return true;
-  for (const id of ids) { on ? S.liked.add(id) : S.liked.delete(id); if (TRACKS[id].ep) { keepEpisode(id, on); continue; } const d = on ? 1 : -1;
-    if (on) { l.tracks.unshift(id); (l.at ||= {})[id] = new Date().toISOString(); } else l.tracks = l.tracks.filter(x => x !== id); if (l.total != null) l.total += d; if (l.off) l.off = Math.max(0, l.off + d); }
-  render(); return commit(() => { [S.liked, l.tracks, l.total, l.off] = was; eps.forEach(id => keepEpisode(id, !on)); }, ...byUris(on ? 'PUT' : 'DELETE', ids.map(uriOf)));
+  if (!may('lib')) return false; const l = LISTS.liked, spots = new Map(ids.map(id => [id, l.tracks.indexOf(id)])), dates = new Map(ids.map(id => [id, l.at?.[id]])); ids = ids.filter(id => S.liked.has(id) !== on && !TRACKS[id].gone); if (!ids.length) return true;
+  const mark = (id, yes, at = 0) => {
+    if (S.liked.has(id) === yes) return; yes ? S.liked.add(id) : S.liked.delete(id); if (TRACKS[id].ep) return keepEpisode(id, yes); const d = yes ? 1 : -1;
+    if (yes) { if (at >= 0) l.tracks.splice(at, 0, id); (l.at ||= {})[id] = dates.get(id) || new Date().toISOString(); } else l.tracks = l.tracks.filter(x => x !== id); if (l.total != null) l.total += d; if (l.off) l.off = Math.max(0, l.off + d);
+  };
+  ids.forEach(id => mark(id, on)); render(); return commit(() => [...ids].reverse().forEach(id => mark(id, !on, spots.get(id))), ...byUris(on ? 'PUT' : 'DELETE', ids.map(uriOf)));
 }
 async function setKept(id, on) {
-  const p = LISTS[id]; if (!may(p.kind === 'Artist' ? 'follow' : p.kind === 'Playlist' ? 'pl' : 'lib')) return; const was = [new Set(S.have), [...SIDE]];
+  const p = LISTS[id]; if (!may(p.kind === 'Artist' ? 'follow' : p.kind === 'Playlist' ? 'pl' : 'lib')) return; const had = S.have.has(id), at = SIDE.indexOf(id);
   flip('.lib li', () => { if (on) { S.have.add(id); if (!SIDE.includes(id)) SIDE.splice(1, 0, id); } else { S.have.delete(id); if (SIDE.includes(id)) SIDE.splice(SIDE.indexOf(id), 1); } render(); });
-  const ok = await commit(() => { S.have = was[0]; SIDE.splice(0, SIDE.length, ...was[1]); }, ...byUris(on ? 'PUT' : 'DELETE', [uriList(p)]));
+  const ok = await commit(() => { had ? S.have.add(id) : S.have.delete(id); if (at < 0 && SIDE.includes(id)) SIDE.splice(SIDE.indexOf(id), 1); if (at >= 0 && !SIDE.includes(id)) SIDE.splice(at, 0, id); }, ...byUris(on ? 'PUT' : 'DELETE', [uriList(p)]));
   if (ok) toast(p.kind === 'Artist' || p.kind === 'Podcast' ? `${on ? 'Following' : 'Unfollowed'} ${p.name}` : `${p.name} ${on ? 'added to' : 'removed from'} your library`, on ? null : 'Undo', () => setKept(id, true));
 }
 const pulse = id => { const el = $(`.lib li[data-id="${CSS.escape(id)}"] .cov`); move(el, [{ scale: 1 }, { scale: 1.16 }, { scale: 1 }], { duration: 460 }); };
@@ -186,8 +188,8 @@ async function addTo(pid, ids) {
   ids = ids.filter(id => !TRACKS[id].gone); const p = LISTS[pid]; if (pid === 'liked') { if (await setLiked(ids, true)) { pulse(pid); toast(`Added to ${p.name}`); } return; }
   if (!may('pl')) return; if ((p.total || 0) <= 200) await fill(pid, true);
   const fresh = ids.filter(id => !p.tracks.includes(id)); if (!fresh.length) return toast(`Already in ${p.name}`);
-  const was = [[...p.tracks], p.total]; if (p.done || !p.get) { p.tracks.push(...fresh); if (p.at) for (const id of fresh) p.at[id] = new Date().toISOString(); } p.total = (p.total ?? was[0].length) + fresh.length; render(); pulse(pid);
-  if (await commit(() => { [p.tracks, p.total] = was; }, ...chunk(fresh, 100).map(c => ['POST', `/playlists/${pid}/items`, { uris: c.map(uriOf) }]))) toast(`${fresh.length === 1 ? TRACKS[fresh[0]].title : songs(fresh.length)} added to ${p.name}`, 'Undo', () => dropFrom(pid, fresh, true));
+  const had = p.total ?? p.tracks.length; if (p.done || !p.get) { p.tracks.push(...fresh); if (p.at) for (const id of fresh) p.at[id] = new Date().toISOString(); } p.total = had + fresh.length; render(); pulse(pid);
+  if (await commit(() => { p.tracks = p.tracks.filter(id => !fresh.includes(id)); p.total = Math.max(0, p.total - fresh.length); }, ...chunk(fresh, 100).map(c => ['POST', `/playlists/${pid}/items`, { uris: c.map(uriOf) }]))) toast(`${fresh.length === 1 ? TRACKS[fresh[0]].title : songs(fresh.length)} added to ${p.name}`, 'Undo', () => dropFrom(pid, fresh, true));
 }
 async function dropFrom(pid, ids, quiet) {
   if (pid === 'liked') { if (await setLiked(ids, false) && !quiet) toast('Removed from Liked songs', 'Undo', () => setLiked(ids, true)); return; }
@@ -219,8 +221,8 @@ const sure = (title, text, yes, fn) => { const d = $('#sure'); $('#stitle').text
 function erase(id) {
   const p = LISTS[id]; if (!may('pl')) return;
   sure(`Delete ${p.name}?`, 'It leaves your Spotify library. You can recover deleted playlists on spotify.com for 90 days.', 'Delete', async () => {
-    const was = [...SIDE]; flip('.lib li', () => { SIDE.splice(SIDE.indexOf(id), 1); S.have.delete(id); HOME.quick = HOME.quick.filter(x => x !== id); HOME.rows[0][2] = HOME.rows[0][2].filter(x => x !== id); if (view().id === id) go({ v: 'home' }); else render(); });
-    if (await commit(() => { SIDE.splice(0, SIDE.length, ...was); S.have.add(id); }, ...byUris('DELETE', [uriList(p)]))) { S.hist = S.hist.filter((h, i) => h.id !== id || i === S.hi); S.hi = S.hist.length - 1; dropPast(id); render(); toast(`${p.name} deleted`); } });
+    const at = SIDE.indexOf(id); flip('.lib li', () => { if (at >= 0) SIDE.splice(at, 1); S.have.delete(id); HOME.quick = HOME.quick.filter(x => x !== id); HOME.rows[0][2] = HOME.rows[0][2].filter(x => x !== id); if (view().id === id) go({ v: 'home' }); else render(); });
+    if (await commit(() => { if (at >= 0 && !SIDE.includes(id)) SIDE.splice(at, 0, id); S.have.add(id); }, ...byUris('DELETE', [uriList(p)]))) { S.hist = S.hist.filter((h, i) => h.id !== id || i === S.hi); S.hi = S.hist.length - 1; dropPast(id); render(); toast(`${p.name} deleted`); } });
 }
 
 let items = [];
@@ -256,7 +258,7 @@ function listMenu(id, at) {
   const p = LISTS[id], own = boss(p), a = p.artists?.[0], made = pairOf(p) || isInvite(p);
   menu([{ icon: 'play', label: 'Play', do: () => ACT.playlist(id) }, p.kind !== 'Podcast' && { icon: 'shuffle', label: 'Shuffle play', do: () => ACT.mix(id) },
     (p.kind === 'Album' || p.kind === 'Playlist') && S.free && { icon: 'next', label: 'Play next', do: () => ACT.queuelist(id, true) }, (p.kind === 'Album' || p.kind === 'Playlist') && { icon: 'queue', label: 'Add to queue', do: () => ACT.queuelist(id) },
-    (p.kind === 'Album' || p.kind === 'Playlist') && { icon: 'plus', label: 'Add to playlist', sub: async () => { await fill(id, true); if (p.err) return toast(p.err); pickList(p.tracks); } }, '-',
+    (p.kind === 'Album' || p.kind === 'Playlist') && { icon: 'plus', label: 'Add to playlist', sub: async () => { await fill(id, true); if (p.err) return toast(p.err); if ($('#ctx').matches(':popover-open')) pickList(p.tracks); } }, '-',
     !fixed(id) && !own && { icon: S.have.has(id) ? 'check' : 'plus', label: p.kind === 'Artist' || p.kind === 'Podcast' ? (S.have.has(id) ? 'Unfollow' : 'Follow') : S.have.has(id) ? 'Remove from library' : 'Add to library', do: () => setKept(id, !S.have.has(id)) },
     (S.have.has(id) || pinned(id)) && !fixed(id) && { icon: 'pin', label: pinned(id) ? 'Unpin' : 'Pin to the top', do: () => ACT.pin(id) }, S.have.has(id) && !fixed(id) && { icon: 'folder', label: 'Move to folder', sub: () => folderPick(id) }, p.kind === 'Artist' && { icon: 'block', label: BLOCK.artists[id] ? 'Allow this artist again' : 'Never play this artist', do: () => ACT.blockartist(id) },
     own && !made && p.collab && { icon: 'people', label: 'Invite people', do: () => ACT.askin(id) }, own && !made && { icon: 'people', label: p.collab ? 'Stop collaborating' : 'Make collaborative', do: () => ACT.collab(id) }, own && !made && { icon: 'edit', label: 'Edit details', do: () => edit(id) }, mine(p) && { icon: 'copies', label: 'Remove duplicates', do: () => ACT.dedupe(id) }, p.kind === 'Playlist' && { icon: 'plus', label: 'Make a copy', do: () => ACT.clone(id) }, own && { icon: 'trash', label: 'Delete playlist', do: () => erase(id) }, a && { icon: 'person', label: 'Go to artist', do: () => visit('Artist', a.id, a.name) }, { icon: 'share', label: 'Share', do: () => ACT.picture(id) }, ...(KIND[p.kind] ? share(KIND[p.kind], id) : [])], at);
@@ -269,8 +271,8 @@ document.addEventListener('contextmenu', e => {
 
 const sleepMenu = () => menu([...[15, 30, 45, 60].map(m => ({ icon: 'timer', label: `${m} minutes`, do: () => { S.sleep = Date.now() + m * 6e4; render(); toast(`Music stops in ${m} minutes`); } })), { icon: 'disc', label: 'End of this song', do: () => { S.sleep = 'song'; render(); toast('Music stops after this song'); } }, S.sleep && { icon: 'close', label: 'Turn off', do: () => { S.sleep = null; render(); } }], null, 'Sleep timer');
 function drowsy() {
-  if (!S.sleep) return; const due = S.sleep === 'song' ? S.pos >= TRACKS[S.now].sec - 1 : Date.now() >= S.sleep;
-  if (due) { S.sleep = null; if (S.playing) lull(); render(); toast('Paused by your sleep timer'); } else if (S.sleep !== 'song') { const m = Math.ceil((S.sleep - Date.now()) / 6e4); if (m !== drowsy.m) { drowsy.m = m; render(); } }
+  if (!S.sleep) return; const last = S.sleep === 'song', due = last ? S.pos >= TRACKS[S.now].sec - 1.5 : Date.now() >= S.sleep;
+  if (due) { S.sleep = null; if (S.playing) lull(last ? 60 : 350); render(); toast('Paused by your sleep timer'); } else if (S.sleep !== 'song') { const m = Math.ceil((S.sleep - Date.now()) / 6e4); if (m !== drowsy.m) { drowsy.m = m; render(); } }
 }
 const sleepLeft = () => S.sleep === 'song' ? 'After this song' : `${Math.ceil((S.sleep - Date.now()) / 6e4)} min`;
 
@@ -323,8 +325,8 @@ Object.assign(ACT, {
   artist: (id, el) => visit('Artist', id, nameOf(el)), album: (id, el) => visit('Album', id, nameOf(el)), show: (id, el) => visit('Podcast', id, nameOf(el)),
   like: (id, el) => { const on = !S.liked.has(id); setLiked([id], on); if (on && el) beat(document.querySelector(`[data-k="${CSS.escape(el.dataset.k)}"]`)); },
   add: (id, el) => queueUp([id], el), keep: id => setKept(id, !S.have.has(id)), song: (id, el) => songMenu([id], el), listmenu: (id, el) => listMenu(id, el), rename: id => edit(id), newlist: () => edit(),
-  playlist: async id => { const p = LISTS[id]; if (S.ctx === id && S.remote) return ACT.toggle(); if (!p.tracks.length) await fill(id); const l = orderOf(p); if (l.length) return ACT.play(l[S.shuffle ? Math.floor(Math.random() * l.length) : 0], id); return blind(id); },
-  mix: async id => { const p = LISTS[id]; if (!p.tracks.length) await fill(id); const l = orderOf(p); S.shuffle = true; if (!l.length) return blind(id); const x = l[Math.floor(Math.random() * l.length)]; if (x === S.now && id === S.ctx) S.ctx = null; return ACT.play(x, id); },
+  playlist: async id => { const p = LISTS[id], mine = ++choice; if (S.ctx === id && S.remote) return ACT.toggle(); if (!p.tracks.length) await fill(id); if (mine !== choice) return; const l = orderOf(p); if (l.length) return ACT.play(l[S.shuffle ? Math.floor(Math.random() * l.length) : 0], id); return blind(id); },
+  mix: async id => { const p = LISTS[id], mine = ++choice; if (!p.tracks.length) await fill(id); if (mine !== choice) return; const l = orderOf(p); S.shuffle = true; if (!l.length) return blind(id); const x = l[Math.floor(Math.random() * l.length)]; if (x === S.now && id === S.ctx) S.ctx = null; return ACT.play(x, id); },
   lib: k => flip('.lib li', () => { S.lf = S.lf === k ? '' : k; render(); }), libfind: () => { S.lopen = !S.lopen; S.lq = ''; render(); if (S.lopen) $('#lf').focus(); },
   libsort: el => menu([['recent', 'Recently played'], ['name', 'Name'], ['spotify', 'Spotify order']].map(([k, l]) => ({ icon: S.ls === k ? 'check' : 'sort', label: l, on: S.ls === k, do: () => flip('.lib li', () => { S.ls = k; store.set('sort', k); render(); }) })).concat('-', Object.entries(VIEWS).map(([k, [icon, label]]) => ({ icon: S.lv === k ? 'check' : icon, label, on: S.lv === k, do: () => ACT.shelfview(k) }))), el, 'Sort and view'),
   listsort: (id, el) => { const p = LISTS[id], own = p.kind === 'Album' ? 'Album order' : id === 'liked' ? 'Recently added' : SORTS['']; menu(Object.entries(SORTS).filter(([k]) => k !== 'added' || (p.at && id !== 'liked')).map(([k, l]) => ({ icon: (p.sort || '') === k ? 'check' : 'sort', label: k ? l : own, on: (p.sort || '') === k, do: async () => { flip('.view .tracks li', () => { p.sort = k; render(); }); if (k) await fill(id, true); } })), el, 'Sort by'); },

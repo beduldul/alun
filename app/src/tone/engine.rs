@@ -47,11 +47,12 @@ fn even(bands: &[Option<Band>; MOST]) -> f64 {
     for i in 0..=30 {
         let hz = 20.0 * 1000f64.powf(i as f64 / 30.0);
         let music = (100.0 / hz).powf(0.95) / ((1.0 + (50.0 / hz).powi(4)) * (1.0 + (hz / 3000.0).powf(0.8)));
-        let ear = 1.0 / (1.0 + (70.0 / hz).powi(4)) * (1.0 + 1.5 / (1.0 + (1500.0 / hz).powi(4)));
-        before += music * ear;
-        after += music * ear * bands.iter().flatten().map(|b| b.power(hz)).product::<f64>();
+        let ear = 1.0 / (1.0 + (130.0 / hz).powf(2.4)) * (1.0 + 1.5 / (1.0 + (1500.0 / hz).powi(4)));
+        let wide = (hz / 435.0).min(1.0);
+        before += wide * (music * ear).powf(0.3);
+        after += wide * (music * ear * bands.iter().flatten().map(|b| b.power(hz)).product::<f64>()).powf(0.3);
     }
-    (before / after).sqrt().clamp(0.2, 1.42)
+    (before / after).powf(1.0 / 0.6).clamp(0.2, 1.42)
 }
 
 const REACH: [(f64, f64); 5] = [(40.0, 110.0), (200.0, 500.0), (500.0, 2000.0), (2000.0, 5000.0), (8000.0, 16_000.0)];
@@ -214,12 +215,12 @@ pub mod tests {
 
     pub fn alun() -> Sound {
         let bands = vec![
-            Band::new(Shape::Low, 80.0, 3.5, 0.65),
-            Band::new(Shape::Bell, 260.0, -1.6, 0.8),
-            Band::new(Shape::Bell, 2600.0, 0.9, 0.7),
-            Band::new(Shape::High, 9500.0, 2.4, 0.6),
+            Band::new(Shape::Low, 140.0, 6.2, 0.7),
+            Band::new(Shape::Bell, 400.0, -2.4, 0.75),
+            Band::new(Shape::Bell, 3200.0, 2.2, 0.7),
+            Band::new(Shape::High, 9000.0, 5.2, 0.65),
         ];
-        Sound { on: true, bands, space: 0.25, adapt: false, full: false, volume: 100.0 }
+        Sound { on: true, bands, space: 0.35, adapt: false, full: false, volume: 100.0 }
     }
 
     fn tone(hz: f64, size: f64, rate: f64, count: usize) -> Vec<[f32; 2]> {
@@ -318,10 +319,15 @@ pub mod tests {
         for (name, bands) in [("alun", alun().bands), ("deep", vec![Band::new(Shape::Low, 90.0, 8.0, 0.6)]), ("bright", vec![Band::new(Shape::High, 5000.0, 6.0, 0.6)])] {
             let plan = Sound { bands, space: 0.0, ..alun() }.plan(1.0);
             let weigh = |x: &[[f32; 2]]| {
-                let low = Curve::matched(&Band::new(Shape::High, 1500.0, 4.0, 0.7), 48_000.0);
-                let high = Curve::matched(&Band::new(Shape::Low, 45.0, -12.0, 0.7), 48_000.0);
-                let (mut a, mut b) = (Memory::default(), Memory::default());
-                x.iter().map(|x| b.run(&high, a.run(&low, x[0] as f64)).powi(2)).sum::<f64>() / x.len() as f64
+                let parts = (0..27).map(|i| {
+                    let hz = 50.0 * 2f64.powf(i as f64 / 3.0);
+                    let curve = Curve::pass(hz / 1.12, (hz * 1.12).min(21_000.0), 48_000.0);
+                    let (mut a, mut b) = (Memory::default(), Memory::default());
+                    let ear = 1.0 / (1.0 + (130.0 / hz).powf(2.4)) * (1.0 + 1.5 / (1.0 + (1500.0 / hz).powi(4)));
+                    let size = x.iter().map(|x| b.run(&curve, a.run(&curve, x[0] as f64)).powi(2)).sum::<f64>() / x.len() as f64;
+                    (hz / 435.0).min(1.0) * (size * ear).powf(0.3)
+                });
+                parts.sum::<f64>().powf(1.0 / 0.3)
             };
             let input = song(240_000, 0.0, 48_000.0);
             let mut out = input.clone();
@@ -329,6 +335,15 @@ pub mod tests {
             let off = 10.0 * (weigh(&out[48_000..]) / weigh(&input[48_000..])).log10();
             assert!(off.abs() < 1.2, "{name}: {off:.2} dB");
         }
+    }
+
+    #[test]
+    fn the_alun_sound_is_clearly_there() {
+        let sound = alun();
+        let plan = sound.plan(1.0);
+        let at = |hz: f64| 10.0 * plan.bands.iter().flatten().map(|b| b.power(hz)).product::<f64>().log10() + 20.0 * plan.level.log10();
+        assert!(at(80.0) > 3.0 && at(12_500.0) > 2.5 && at(400.0) < -2.0, "{:.1} {:.1} {:.1}", at(80.0), at(400.0), at(12_500.0));
+        assert!((80..=12_500).step_by(20).all(|hz| at(hz as f64).abs() < 6.0));
     }
 
     #[test]

@@ -33,18 +33,25 @@ o=vec4(h);}`;
 ${FRONT}
 uniform highp sampler2D uZ;out vec4 o;
 void main(){ivec2 c=ivec2(gl_FragCoord.xy),m=ivec2(uSize)-1,a=max(c-1,0),b=min(c+1,m);vec2 e=vec2(b-a)*2.*uHalf/uSize;o=vec4(texelFetch(uZ,c,0).x,(texelFetch(uZ,ivec2(b.x,c.y),0).x-texelFetch(uZ,ivec2(a.x,c.y),0).x)/e.x,(texelFetch(uZ,ivec2(c.x,b.y),0).x-texelFetch(uZ,ivec2(c.x,a.y),0).x)/e.y,1.);}`;
+  const SHADE = `#version 300 es
+${FRONT}
+uniform sampler2D uH;out vec4 o;
+float Z(vec2 p){return textureLod(uH,p/uHalf*.5+.5,0.).x;}
+void main(){vec2 p=(gl_FragCoord.xy/vec2(textureSize(uH,0)/2)*2.-1.)*uHalf;float z=Z(p),s=1.,t=.02,ao=0.;vec3 P=vec3(p,z),L=normalize(vec3(uKey.xy,uKey.z*1.15));
+for(int i=0;i<8;i++){t*=1.62;vec3 q=P+L*t;s=min(s,.5+(q.z-Z(q.xy))/(t*.34));}
+for(int i=0;i<5;i++){float a=float(i)*1.2566+.4;ao+=clamp((Z(p+vec2(cos(a),sin(a))*.13)-z)/.13,-.3,1.35);}
+o=vec4(smoothstep(0.,1.,s),mix(smoothstep(-.35,1.05,z/max(uAmp,.05)),clamp(1.-ao/5.,0.,1.25),.55),0.,1.);}`;
   const LOOK = `#version 300 es
 ${FRONT}
-out vec4 o;uniform sampler2D uH,uWa,uWb;const float D=4.11,F=.2493;
+out vec4 o;uniform sampler2D uH,uWa,uWb,uS;const float D=4.11,F=.2493;
 vec4 H(vec2 p){return textureLod(uH,p/uHalf*.5+.5,0.);}
 float box(vec2 p,float r,float c){vec2 q=abs(p)-r+c;return length(max(q,0.))+min(max(q.x,q.y),0.)-c;}
 float hemAt(float x,float a){return uHem+(.012+uSway)*sin(x*5.3*a+uT*1.7)+(.007+uSway*.5)*sin(x*11.*a-uT*2.3+1.);}
 void main(){vec2 at=gl_FragCoord.xy/uRes;float hem=2.;if(uHem<9.){hem=hemAt(at.x,uRes.x/uRes.y)-at.y;if(hem<-.16){o=vec4(0);return;}}
 vec3 ro=vec3(0,0,D),rd=normalize(vec3((gl_FragCoord.xy/uRes*2.-1.)*vec2(uRes.x/uRes.y,1.)*F,-1.));
 float za=uTop,N=clamp(ceil(length(rd.xy/rd.z)*36.),4.,18.),st=(za+.02)/N,j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))),h=za-st*j,ph=za;vec3 P;for(float i=0.;i<=N;i++){P=ro+rd*((D-h)/-rd.z);if(H(P.xy).x>h)break;ph=h;h-=st;}float lo=h,hi=ph;for(int i=0;i<5;i++){h=(lo+hi)*.5;P=ro+rd*((D-h)/-rd.z);if(H(P.xy).x>h)lo=h;else hi=h;}{vec3 A0=ro+rd*((D-lo)/-rd.z),B0=ro+rd*((D-hi)/-rd.z);float x=max(H(A0.xy).x-lo,0.),y=max(hi-H(B0.xy).x,0.);h=mix(lo,hi,x/max(x+y,1e-5));P=ro+rd*((D-h)/-rd.z);}
-vec4 f=H(P.xy);P.z=f.x;vec3 v=-rd,n=normalize(vec3(-f.yz*1.72*mix(1.,.36/max(uAmp,.05),.5),1.));vec3 L=normalize(vec3(uKey.xy,uKey.z*1.15)),K2=normalize(vec3(.8,-.25,.5));
-float s1=1.,t=.02;for(int i=0;i<8;i++){t*=1.62;vec3 q=P+L*t;s1=min(s1,.5+(q.z-H(q.xy).x)/(t*.34));}s1=smoothstep(0.,1.,s1);
-float ao=0.;for(int i=0;i<5;i++){float a=float(i)*1.2566+.4;vec2 d=vec2(cos(a),sin(a));ao+=clamp((H(P.xy+d*.13).x-P.z)/.13,-.3,1.35);}ao=mix(smoothstep(-.35,1.05,P.z/max(uAmp,.05)),clamp(1.-ao/5.,0.,1.25),.55);
+vec4 f=H(P.xy);P.z=f.x;vec3 v=-rd,n=normalize(vec3(-f.yz*1.72*mix(1.,.36/max(uAmp,.05),.5),1.));vec3 K2=normalize(vec3(.8,-.25,.5));
+vec2 sa=textureLod(uS,P.xy/uHalf*.5+.5,0.).xy;float s1=sa.x,ao=sa.y;
 vec3 T0=vec3(.82,-.57,0.),T=normalize(T0-n*dot(T0,n)),H1=normalize(uKey+v),H2=normalize(K2+v);float d=max(dot(n,uKey),0.)*.75*mix(.34,1.,s1)+.25*max(dot(n,K2),0.)+.06,th=dot(T,H1),s=pow(max(0.,1.-th*th),26.)*pow(max(dot(n,H1),0.),5.)*mix(.12,1.,s1),s2=pow(max(dot(n,H2),0.),16.);
 vec3 A=uTone[0].rgb,B=uTone[1].rgb,B2=uTone[2].rgb,C=uTone[3].rgb,E=uTone[4].rgb;float swap=0.;for(int i=0;i<3;i++){float m=smoothstep(.11,-.11,edge(P.xy,i)+P.z*.1-.05);int k=i*5+5;A=mix(A,uTone[k].rgb,m);B=mix(B,uTone[k+1].rgb,m);B2=mix(B2,uTone[k+2].rgb,m);C=mix(C,uTone[k+3].rgb,m);E=mix(E,uTone[k+4].rgb,m);swap=max(swap,m);}
 B=mix(B,B2,smoothstep(-.55,.75,n.x*.8-n.y*.6));float body=(.32+1.05*d)*(.36+.64*ao);vec3 c=mix(A,B,smoothstep(.02,.95,d*1.05))*mix(body,mix(.72+.34*body,1.,.35),uLift)+C*s*mix(.62,.5,uLift)+C*s2*mix(.16,.12,uLift);float fz=pow(1.-max(dot(n,v),0.),3.5);c+=mix(B,C,.5)*fz*.16*ao*(1.-uLift);
@@ -62,14 +69,14 @@ o=vec4(c,1.);}`;
   const build = frag => {
     const p = gl.createProgram(); for (const [t, s] of [[gl.VERTEX_SHADER, VERT], [gl.FRAGMENT_SHADER, frag]]) { const h = gl.createShader(t); gl.shaderSource(h, s); gl.compileShader(h); gl.attachShader(p, h); }
     gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw Error([...gl.getAttachedShaders(p)].map(h => gl.getShaderInfoLog(h)).join(''));
-    gl.uniformBlockBinding(p, gl.getUniformBlockIndex(p, 'Loom'), 0); gl.useProgram(p); ['uZ', 'uH', 'uWa', 'uWb'].forEach((n, i) => { const at = gl.getUniformLocation(p, n); if (at) gl.uniform1i(at, Math.max(0, i - 1)); }); return p;
+    gl.uniformBlockBinding(p, gl.getUniformBlockIndex(p, 'Loom'), 0); gl.useProgram(p); ['uZ', 'uH', 'uWa', 'uWb', 'uS'].forEach((n, i) => { const at = gl.getUniformLocation(p, n); if (at) gl.uniform1i(at, Math.max(0, i - 1)); }); return p;
   };
-  let fold, bend, look; try { fold = build(FOLD); bend = build(SLOPE); look = build(LOOK); } catch (e) { console.error(e); return tell('plain'); }
+  let fold, bend, shade, look; try { fold = build(FOLD); bend = build(SLOPE); shade = build(SHADE); look = build(LOOK); } catch (e) { console.error(e); return tell('plain'); }
   const data = new Float32Array(144), block = gl.createBuffer(); gl.bindBufferBase(gl.UNIFORM_BUFFER, 0, block); gl.bufferData(gl.UNIFORM_BUFFER, data.byteLength, gl.DYNAMIC_DRAW);
-  gl.bindVertexArray(gl.createVertexArray()); const hf = gl.createFramebuffer(), mf = gl.createFramebuffer(); let high, map, mw = 0, mh = 0;
+  gl.bindVertexArray(gl.createVertexArray()); const hf = gl.createFramebuffer(), mf = gl.createFramebuffer(), sf = gl.createFramebuffer(); let high, map, dim, mw = 0, mh = 0;
   const plane = (old, to, w, h, kind, how) => { if (old) gl.deleteTexture(old); const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, kind, w, h); for (const f of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, f, how); for (const f of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, f, gl.CLAMP_TO_EDGE); gl.bindFramebuffer(gl.FRAMEBUFFER, to); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); return t; };
   const mix = (a, b, t) => a + (b - a) * t, clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), near = (a, b, dt, by) => a + (b - a) * (1 - Math.exp(-dt / by));
-  let W = first.w, HH = first.h, dots = first.dots, quiet = first.quiet, asleep = first.asleep, held = false, time = 40, last = 0, raf = 0, due = 0, drawn = 0, shown = 0, up = false;
+  let W = first.w, HH = first.h, dots = first.dots, quiet = first.quiet, asleep = first.asleep, held = false, away = false, time = 40, last = 0, raf = 0, due = 0, drawn = 0, shown = 0, up = false;
   const EASY = ['calm', 'amp', 'lift', 'high', 'low', 'weave', 'bed'], FAST = 1000 / 120, FLOOR = .45, FULL = 1; let scale = FULL, slow = 1, until = 3, costs = [], easy = 0, wait = 1, busy = 0;
   const base = Float32Array.from(first.tones), aim = Float32Array.from(first.tones), fronts = [], rings = [], view = { calm: first.calm, amp: first.amp, pace: first.pace, lift: first.lift, high: first.high, low: first.low, weave: first.weave || 0, bed: 0 }, want = { ...view }, bed = [0, 0, .3];
   const none = gl.createTexture(), marks = new Map(); gl.bindTexture(gl.TEXTURE_2D, none); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
@@ -78,9 +85,9 @@ o=vec4(c,1.);}`;
   const world = (x, y, z = 0) => { const v = (4.11 - z) * .2493; return [(x / W * 2 - 1) * W / HH * v, (1 - y / HH * 2) * v]; };
   const size = () => {
     const s = Math.min(scale, dots), w = Math.max(2, Math.round(W * s)), h = Math.max(2, Math.round(HH * s)); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
-    const r = W / HH, big = scale > .7 ? 1024 : 720, nw = r > 1 ? big : Math.round(big * r), nh = r > 1 ? Math.round(big / r) : big; if (nw !== mw || nh !== mh) { mw = nw; mh = nh; high = plane(high, hf, mw, mh, gl.R32F, gl.NEAREST); map = plane(map, mf, mw, mh, gl.RGBA16F, gl.LINEAR); }
+    const r = W / HH, big = clamp(Math.round(Math.max(w, h) / 3), 512, 1024), nw = r > 1 ? big : Math.round(big * r), nh = r > 1 ? Math.round(big / r) : big; if (nw !== mw || nh !== mh) { mw = nw; mh = nh; high = plane(high, hf, mw, mh, gl.R32F, gl.NEAREST); map = plane(map, mf, mw, mh, gl.RGBA16F, gl.LINEAR); dim = plane(dim, sf, mw >> 1, mh >> 1, gl.RG16F, gl.LINEAR); }
   };
-  const pace = () => FAST * (want.pace < .4 && view.pace < .4 ? 2 : 1);
+  const pace = () => FAST * (away || want.pace < .4 && view.pace < .4 ? 2 : 1);
   const sync = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
   const weigh = cost => {
     costs.push(cost); if (costs.length < 3) { until = 1; return; } const real = Math.min(...costs), room = pace() * slow; costs = []; until = Math.round(5000 / room);
@@ -105,18 +112,19 @@ o=vec4(c,1.);}`;
     data.set([...ph, time, ...bed, view.bed > .004 ? view.bed : 0, touch.x, touch.y, quiet ? 0 : touch.z, 0, ...key.map(v => v / kl), 0, ratio * 1.12 + .12, 1.18, time * .03, time * .012 - (first.sheet ? hem * 2.05 : 0), mw, mh, canvas.width, canvas.height, view.amp, .18 + view.amp * 1.75 + top * 1.15, view.lift, view.calm, view.high, view.low, hem, sway, mx, my, wide / HH * (4.11 - .1) * .2493, 0, view.weave > .004 && (born(one) || born(two)) ? view.weave : 0, born(one), born(two), fronts.length], 104);
     gl.bufferSubData(gl.UNIFORM_BUFFER, 0, data);
     gl.bindFramebuffer(gl.FRAMEBUFFER, hf); gl.viewport(0, 0, mw, mh); gl.useProgram(fold); gl.drawArrays(gl.TRIANGLES, 0, 3);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, mf); gl.useProgram(bend); gl.bindTexture(gl.TEXTURE_2D, high); gl.drawArrays(gl.TRIANGLES, 0, 3);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, canvas.width, canvas.height); gl.useProgram(look); if (view.weave > .004) { gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, marks.get(one)?.t || none); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, marks.get(two)?.t || none); gl.activeTexture(gl.TEXTURE0); } gl.bindTexture(gl.TEXTURE_2D, map); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, mf); gl.useProgram(bend); gl.bindTexture(gl.TEXTURE_2D, high); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindTexture(gl.TEXTURE_2D, map);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, sf); gl.viewport(0, 0, mw >> 1, mh >> 1); gl.useProgram(shade); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, canvas.width, canvas.height); gl.useProgram(look); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, dim); gl.activeTexture(gl.TEXTURE0); if (view.weave > .004) { gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, marks.get(one)?.t || none); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, marks.get(two)?.t || none); gl.activeTexture(gl.TEXTURE0); } gl.drawArrays(gl.TRIANGLES, 0, 3);
     shown++; if (!up) { up = true; tell('up'); } if (test) { sync(); const done = performance.now(); sync(); weigh(Math.max(.1, done - from - (performance.now() - done))); }
   };
-  const settled = () => quiet && EASY.every(k => Math.abs(view[k] - want[k]) < .001) && base.every((v, i) => Math.abs(v - aim[i]) < 1e-4) && !fronts.length;
+  const settled = () => first.sheet && hem < -.24 && shown > 1 || quiet && EASY.every(k => Math.abs(view[k] - want[k]) < .001) && base.every((v, i) => Math.abs(v - aim[i]) < 1e-4) && !fronts.length;
   const again = () => { raf = 0; if (held || asleep || settled()) return; if (!apart) { raf = requestAnimationFrame(draw); return; } const step = busy > due || quiet ? FAST : pace() * slow; due += step; raf = setTimeout(tick, Math.max(0, due - performance.now())); };
   const tick = () => { const now = performance.now(); if (now - due > 40) due = now; draw(due); };
   const wake = (soon = 0) => { if (soon) busy = Math.max(busy, performance.now() + soon); if (held || asleep) return; if (raf && !(soon && apart)) return; if (raf) clearTimeout(raf); last ||= performance.now(); if (!raf) last = performance.now(); due = performance.now(); raf = apart ? setTimeout(tick) : requestAnimationFrame(draw); };
   canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); held = true; tell('lost'); });
   size(); wake();
   return {
-    size: (w, h, d) => { W = w; HH = h; dots = d; size(); wake(400); }, quiet: v => { quiet = v; wake(400); }, asleep: v => { asleep = v; if (v && raf) { apart ? clearTimeout(raf) : cancelAnimationFrame(raf); raf = 0; } wake(); },
+    size: (w, h, d) => { W = w; HH = h; dots = d; size(); wake(400); }, quiet: v => { quiet = v; wake(400); }, away: v => { away = v; }, asleep: v => { asleep = v; if (v && raf) { apart ? clearTimeout(raf) : cancelAnimationFrame(raf); raf = 0; } wake(); },
     dye: (tones, lift, key) => { want.lift = lift; fronts.length = 0; aim.set(tones); mark = key; wake(500); },
     mark: (key, px, n) => { if (marks.has(key)) return; const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.SRGB8_ALPHA8, n, n, 0, gl.RGBA, gl.UNSIGNED_BYTE, px); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); for (const w of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, w, gl.CLAMP_TO_EDGE); marks.set(key, { t, at: performance.now() }); while (marks.size > 4) { const [old, m] = marks.entries().next().value; gl.deleteTexture(m.t); marks.delete(old); } wake(1000); }, view: o => { Object.assign(want, o); wake(700); },
     wave: (tones, lift, way, at, dur, phase, key) => { want.lift = lift; if (!fronts.length) wasMark = mark; if (fronts.length === 3) { const f = fronts.shift(); base.set(f.tones); aim.set(f.tones); } fronts.push({ tones: Float32Array.from(tones), way, at, dur, phase, mark: key, high: .82 }); wake(dur + 400); },
@@ -170,9 +178,9 @@ const silk = typeof document === 'undefined' ? null : (() => {
   function dress() {
     const on = SET.ground === 'silk'; root.dataset.ground = on ? 'silk' : 'sea'; if (on === !!canvas) return; if (on) { learn(nowCover(), isDay()); open0(); } else if (root.classList.contains('woven') && !calm.matches) { const c = canvas; c.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 500, fill: 'forwards' }).finished.finally(() => c === canvas && SET.ground !== 'silk' && shut()); } else shut();
   }
-  addEventListener('resize', () => { if (!canvas) return; send('size', ...measure()); rested = ''; setTimeout(api.settle, 60); }); document.addEventListener('visibilitychange', () => canvas && send('asleep', document.hidden));
+  addEventListener('resize', () => { if (!canvas) return; send('size', ...measure()); rested = ''; setTimeout(api.settle, 60); }); document.addEventListener('visibilitychange', () => canvas && send('asleep', document.hidden)); for (const ev of ['focus', 'blur']) addEventListener(ev, () => canvas && send('away', !document.hasFocus()));
   let moved = 0; document.addEventListener('pointermove', e => { if (!canvas || calm.matches || e.timeStamp - moved < 24) return; moved = e.timeStamp; send('move', e.clientX, e.clientY); }, { passive: true });
-  let rolled = 0; document.addEventListener('wheel', e => { if (!canvas || calm.matches || e.timeStamp - rolled < 300) return; rolled = e.timeStamp; send('view', {}); }, { passive: true, capture: true });
+  let rolled = 0; document.addEventListener('scroll', e => { if (!canvas || calm.matches || e.timeStamp - rolled < 300) return; rolled = e.timeStamp; send('view', {}); }, { passive: true, capture: true });
   document.addEventListener('pointerdown', e => { if (canvas && !calm.matches && e.target.closest('.main-play,.pp,[data-act^="play:"]')) send('ripple', e.clientX, e.clientY); });
   function sheet(cloth, hem) {
     const c = document.createElement('canvas'), [w, h, dots] = measure(), day = cloth.lift > .5; c.className = 'sheet'; let lost = false;

@@ -252,7 +252,7 @@ function slideTo(el, a, b) {
 function leavePanel() {
   const p = $('.panel'), at = p.querySelector('.scroll')?.scrollTop, b = p.getBoundingClientRect(), g = p.cloneNode(true); document.querySelector('.leaving')?.remove();
   g.classList.add('leaving'); if (S.sheet) g.classList.add('sheeted'); g.inert = true; g.removeAttribute('data-dry'); g.querySelectorAll('[data-k]').forEach(x => x.removeAttribute('data-k')); g.style.cssText = `left:${b.left}px;top:${b.top}px;width:${b.width}px;height:${b.height}px`; $('.app').append(g); const s = g.querySelector('.scroll'); if (s) s.scrollTop = at;
-  const run = move(g, [{ transform: 'none' }, { transform: `translate3d(${innerWidth - b.left + 30}px,0,0)` }], { ...RUN, fill: 'forwards' }); if (!run) return g.remove(); run.finished.catch(() => {}).finally(() => g.remove());
+  const run = move(g, [{ transform: 'none' }, { transform: `translate3d(${innerWidth - b.left + 30}px,0,0)` }], { ...RUN, fill: 'forwards' }); if (!run) return g.remove(); run.finished.catch(() => {}).finally(() => g.remove()); return run;
 }
 function slideSheet() {
   const p = $('.panel'); p.veil?.cancel(); p.slide?.cancel(); if (S.sheet) leavePanel(); else document.querySelector('.leaving')?.remove();
@@ -261,13 +261,14 @@ function slideSheet() {
 let slides = [];
 function slidePanel(change) {
   const p = $('.panel'), app = $('.app'); if (still() || !wide()) return change();
-  const was = leaves($('.view')), title = $('.view .fit:not(.going)'), said = title && spell(title), before = p.getBoundingClientRect().left, open = !S.panel; if (!open) leavePanel(); else document.querySelector('.leaving')?.remove();
+  const was = leaves($('.view')), title = $('.view .fit:not(.going)'), said = title && spell(title), before = p.getBoundingClientRect().left, open = !S.panel, gone = open ? null : leavePanel(); if (open) document.querySelector('.leaving')?.remove();
   slides.forEach(a => a?.cancel()); slides = []; sliding = true; change(); sliding = false; app.classList.toggle('sliding', open);
   if (open) slides.push(move(p, [{ transform: `translate3d(${Math.min(316, Math.max(0, before < innerWidth - 1 ? before - p.getBoundingClientRect().left : 316))}px,0,0)` }, { transform: 'none' }], RUN));
   const now = leaves($('.view')); const near = r => r.bottom > -40 && r.top < innerHeight + 40;
   for (const [el, b] of now) { const a = was.get(el); if (a ? near(a) || near(b) : false) slides.push(...slideTo(el, a, b)); }
   if (said && title.isConnected) slides.push(...respell(title, said, RUN));
-  clearTimeout(slidePanel.t); slidePanel.t = setTimeout(() => { app.classList.remove('sliding'); slides = []; }, RUN.duration + 40);
+  castOff([gone, ...slides]);
+  clearTimeout(slidePanel.t); slidePanel.t = setTimeout(() => { app.classList.remove('sliding'); slides = []; }, RUN.duration + 240);
 }
 
 let toastT; const toast = (m, label, fn) => { const t = $('.toast'); t.replaceChildren(m); if (label) { const b = document.createElement('button'); b.textContent = label; b.onclick = () => { t.classList.remove('show'); fn(); }; t.append(b); } t.classList.toggle('ask', !!label); t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), label ? 5200 : 2200); };
@@ -278,16 +279,17 @@ const fillDevices = () => {
   d.style.left = `${Math.max(8, Math.min(innerWidth - d.offsetWidth - 8, r.left))}px`; d.style.top = `${r.top - d.offsetHeight - 10}px`;
 };
 
+let choice = 0;
 const ACT = {
   go: v => { if (v === 'top') loadTop(S.range); if (!S.stage) return go({ v }); glide(() => { S.stage = false; go({ v }); }); }, open: (id, el) => { $('#launch').close(); if (LISTS[id]?.kind === 'Top') return ACT.go('top'); const p = LISTS[id]; if (!p) return; fill(id); if (p.tracks.length) know(p.tracks); if (p.kind === 'Album' && p.artists?.[0]) loadDisco(p.artists[0].id, 'album'); if (p.kind === 'Artist') loadDisco(id, p.grp || 'album'); const there = view().id === id, to = () => { S.stage = false; there ? paintAll() : go({ v: 'list', id }); }; if (S.stage) return glide(to); if (!there) dive(el, to); },
-  play: (id, ctx) => { $('#launch').close(); if (TRACKS[id].gone) return toast('Spotify can’t play this one'); if (barred(id)) return refuse(id); if (id === S.now && ctx === S.ctx) return ACT.toggle(); bookmark(); play(id, ctx); return out('play', id, ctx); }, toggle: () => { S.playing = !S.playing; render(); out(S.playing ? 'resume' : 'pause'); },
+  play: (id, ctx) => { $('#launch').close(); if (TRACKS[id].gone) return toast('Spotify can’t play this one'); if (barred(id)) return refuse(id); choice++; if (id === S.now && ctx === S.ctx) return ACT.toggle(); bookmark(); play(id, ctx); return out('play', id, ctx); }, toggle: () => { S.playing = !S.playing; render(); out(S.playing ? 'resume' : 'pause'); },
   next: () => {
     const id = S.queue[0], was = S.now; if (!id && S.own && !S.radio && S.repeat !== 'context') tuneTo(was);
     const r = S.radio; if (!id && r?.busy) { toast('Finding songs like this one…'); return r.busy.then(() => { if (S.radio === r && S.now === was && S.queue.length) ACT.next(); }); }
     if (S.guess && S.remote) return out('next'); const known = plan[0] === id && !starting && !clock.wait && !goal; bookmark(); next(); if (S.free) return out('next', id);
     if (S.now === was && !S.playing) return out(S.own ? 'pause' : 'next'); return known || !S.own && S.remote ? out('next', S.now) : begin(S.now);
   }, prev: () => { const again = S.pos > 3 || !S.recent.length, theirs = S.remote && !S.own && !S.free && S.shuffle; if (!again && theirs) { S.guess = true; pullSoon(); return out('prev'); } if (!again) bookmark(); prev(); again ? out('seek', 0) : begin(S.now); },
-  jump: x => { const i = spotOf(x); bookmark(); const [id] = S.queue.splice(i, 1); if (i < S.qn) S.qn--; play(id); begin(id); },
+  jump: x => { const i = spotOf(x); choice++; bookmark(); const [id] = S.queue.splice(i, 1); if (i < S.qn) S.qn--; play(id); begin(id); },
   shuffle: async () => {
     const on = S.shuffle = !S.shuffle, p = LISTS[S.ctx], away = S.remote && !S.free && !S.own && !isAlun(S.device); straight = performance.now(); render();
     if (!away && !S.free && !S.radio && !S.own && p?.get && !p.tracks.length && !p.err) { S.own = true; await fill(S.ctx); S.own = p.tracks.length > 0; } if (S.shuffle !== on) return;
@@ -346,14 +348,14 @@ function beat(el) {
 const begin = id => { if (!S.remote && atHome()) S.own = true; return out('play', id, S.ctx, true); };
 const reorder = (i, to) => { if (i !== to && S.remote && !S.own && !reorder.told) { reorder.told = true; toast('Spotify keeps its own queue order. This only changes the list here.'); } S.queue.splice(to, 0, ...S.queue.splice(i, 1)); render(); };
 let dq = null;
-document.addEventListener('pointerdown', e => { const li = !e.target.closest('.hov') && e.target.closest('.mini.q li'); if (li && !e.button) dq = { li, y: e.clientY, all: [...li.parentElement.children], i: [...li.parentElement.children].indexOf(li), h: li.offsetHeight }; });
+document.addEventListener('pointerdown', e => { const li = !e.target.closest('.hov') && e.target.closest('.mini.q li'); if (li && !e.button) dq = { li, y: e.clientY, all: [...li.parentElement.children], i: [...li.parentElement.children].indexOf(li), h: li.offsetHeight }; if (dq) dq.id = S.queue[dq.i]; });
 document.addEventListener('pointermove', e => {
   if (!dq) return; const dy = e.clientY - dq.y;
   if (!dq.on) { if (Math.abs(dy) < 6) return; dq.on = true; dq.li.classList.add('drag'); dq.li.parentElement.classList.add('sorting'); dq.li.setPointerCapture(e.pointerId); }
   dq.to = clamp(dq.i + Math.round(dy / dq.h), 0, dq.all.length - 1);
   dq.all.forEach((x, j) => { x.style.transform = j === dq.i ? `translateY(${dy}px)` : j > dq.i && j <= dq.to ? `translateY(${-dq.h}px)` : j < dq.i && j >= dq.to ? `translateY(${dq.h}px)` : ''; });
 });
-for (const ev of ['pointerup', 'pointercancel']) document.addEventListener(ev, e => { const d = dq; dq = null; if (!d?.on) return; swallow(); $('.panel').html = null; reorder(d.i, ev === 'pointerup' ? d.to : d.i); });
+for (const ev of ['pointerup', 'pointercancel']) document.addEventListener(ev, e => { const d = dq; dq = null; if (!d?.on) return; swallow(); $('.panel').html = null; const at = S.queue[d.i] === d.id ? d.i : S.queue.indexOf(d.id), to = d.to + at - d.i; at < 0 || ev !== 'pointerup' ? render() : reorder(at, clamp(to, 0, S.queue.length - 1)); });
 
 const mp = { x: 0, y: 0, vx: 0, vy: 0, tx: 0, ty: 0, raf: 0 };
 const put = () => { $('.minip').style.transform = `translate(${mp.x}px,${mp.y}px)`; };
@@ -378,6 +380,7 @@ document.addEventListener('pointerover', e => { const v = e.target.closest?.('.v
 
 document.addEventListener('visibilitychange', () => document.documentElement.classList.toggle('asleep', document.hidden));
 
+document.addEventListener('focusin', e => { e.target.byHand = document.documentElement.dataset.by === 'hand'; });
 let press = 0, pressed = ''; const tagOf = b => b ? b.dataset.k || b.dataset.act || b.id : '';
 for (const ev of ['pointerdown', 'keydown']) document.addEventListener(ev, e => { press = performance.now(); pressed = tagOf(e.target.closest?.('button')); }, true);
 document.addEventListener('beforetoggle', e => { const p = e.target; if (!p.matches?.('.pop')) return; if (e.newState === 'open') p.from = pressed; else p.shut = performance.now(); }, true);
@@ -401,12 +404,13 @@ document.addEventListener('keydown', e => {
   if (((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') || (HERE === 'This Mac' && e.altKey && e.code === 'Space')) { e.preventDefault(); return $('#launch').open ? $('#launch').close() : openLaunch(); }
   if (document.querySelector('dialog[open]:not(#launch)')) return;
   if ($('#launch').open) {
-    const n = $('#ll').querySelectorAll('button').length;
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); sel = (sel + (e.key === 'ArrowDown' ? 1 : n - 1)) % (n || 1); launchList(); }
+    const all = [...$('#ll').querySelectorAll('button')], n = all.length;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); all[sel]?.classList.remove('sel'); sel = (sel + (e.key === 'ArrowDown' ? 1 : n - 1)) % (n || 1); all[sel]?.classList.add('sel'); all[sel]?.scrollIntoView({ block: 'nearest' }); }
     if (e.key === 'Enter') { e.preventDefault(); $('#ll .sel')?.click(); }
     return;
   }
   if (e.key === 'F11' && ACT.fullscreen) { e.preventDefault(); return ACT.fullscreen(); }
+  if (e.isComposing || e.key === 'Escape' && document.querySelector('.pop:popover-open')) return;
   if (e.key === 'Escape' && S.full) { e.preventDefault(); return ACT.fullscreen(); }
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') { e.preventDefault(); return ACT['focus-search'](); }
   if (alunKey(e)) return;
@@ -414,13 +418,13 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && S.stage) return S.sheet ? ACT.panel() : ACT.stage();
   if (e.target.id === 'seek' && /^Arrow(Left|Right|Up|Down)$/.test(e.key)) { e.preventDefault(); return nudge(/Right|Up/.test(e.key) ? 5 : -5); }
   if ((e.metaKey || e.ctrlKey) && e.key === ',') { e.preventDefault(); return ACT.settings(); }
-  const typing = e.target.closest('input,textarea');
+  const typing = e.target.closest('input:not([type=range]),textarea');
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'a' && !typing && rowsNow && $('.view .tracks')) { e.preventDefault(); S.sel = new Set(rowsNow.ids); return render(); }
   if (/^(Delete|Backspace)$/.test(e.key) && !typing && S.sel.size && view().v === 'list' && (mine(LISTS[view().id]) || view().id === 'liked')) { e.preventDefault(); return ACT.seldrop(); }
   if (/^Arrow(Up|Down)$/.test(e.key) && !e.altKey && e.target.closest('.view .tracks,.view .finds,.lib,.mini')) { const all = [...e.target.closest('ol,ul').children], i = all.indexOf(e.target.closest('li')), to = all[i + (e.key === 'ArrowUp' ? -1 : 1)]; if (to) { e.preventDefault(); to.querySelector('button').focus(); } return; }
   const li = e.altKey && e.target.closest?.('.mini.q li');
   if (li && /^Arrow(Up|Down)$/.test(e.key)) { e.preventDefault(); const i = [...li.parentElement.children].indexOf(li), to = i + (e.key === 'ArrowUp' ? -1 : 1); if (S.queue[to]) { reorder(i, to); $('.mini.q').children[to].firstChild.focus(); } return; }
-  if (e.code === 'Space' && !e.target.closest('input,button')) { e.preventDefault(); ACT.toggle(); }
+  if (e.code === 'Space' && !typing && !e.target.closest('.pop') && !(e.target.closest('button,input') && !e.target.byHand)) { e.preventDefault(); if (!e.repeat) ACT.toggle(); }
 });
 let wasWide = wide();
 addEventListener('resize', () => { if (S.mini) corner(mp.cx, mp.cy, true); if (wide() !== wasWide) { wasWide = wide(); S.panel = wasWide; render(); } });

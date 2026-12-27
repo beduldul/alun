@@ -120,7 +120,7 @@ async function loadDisco(aid, g, more) {
 async function loadTop(r) {
   if (!S.live || TOPS[r]) return;
   try { const [t, a] = await Promise.all([api(`/me/top/tracks?limit=50&time_range=${r}`), api(`/me/top/artists?limit=20&time_range=${r}`)]); TOPS[r] = { tracks: uniq(t.items.map(x => track(x))), artists: uniq(a.items.map(artistOf)) }; know(TOPS[r].tracks); }
-  catch (e) { TOPS[r] = { tracks: [], artists: [] }; toast(calmly(e)); setTimeout(() => delete TOPS[r], 5000); } render();
+  catch (e) { TOPS[r] = { tracks: [], artists: [] }; if (!loadTop.sore) toast(calmly(e)); loadTop.sore = true; setTimeout(() => { delete TOPS[r]; if (view().v === 'top' && S.range === r) loadTop(r); }, 9000); return render(); } loadTop.sore = false; render();
 }
 
 async function loadSpotify() {
@@ -146,10 +146,15 @@ async function loadSpotify() {
   HOME.rows = [['', '', uniq([...ctx, ...pl]).slice(0, 6)], ['', '', ar.slice(0, 7)], ['', '', al.slice(0, 12)]];
   Object.assign(S, { live: true, loading: false, panel: wide(), device: window.speaker ? window.speaker.label : S.device, now, playing: false, pos: 0, queue: q.length ? q.slice(0, 20) : LISTS.liked.tracks.filter(x => x !== now).slice(0, 20), recent: rec.filter(x => x !== now), hist: [{ v: 'home' }], hi: 0, ctx: null, res: null });
   await prep(nowCover()); sizes.clear(); lastView = ''; lastV = null; render(); window.pastShow(); follow(); know([now, ...rec, ...top].filter(x => x !== 'none'));
-  loadEpisodes();
+  loadEpisodes(); loadRest(lists, albums, shows, follows);
+}
+async function loadRest(lists, albums, shows, follows) {
+  const mine = loadRest.run = {}, ours = () => S.live && loadRest.run === mine;
+  const get = async path => { for (let n = 0; ours(); n++) try { return await api(path); } catch (e) { if (!net.session() || n > 7 || e.status === 403 || e.status === 404) return null; await new Promise(r => setTimeout(r, Math.min(30000, 1500 * 2 ** n))); } return null; };
+  const shelveAll = ids => { ids = ids.filter(id => id && !SIDE.includes(id)); if (!ids.length || !ours()) return; SIDE.push(...ids); ids.forEach(id => S.have.add(id)); settle(); };
   for (const [r, path, make] of [[lists, '/me/playlists', playlistOf], [albums, '/me/albums', i => albumOf(i.album)], [shows, '/me/shows', i => showOf(i.show)]])
-    for (let x = r, off = 50; x?.next && off < 1000; off += 50) { x = await soft(`${path}?limit=50&offset=${off}`); const ids = (x?.items || []).filter(Boolean).map(make).filter(id => !SIDE.includes(id)); SIDE.push(...ids); ids.forEach(id => S.have.add(id)); render(); }
-  for (let x = follows?.artists, n = 0; x?.next && x.cursors?.after && n < 10; n++) { x = (await soft('/me/following?type=artist&limit=50&after=' + x.cursors.after))?.artists; const ids = (x?.items || []).map(artistOf).filter(id => !SIDE.includes(id)); SIDE.push(...ids); ids.forEach(id => S.have.add(id)); render(); }
+    for (let x = r || { next: true }, off = r ? 50 : 0; x?.next && off < 1000; off += 50) { x = await get(`${path}?limit=50&offset=${off}`); if (!ours()) return; shelveAll((x?.items || []).filter(Boolean).map(make)); }
+  for (let x = follows ? follows.artists : { next: true }, n = 0; x?.next && n < 10; n++) { const after = x.cursors?.after; if (n && !after) break; x = (await get('/me/following?type=artist&limit=50' + (after ? '&after=' + after : '')))?.artists; if (!ours()) return; shelveAll((x?.items || []).filter(Boolean).map(artistOf)); }
 }
 const ctxOf = c => c?.uri ? c.uri.endsWith(':collection') ? 'liked' : c.uri.split(':').pop() : null;
 
@@ -161,13 +166,14 @@ async function know(ids) {
 
 async function fill(id, all, more) {
   const p = LISTS[id]; if (!S.live || !p?.get) return; if (p.busy) { await p.busy; if (!all) return; }
-  if (p.again && !more) { p.again = p.done = false; p.err = null; }
+  if (p.again && (!more || performance.now() - p.again > 5000)) { p.again = p.done = false; p.err = null; }
   if (p.done || (p.tracks.length && !all && !more)) return;
   const need = () => !p.done && p.tracks.length < 5000;
   p.busy = (async () => { do {
     const first = !p.tracks.length;
-    try { const r = await p.get(p.off || 0); p.off = (p.off || 0) + (r.n || 0); p.tracks.push(...r.ids); if (r.total != null) p.total = r.total; if (r.at) Object.assign(p.at ||= {}, r.at); if (r.from) Object.assign(p.from ||= {}, r.from); p.done = !r.next; if (view().id === id || S.ctx === id || id === 'liked') know(r.ids); }
-    catch (e) { p.done = true; p.again = e.status !== 403 && e.status !== 404; if (first) p.err = calmly(e); else if (view().id === id) toast(calmly(e)); }
+    try { const r = await p.get(p.off || 0); p.off = (p.off || 0) + (r.n || 0); p.tracks.push(...r.ids); if (r.total != null) p.total = r.total; if (r.at) Object.assign(p.at ||= {}, r.at); if (r.from) Object.assign(p.from ||= {}, r.from); p.done = !r.next; p.sore = false; if (view().id === id || S.ctx === id || id === 'liked') know(r.ids); }
+    catch (e) { p.done = true; p.again = e.status !== 403 && e.status !== 404 && performance.now(); if (first) p.err = calmly(e); else if (view().id === id && !p.sore) { p.sore = true; toast(calmly(e)); }
+      if (p.again) setTimeout(() => { if (view().id === id && p.again) first ? fill(id) : rewin(); }, first ? 12000 : 7000); }
     if (view().id === id) { if (first) enter(); render(); } else if (!first) settle();
   } while (all && need()); })(); await p.busy; p.busy = null;
   if (view().id === id) rewin();

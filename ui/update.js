@@ -17,9 +17,9 @@
   flood.innerHTML = `<div class="rise"><div class="buoy"><i></i></div>${swells('f1', 'f2')}<b></b><div class="f3">${swells('')}</div><div class="f4">${swells('')}</div>${Array.from({ length: 14 }, (_, i) => `<u style="left:${(i * 37 + 9) % 97}%;--s:${5 + i * 5 % 13}px;--d:${-(i * 1.7 % 6).toFixed(1)}s;--t:${(4.4 + i * .9 % 3.6).toFixed(1)}s"></u>`).join('')}</div><div class="say"><h1></h1><p></p></div>`;
   document.body.append(news, flood);
 
-  const lines = text => (text || '').split('\n').map(l => l.match(/^\s*[-*]\s+(.+)/)?.[1]).filter(Boolean).map(l => l.replace(/[*`]/g, '')).slice(0, 4);
+  const lines = text => (text || '').split('\n').map(l => l.match(/^\s*[-*]\s+(.+)/)?.[1]).filter(Boolean).map(l => l.replace(/[*`]/g, '')).slice(0, 8);
   const head = (v, title) => `<div class="cove" aria-hidden="true"><div class="buoy"><i></i></div><strong>${esc(v)}</strong>${swells('f1', 'f2')}</div><div class="tell"><h2>${title}</h2>`;
-  const notes = list => list.length ? `<ul>${list.map(l => `<li>${esc(l)}</li>`).join('')}</ul>` : '';
+  const notes = list => list.length ? `<ul tabindex="0">${list.map(l => `<li>${esc(l)}</li>`).join('')}</ul>` : '';
 
   const coat = () => { const box = news.querySelector('.cove'), cv = silk.on && box && silk.shoot(nowCover(), isDay() ? 'day' : 'night', 470, 132, Math.min(2, devicePixelRatio || 1)); if (!cv || cv.parentNode === box) return; box.querySelector('canvas')?.remove(); box.classList.add('cloth'); box.prepend(cv); };
   function draw() {

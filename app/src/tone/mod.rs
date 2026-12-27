@@ -20,7 +20,7 @@ mod keep {
         engine::{Plan, Sound},
         mac::{self, Tap},
         ring::Ring,
-        watch::{Move, Signs, Stage, next},
+        watch::{Move, Signs, Stage, breather, next},
     };
     use crate::player::Player;
     use serde::Deserialize;
@@ -86,6 +86,7 @@ mod keep {
         off: Instant,
         asked: Option<Instant>,
         failed: Option<Instant>,
+        starts: (u32, Instant),
         began: Instant,
         plan: Option<Plan>,
         told: &'static str,
@@ -109,6 +110,7 @@ mod keep {
                 off: now,
                 asked: None,
                 failed: None,
+                starts: (0, now),
                 began: now,
                 plan: None,
                 told: "",
@@ -119,7 +121,11 @@ mod keep {
         fn keep(mut self, receive: Receiver<Word>) {
             loop {
                 let busy = self.stage != Stage::Rest || self.wish.as_ref().is_some_and(|w| w.sound.on && w.playing);
-                let pause = if self.ring.watched.load(Relaxed) && self.stage == Stage::Live { Duration::from_millis(33) } else { Duration::from_millis(100) };
+                let pause = Duration::from_millis(match self.stage {
+                    Stage::Live if self.ring.watched.load(Relaxed) => 33,
+                    Stage::Live => 200,
+                    _ => 100,
+                });
                 let word = if busy { receive.recv_timeout(pause) } else { receive.recv().map_err(|_| RecvTimeoutError::Disconnected) };
                 match word {
                     Ok(word) => {
@@ -204,6 +210,11 @@ mod keep {
                 Move::Stay => {}
                 Move::Stop => self.rest(),
                 Move::Start(_) if self.failed.is_some_and(|at| at.elapsed() < Duration::from_secs(3)) => {}
+                Move::Start(_) if self.starts.1.elapsed() < breather(self.starts.0) => {
+                    if self.stage != Stage::Rest {
+                        self.rest();
+                    }
+                }
                 Move::Start(stage) => self.begin(stage, here),
             }
             self.tune();
@@ -233,6 +244,8 @@ mod keep {
                 return;
             }
             let (Some(here), Some(plan)) = (here, self.wanted()) else { return };
+            let calm = self.starts.1.elapsed() > Duration::from_secs(60);
+            self.starts = (if calm { 1 } else { self.starts.0 + 1 }, Instant::now());
             match Tap::start(&here.2, here.0, plan, stage == Stage::Live, self.ring.clone()) {
                 Ok(tap) => {
                     self.tap = Some(tap);

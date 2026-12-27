@@ -36,7 +36,7 @@ input[type=search]::-webkit-search-cancel-button{display:none}
 .quicklaunch{padding:7px 11px;border-radius:9px;color:var(--soft);white-space:nowrap}
 .quicklaunch:hover{background:var(--hover);color:var(--ink)}
 kbd{font:inherit;margin-left:4px;color:var(--ink)}
-.me{width:30px;height:30px;margin-left:6px;border-radius:50%;display:grid;place-items:center;background:var(--acc);color:var(--onacc);font-weight:700}
+.me{flex:none;width:30px;height:30px;margin-left:6px;border-radius:50%;display:grid;place-items:center;background:var(--acc);color:var(--onacc);font-weight:700}
 .side{grid-area:side;overflow:auto;padding:10px 12px 24px;background:var(--sidebg);scrollbar-width:none}
 .main{grid-area:main;overflow:hidden auto;padding:22px var(--pad) 40px;scrollbar-width:thin;scrollbar-color:var(--hover) transparent}
 .panel{grid-area:panel;position:relative;overflow:hidden;display:flex;flex-direction:column;min-width:0;background:var(--panelbg)}
@@ -182,14 +182,15 @@ input[type=range]:is(:hover,:focus-visible)::-webkit-slider-thumb{opacity:1}
 .stage h1{--max:230}
 .player{z-index:3}
 .staged .stage{opacity:1;visibility:visible;transform:none}
-.top,.side,.main,.panel{transition:opacity .25s,visibility .3s}
-.staged>:is(.top,.side,.main,.panel){opacity:0;visibility:hidden}
+.top,.side,.main,.panel{transition:opacity .25s}
+.staged>:is(.top,.side,.main,.panel){opacity:0}
+.staged:not(:where(.ebbing,.rising))>:is(.top,.side,.main,.panel){visibility:hidden}
 .asleep *{animation-play-state:paused!important}
 
 @media (max-width:1119px){
   .app.has-panel{grid-template-columns:268px minmax(0,1fr) 0}
-  .panel{position:absolute;z-index:3;right:0;top:56px;bottom:0;width:316px;translate:102% 0;visibility:hidden;transition:translate .3s var(--ease),visibility .3s;box-shadow:-20px 0 60px #0005}
-  .has-panel .panel{translate:0 0;visibility:visible}
+  .panel{position:absolute;z-index:3;right:0;top:56px;bottom:0;width:316px;translate:102% 0;transition:translate .3s var(--ease),box-shadow .3s}
+  .has-panel .panel{translate:0 0;box-shadow:-20px 0 60px #0005}
   [data-look] .panel{bottom:104px}
   .vol,.quicklaunch{display:none}
   .al{display:none}.tr{grid-template-columns:24px 44px minmax(0,1fr) 46px}

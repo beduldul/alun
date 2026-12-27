@@ -33,7 +33,7 @@ const plainly = s => s.normalize('NFKD').toLowerCase().replace(/[^\p{L}\p{N}]+/g
 async function askLyrics(path, q, wanted) {
   for (let n = 0; ; n++) {
     if (!wanted()) throw Error('skipped');
-    const r = await fetch(`https://lrclib.net/api/${path}?${new URLSearchParams(q)}`); if (r.ok) return r.json(); if (r.status === 404) return null;
+    const r = await fetch(`https://lrclib.net/api/${path}?${new URLSearchParams(q)}`, { signal: AbortSignal.timeout(15000) }); if (r.ok) return r.json(); if (r.status === 404) return null;
     if (n > 4 || (r.status !== 429 && r.status < 500)) throw Error(r.status);
     await nap(((+r.headers.get('retry-after') || 1) + n * .7) * 1000);
   }

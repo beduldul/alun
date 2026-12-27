@@ -1,7 +1,7 @@
 use crate::{api::Spotify, player::Player, store::Saved};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use std::{fs, io::{self, Write}, path::{Path, PathBuf}, sync::{Arc, Mutex}};
+use std::{fs, io::{self, Write}, path::{Path, PathBuf}, sync::{Arc, Mutex}, time::{Duration, Instant}};
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_updater::{Update, UpdaterExt};
 
@@ -64,13 +64,27 @@ pub fn arrive(app: &AppHandle) -> Option<[f64; 4]> {
     carry.frame
 }
 
+pub const PATIENCE: Duration = Duration::from_secs(30);
+
+async fn unless_stalled<T>(beat: &Mutex<Instant>, patience: Duration, work: impl Future<Output = T>) -> Option<T> {
+    tokio::pin!(work);
+    loop {
+        let left = patience.checked_sub(beat.lock().unwrap().elapsed())?;
+        tokio::select! {
+            done = &mut work => return Some(done),
+            _ = tokio::time::sleep(left + Duration::from_millis(10)) => {}
+        }
+    }
+}
+
 #[tauri::command]
 pub async fn update_check(app: AppHandle, fresh: State<'_, Fresh>) -> Result<Option<Value>, String> {
     if cfg!(debug_assertions) && std::env::var_os("ALUN_UPDATE").is_none() {
         return Ok(None);
     }
-    let failed = |_| "Couldn’t check for updates. Check your connection and try again.".to_string();
-    let Some(update) = app.updater().map_err(failed)?.check().await.map_err(failed)? else { return Ok(None) };
+    let failed = "Couldn’t check for updates. Check your connection and try again.";
+    let updater = app.updater().map_err(|_| failed)?;
+    let Some(update) = tokio::time::timeout(PATIENCE, updater.check()).await.map_err(|_| failed)?.map_err(|_| failed)? else { return Ok(None) };
     let exe = std::env::current_exe().unwrap_or_default();
     let reply = json!({ "version": update.version, "notes": update.body, "stuck": stuck(&exe.to_string_lossy()) });
     let mut found = fresh.found.lock().unwrap();
@@ -87,8 +101,10 @@ pub async fn update_fetch(app: AppHandle, fresh: State<'_, Fresh>) -> Result<(),
         return Ok(());
     }
     let Some(update) = fresh.found.lock().unwrap().clone() else { return Err("There’s no update to download.".into()) };
+    let beat = Mutex::new(Instant::now());
     let (mut got, mut told) = (0, 0);
     let chunk = |size: usize, total: Option<u64>| {
+        *beat.lock().unwrap() = Instant::now();
         got += size as u64;
         let part = total.filter(|t| *t > 0).map_or(0, |t| got * 100 / t);
         if part > told {
@@ -96,7 +112,7 @@ pub async fn update_fetch(app: AppHandle, fresh: State<'_, Fresh>) -> Result<(),
             let _ = app.emit_to("main", "update-progress", part.min(100));
         }
     };
-    let bytes = update.download(chunk, || {}).await.map_err(|_| "Couldn’t download the update. Check your connection and try again.")?;
+    let bytes = unless_stalled(&beat, PATIENCE, update.download(chunk, || {})).await.and_then(Result::ok).ok_or("Couldn’t download the update. Check your connection and try again.")?;
     *fresh.bytes.lock().unwrap() = Some(bytes);
     Ok(())
 }
@@ -135,7 +151,6 @@ pub async fn update_install(app: AppHandle, fresh: State<'_, Fresh>, spotify: St
 
 #[cfg(target_os = "macos")]
 pub async fn hand_over(app: &AppHandle) -> bool {
-    use std::time::{Duration, Instant};
     if app.get_webview_window("main").is_none_or(|w| w.is_fullscreen().unwrap_or(true) || !w.is_visible().unwrap_or(false)) {
         return false;
     }
@@ -183,6 +198,23 @@ pub fn relayed() -> Option<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn a_silent_download_is_given_up_but_a_slow_one_is_not() {
+        let patience = Duration::from_millis(120);
+        let beat = Mutex::new(Instant::now());
+        let slow = async {
+            for _ in 0..6 {
+                tokio::time::sleep(Duration::from_millis(40)).await;
+                *beat.lock().unwrap() = Instant::now();
+            }
+            7
+        };
+        assert_eq!(unless_stalled(&beat, patience, slow).await, Some(7));
+        let start = Instant::now();
+        assert_eq!(unless_stalled(&beat, patience, std::future::pending::<u8>()).await, None);
+        assert!(start.elapsed() < Duration::from_secs(1));
+    }
 
     #[test]
     fn login_and_window_survive_the_update_once() {

@@ -40,6 +40,6 @@
   const all = go => { if (go) for (const k in KINDS) set(k, last[k] || 0); else { Object.assign(last, { waves: 0, rain: 0, wind: 0, fire: 0 }, amount); for (const k in KINDS) set(k, 0); } if (go && !any()) set('waves', 60); look(); };
   ACT.sounds = () => { if (box.matches(':popover-open')) return box.hidePopover(); fill(); box.showPopover(); const r = (S.stage && $('[data-k=stage-sea]') || b).getBoundingClientRect(), shown = r.width > 0; box.style.top = (shown ? r.bottom + 10 : 62) + 'px'; box.style.left = clamp((shown ? r.right : innerWidth - 60) - box.offsetWidth, 8, innerWidth - box.offsetWidth - 8) + 'px'; };
   ACT.seaoff = () => { all(!any()); if (box.matches(':popover-open')) fill(); };
-  window.hushSea = () => { if (!any()) return; master.gain.setTargetAtTime(0, ctx.currentTime, 2.5); setTimeout(() => all(false), 9000); };
+  window.hushSea = () => { if (!any()) return; master.gain.setTargetAtTime(0, ctx.currentTime, 2.5); clearTimeout(sleepy); sleepy = setTimeout(() => all(false), 9000); };
   window.seaOn = any;
 }

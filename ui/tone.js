@@ -3,18 +3,18 @@ const tuning = (() => {
   const root = document.documentElement;
   const low = (hz, db, q = .65) => ({ shape: 'low', hz, db, q }), bell = (hz, db, q = .8) => ({ shape: 'bell', hz, db, q }), high = (hz, db, q = .6) => ({ shape: 'high', hz, db, q });
   const SOUNDS = {
-    alun: ['Alun', .25, [low(80, 3.5), bell(260, -1.6), bell(1000, 0), bell(2600, .9, .7), high(9500, 2.4)]],
-    deep: ['Deep', .15, [low(62, 6.5), bell(210, -2.2), bell(900, 0), bell(3000, .8), high(10000, 1.6)]],
-    warm: ['Warm', .1, [low(110, 3), bell(380, 1), bell(1100, 0), bell(3600, -2), high(9000, -1.8)]],
-    voice: ['Voices', 0, [low(90, -1.5), bell(240, -2), bell(1700, 2.4, .7), bell(4200, 1.4), high(11000, 1)]],
-    bright: ['Bright', .3, [low(80, 1), bell(340, -1.3), bell(1200, 0), bell(4200, 2), high(9000, 4)]],
-    unplugged: ['Acoustic', .35, [low(90, 1.6), bell(200, 1.1), bell(700, -.8), bell(2300, 1), high(10000, 3)]],
-    late: ['Late night', .1, [low(100, 2.2), bell(300, 0), bell(1200, .6), bell(3200, -1.8), high(8000, -2.6)]],
+    alun: ['Alun', .35, [low(140, 6.2, .7), bell(400, -2.4, .75), bell(1000, 0), bell(3200, 2.2, .7), high(9000, 5.2, .65)]],
+    deep: ['Deep', .2, [low(120, 9, .75), bell(360, -2.4, .7), bell(1000, 0), bell(3000, 1.6), high(10000, 3, .65)]],
+    warm: ['Warm', .15, [low(170, 4.6, .7), bell(420, 1.4), bell(1100, 0), bell(3600, -2.6), high(8000, -3.6)]],
+    voice: ['Voices', 0, [low(130, -4.5, .7), bell(300, -2.4), bell(1700, 3.6, .7), bell(4000, 2.2), high(11000, 1)]],
+    bright: ['Bright', .4, [low(110, 2, .7), bell(380, -2), bell(1200, 0), bell(4200, 3), high(8000, 6.4, .65)]],
+    unplugged: ['Acoustic', .45, [low(130, 3.4, .7), bell(230, 1.2), bell(700, -1.8), bell(2600, 2.2), high(9000, 4.8, .65)]],
+    late: ['Late night', .1, [low(150, 4, .7), bell(300, 0), bell(1200, 1.6), bell(3400, -2.6), high(7500, -4.6)]],
     flat: ['Flat', 0, [low(80, 0), bell(260, 0), bell(1000, 0), bell(3000, 0), high(10000, 0)]],
   };
   const ZONES = [['Deep', 20, 55], ['Bass', 55, 180], ['Body', 180, 700], ['Voice', 700, 2800], ['Clarity', 2800, 7500], ['Air', 7500, 20001]], RANGE = 13, FEW = 8;
   const kept = store.get('tone', {}), copy = l => l.map(b => ({ ...b })), TUNE = { on: true, pick: 'alun', mine: [], adapt: true, full: true, met: false, proven: false, muted: false, ...kept };
-  TUNE.bands = Array.isArray(kept.bands) && kept.bands.length ? kept.bands.map(TUNER.safe) : copy(SOUNDS.alun[2]); TUNE.space ??= SOUNDS.alun[1];
+  const ready = SOUNDS[TUNE.pick]; TUNE.bands = !ready && Array.isArray(kept.bands) && kept.bands.length ? kept.bands.map(TUNER.safe) : copy((ready || SOUNDS.alun)[2]); if (ready) TUNE.space = ready[1]; TUNE.space ??= SOUNDS.alun[1];
   const keep = () => { const { on, pick, mine, adapt, full, met, proven, bands, space, muted } = TUNE; store.set('tone', { on, pick, mine, adapt, full, met, proven, bands, space, muted }); };
   const TB = window.__TAURI__, onMac = root.classList.contains('mac') || /Mac/.test(navigator.userAgent); let state = 'ready', original = false, sent = '', due = 0, saving = 0;
   const armed = () => TUNE.on && (!TB || !onMac || TUNE.met) && !(TUNE.muted && !onMac);
@@ -111,7 +111,7 @@ const tuning = (() => {
   const describe = (d, b) => { d.setAttribute('aria-label', `${zone(b.hz)}, ${hertz(b.hz)}`); d.setAttribute('aria-valuenow', b.db.toFixed(1)); d.setAttribute('aria-valuetext', signed(b.db)); };
   function buoys() {
     while (dots.length > TUNE.bands.length) dots.pop().remove();
-    while (dots.length < TUNE.bands.length) { const d = document.createElement('button'); d.className = 'eqdot'; d.setAttribute('role', 'slider'); d.setAttribute('aria-valuemin', -12); d.setAttribute('aria-valuemax', 12); d.innerHTML = '<i></i>'; box.append(d); dots.push(d); if (box.made && !still()) d.firstChild.animate([{ transform: 'scale(0)' }, { transform: 'none' }], { duration: 380, easing: 'cubic-bezier(.3,1.5,.5,1)' }); }
+    while (dots.length < TUNE.bands.length) { const d = document.createElement('button'); d.className = 'eqdot'; d.setAttribute('role', 'slider'); d.setAttribute('aria-valuemin', -12); d.setAttribute('aria-valuemax', 12); d.innerHTML = '<i></i>'; d.addEventListener('wheel', widen, { passive: false }); box.append(d); dots.push(d); if (box.made && !still()) d.firstChild.animate([{ transform: 'scale(0)' }, { transform: 'none' }], { duration: 380, easing: 'cubic-bezier(.3,1.5,.5,1)' }); }
     dots.forEach((d, i) => { describe(d, TUNE.bands[i]); d.disabled = !TUNE.on; });
   }
   function build(el) {
@@ -136,7 +136,7 @@ const tuning = (() => {
     if (TUNE.bands.length >= FEW) return toast(`${FEW} points is the most Alun EQ can use`); const r = cv.getBoundingClientRect(), hz = H((e.clientX - r.left) / W); TUNE.bands.push(bell(Math.round(hz), 0, 1)); buoys(); drag(TUNE.bands.length - 1, e.clientX - r.left, e.clientY - r.top); dots.at(-1).focus({ preventScroll: true });
   });
   let tipT = 0; const flash = i => { held = i; label(i); box.classList.add('held'); wakeUp(); clearTimeout(tipT); tipT = setTimeout(() => { held = null; box?.classList.remove('held'); }, 900); };
-  document.addEventListener('wheel', e => { const d = e.target.closest?.('.eqdot'); if (!d || d.disabled) return; e.preventDefault(); const i = dots.indexOf(d), b = TUNE.bands[i]; b.q = Math.min(6, Math.max(.3, b.q * Math.exp(Math.max(-60, Math.min(60, e.deltaY)) * .0035))); changed(); flash(i); }, { passive: false });
+  const widen = e => { const d = e.currentTarget; if (d.disabled) return; e.preventDefault(); const i = dots.indexOf(d), b = TUNE.bands[i]; b.q = Math.min(6, Math.max(.3, b.q * Math.exp(Math.max(-60, Math.min(60, e.deltaY)) * .0035))); changed(); flash(i); };
   document.addEventListener('keydown', e => {
     const d = e.target.closest?.('.eqdot'); if (!d) return; const i = dots.indexOf(d), b = TUNE.bands[i], big = e.shiftKey ? 4 : 1, k = e.key; if (!['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Delete', 'Backspace', 'Home'].includes(k)) return; e.preventDefault(); e.stopPropagation();
     if (k === 'Delete' || k === 'Backspace') { if (TUNE.bands.length < 2) return; TUNE.bands.splice(i, 1); d.remove(); dots.splice(i, 1); changed(); buoys(); dots[Math.min(i, dots.length - 1)]?.focus(); return; }

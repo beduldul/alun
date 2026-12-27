@@ -28,6 +28,10 @@ pub enum Move {
     Stop,
 }
 
+pub fn breather(starts: u32) -> Duration {
+    Duration::from_secs(if starts < 4 { 0 } else { 1 << (starts - 3).min(5) })
+}
+
 const LINGER: Duration = Duration::from_secs(8);
 const FADE: Duration = Duration::from_millis(250);
 const DOUBT: Duration = Duration::from_millis(1200);
@@ -86,6 +90,12 @@ mod tests {
         assert_eq!(next(Stage::Listen, Signs { wanted: false, ..FINE }), Move::Stop);
         assert_eq!(next(Stage::Live, Signs { ready: false, ..FINE }), Move::Stop);
         assert_eq!(next(Stage::Rest, Signs { wanted: false, ..FINE }), Move::Stay);
+    }
+
+    #[test]
+    fn restless_outputs_are_given_more_and_more_time() {
+        let waits: Vec<_> = [0, 1, 3, 4, 5, 6, 8, 90].into_iter().map(|n| breather(n).as_secs()).collect();
+        assert_eq!(waits, [0, 0, 0, 2, 4, 8, 32, 32]);
     }
 
     #[test]

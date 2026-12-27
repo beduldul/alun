@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.7.1
+
+- Silk is about a quarter lighter to draw. A Mac froze while playing with 0.7.0, and heavy graphics work is the most likely reason. Silk also slows down while you work in another app
+- Alun EQ is now easy to hear. Every sound is stronger, and Compare plays both sides equally loud
+- Scrolling stays smooth. Long lists no longer hold up the page while you scroll, and playlists you opened before don't load again
+- The library no longer blinks when you close the lyrics. Opening and closing them, and the queue, also starts without a jerk
+- The update button is always in view. Long notes scroll inside the box
+- Fixes for slow connections. Long playlists go on loading after the connection drops, the last playlist you press is the one that plays, liking several songs quickly keeps all of them, and a stuck lyrics request or update download gives up instead of waiting forever
+- Fixes for the keyboard and the queue. Space pauses the music after you click a button or move a slider, Escape closes only the open menu, holding a key counts once, dragging a song in the queue still works when the song changes, and the "End of this song" timer stops before the next one
+
 ## 0.7.0
 
 - Alun EQ: our own sound for every song, with deeper bass, clearer voices and more room. Pick from eight sounds or drag the curve to make your own. It's on from the start, and Settings has a switch back to Spotify's standard sound. On a Mac it needs macOS 14.2 or later, and macOS asks for your permission once

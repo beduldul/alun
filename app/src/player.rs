@@ -1,3 +1,4 @@
+use crate::update::PATIENCE;
 use futures_util::{SinkExt, StreamExt};
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -97,11 +98,11 @@ impl Player {
         if let Some(path) = self.archive.strip_prefix("file://") {
             tokio::fs::copy(path, &pack).await.map_err(io)?;
         } else {
-            let reply = reqwest::get(&self.archive).await.and_then(|r| r.error_for_status()).map_err(|_| lost)?;
+            let reply = tokio::time::timeout(PATIENCE, reqwest::get(&self.archive)).await.map_err(|_| lost)?.and_then(|r| r.error_for_status()).map_err(|_| lost)?;
             let total = reply.content_length().unwrap_or(0);
             let (mut file, mut got, mut told) = (tokio::fs::File::create(&pack).await.map_err(io)?, 0u64, 0);
             let mut parts = reply.bytes_stream();
-            while let Some(part) = parts.next().await {
+            while let Some(part) = tokio::time::timeout(PATIENCE, parts.next()).await.map_err(|_| lost)? {
                 let part = part.map_err(|_| lost)?;
                 file.write_all(&part).await.map_err(io)?;
                 got += part.len() as u64;

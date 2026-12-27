@@ -5,7 +5,8 @@ function journal() {
 }
 function saveTide() {
   if (!TIDE.dirty) return; TIDE.dirty = 0; const l = TIDE.log, songs = Object.entries(l.songs); if (songs.length > 1500) l.songs = Object.fromEntries(songs.sort((a, b) => b[1].last - a[1].last).slice(0, 1200));
-  try { store.set(TIDE.key, l); } catch { l.songs = Object.fromEntries(Object.entries(l.songs).slice(0, 400)); try { store.set(TIDE.key, l); } catch {} }
+  const days = Object.keys(l.days).sort(); while (days.length > 400) delete l.days[days.shift()];
+  if (!store.set(TIDE.key, l)) { l.songs = Object.fromEntries(Object.entries(l.songs).slice(0, 400)); store.set(TIDE.key, l); }
 }
 setInterval(() => {
   const t = performance.now(), gone = Math.min(90, (t - TIDE.at) / 1000), on = S.live && S.playing && !S.ad && !idle(); TIDE.at = t;

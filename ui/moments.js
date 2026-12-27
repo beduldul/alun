@@ -38,10 +38,10 @@ Object.assign(ACT, {
   moment: () => {
     if (!S.live || idle()) return; const l = momentsOf(), pos = Math.max(0, Math.floor(S.pos)); if (l.some(m => m.id === S.now && Math.abs(m.pos - pos) < 2)) return toast('You already saved this moment', 'Remove it', () => ACT.unmoment(l.find(m => m.id === S.now && Math.abs(m.pos - pos) < 2).at));
     const at = Date.now(); keepMoments([{ ...slim(S.now), pos, at }, ...l]); render(); move($(`.mk[data-act="jumpto:${at}"]`), [{ transform: 'translateY(-26px) scale(2.2)', opacity: 0 }, { transform: 'translateY(2px) scale(.9)', opacity: 1, offset: .6 }, { transform: 'none' }], { duration: 560 });
-    toast(`Saved ${mmss(pos)}`, 'See moments', () => { if (S.stage) S.stage = false; S.tab = 'moments'; S.panel = true; render(); });
+    toast(`Saved ${mmss(pos)}`, 'See moments', () => { const show = () => { S.stage = false; S.tab = 'moments'; S.panel = true; render(); }; S.stage ? glide(show) : S.panel ? ACT.tab('moments') : slidePanel(show); });
   },
   jumpto: at => { const m = momentsOf().find(x => x.at === +at); if (!m) return; known(m); if (m.id === S.now) { if (!S.playing) ACT.toggle(); return leapTo(m.pos); } heading = { id: m.id, pos: m.pos, from: performance.now(), until: performance.now() + 15000 }; ACT.play(m.id, 'moments'); setTimeout(setOff, 400); },
-  unmoment: at => { const l = momentsOf(), m = l.find(x => x.at === +at); keepMoments(l.filter(x => x !== m)); render(); toast('Moment removed', 'Undo', () => { keepMoments([...momentsOf(), m].sort((a, b) => b.at - a.at)); render(); }); },
+  unmoment: at => { const l = momentsOf(), m = l.find(x => x.at === +at); if (!m) return; keepMoments(l.filter(x => x !== m)); render(); toast('Moment removed', 'Undo', () => { keepMoments([...momentsOf(), m].sort((a, b) => b.at - a.at)); render(); }); },
   loop: () => {
     if (!S.live || idle()) return; const l = S.loop?.id === S.now ? S.loop : null, p = Math.max(0, S.pos);
     if (!l) { S.loop = { id: S.now, a: p, b: null }; toast(`Loop starts at ${mmss(p)}. Press O again where it ends`); }

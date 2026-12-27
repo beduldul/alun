@@ -23,10 +23,10 @@ const TUNER = (() => {
   function even(bands) {
     let before = 0, after = 0;
     for (let i = 0; i <= 30; i++) {
-      const hz = 20 * 1000 ** (i / 30), music = (100 / hz) ** .95 / ((1 + (50 / hz) ** 4) * (1 + (hz / 3000) ** .8)), ear = 1 / (1 + (70 / hz) ** 4) * (1 + 1.5 / (1 + (1500 / hz) ** 4));
-      before += music * ear; after += music * ear * bands.reduce((p, b) => p * power(b, hz), 1);
+      const hz = 20 * 1000 ** (i / 30), music = (100 / hz) ** .95 / ((1 + (50 / hz) ** 4) * (1 + (hz / 3000) ** .8)), ear = 1 / (1 + (130 / hz) ** 2.4) * (1 + 1.5 / (1 + (1500 / hz) ** 4)), wide = min(1, hz / 435);
+      before += wide * (music * ear) ** .3; after += wide * (music * ear * bands.reduce((p, b) => p * power(b, hz), 1)) ** .3;
     }
-    return min(1.42, max(.2, sqrt(before / after)));
+    return min(1.42, max(.2, (before / after) ** (1 / .6)));
   }
   const PLAIN = { bands: [], space: 0, adapt: false, quiet: 0, level: 1, open: true };
   function plan(s, system = 1) {
