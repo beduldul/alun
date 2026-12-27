@@ -54,7 +54,7 @@ if (TA) {
 }
 function rate(q) {
   const tier = TIERS[q?.tier] ? q.tier : '', hifi = tier === 'lossless' ? q.source_bit_depth ? `Lossless, ${q.source_bit_depth}-bit` : 'Lossless' : TIERS[tier] || '';
-  if (['very_high', 'lossless'].includes(tier) && !soloist.best) { store.set('solo', 'fine'); sdk.stop(); if ($('#sound').open) setTimeout(() => $('#sound').close(), 3000); else toast(`Alun plays in ${TIERS[tier]} now`); }
+  if (['very_high', 'lossless'].includes(tier) && !soloist.best && store.get('solo') !== 'eq') { store.set('solo', 'fine'); sdk.stop(); if ($('#sound').open) setTimeout(() => $('#sound').close(), 3000); else toast(`Alun plays in ${TIERS[tier]} now`); }
   if (tier !== S.tier || hifi !== S.hifi) { S.tier = tier; S.hifi = hifi; steps(); settle(); }
 }
 function hear(v) {
@@ -206,7 +206,7 @@ if (TA) {
     if (e.origin !== EMBED || !free.frame || !e.data?.type) return; const s = free.spare;
     if (e.source === free.frame.contentWindow) free.hear(e.data); else if (e.source === s.frame.contentWindow && e.data.type === 'ready') { s.ready = true; s.frame.contentWindow.postMessage({ command: 'load_complete_ack' }, EMBED); }
   });
-  const meant = e => { const [a, i] = (e.target.closest?.('[data-act^="play:"],[data-act^="jump:"],.player [data-act=next]')?.dataset.act || '').split(':'); return a === 'play' ? i : a === 'jump' ? S.queue[+i] : a ? S.queue[0] : null; };
+  const meant = e => { const el = e.target.closest?.('[data-act^="play:"],[data-act=jump],.player [data-act=next]'), [a, i] = (el?.dataset.act || '').split(':'); return a === 'play' ? i : a === 'jump' ? el.closest('li').dataset.id : a ? S.queue[0] : null; };
   document.addEventListener('pointerdown', e => { const id = !e.button && meant(e); if (id) free.prepare(id); }, true);
   let aimT; document.addEventListener('pointerover', e => { clearTimeout(aimT); if (!S.free || S.playing) return; const id = meant(e); if (id) aimT = setTimeout(() => free.prepare(id), 250); }, { passive: true });
   ACT.webin = () => invoke('web_login').catch(e => toast(String(e)));

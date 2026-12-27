@@ -132,7 +132,7 @@ Object.assign(I, {
   copies: '<rect class="l" x="8" y="8" width="12" height="12" rx="2.500"/><path class="l" d="M16 8V6.500A2.500 2.500 0 0 0 13.500 4h-7A2.500 2.500 0 0 0 4 6.500v7A2.500 2.500 0 0 0 6.500 16H8"/>',
 });
 Object.assign(ACT, {
-  unqueue: (i, el) => { const [id] = S.queue.splice(+i, 1); if (+i < S.qn) S.qn--; if (S.remote) S.drop.add(id); render(); },
+  unqueue: x => { const i = spotOf(x), [id] = S.queue.splice(i, 1); if (i < S.qn) S.qn--; if (S.remote) S.drop.add(id); render(); },
   clearq: () => { const was = [S.queue, S.qn]; if (S.remote) S.queue.forEach(id => S.drop.add(id)); S.queue = []; S.qn = 0; render(); toast('Queue cleared', 'Undo', () => { [S.queue, S.qn] = was; was[0].forEach(id => S.drop.delete(id)); render(); }); },
   block: id => { const t = TRACKS[id]; if (BLOCK.songs[id]) { unbar('songs', id); return toast(`${t.title} can play again`); } BLOCK.songs[id] = { name: t.title, by: t.artist }; store.set('block', BLOCK); thin(x => x !== id); render(); toast(`${t.title} won’t play again`, 'Undo', () => unbar('songs', id)); if (id === S.now && S.playing) ACT.next(); },
   blockartist: id => { const p = LISTS[id]; if (BLOCK.artists[id]) { unbar('artists', id); return toast(`${p.name} can play again`); } BLOCK.artists[id] = { name: p.name }; store.set('block', BLOCK); thin(playable); render(); toast(`${p.name} won’t play again`, 'Undo', () => unbar('artists', id)); if (S.playing && barred(S.now)) ACT.next(); },

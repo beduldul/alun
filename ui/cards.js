@@ -6,7 +6,7 @@ const CARD = {
 (() => {
   const PAD = 84, SMALL = 38;
   const thin = (color, a) => color.replace(')', ` / ${a})`);
-  const type = (x, z, wide = true, weight = 780) => { x.font = `${weight} ${z}px "${cardFace(wide)}", "Mona Sans"`; x.letterSpacing = `${(-z * (weight > 700 ? Math.min(.038, .008 + z * .0003) : .006)).toFixed(2)}px`; };
+  const type = (x, z, wide = true, weight = 780) => { x.font = `${weight} ${z}px ${family(cardFace(wide))}, "Mona Sans"`; x.letterSpacing = `${(-z * (weight > 700 ? Math.min(.038, .008 + z * .0003) : .006)).toFixed(2)}px`; };
   const wide = (x, s) => x.measureText(s).width;
   const bits = text => text.trim().match(/[\u3040-\u30ff\u3400-\u9fff\uf900-\ufaff][\u3001\u3002\uff01\uff0c\uff1f\u30fc\u3041\u3043\u3045\u3047\u3049\u3063\u3083\u3085\u3087\u30a1\u30a3\u30a5\u30a7\u30a9\u30c3\u30e3\u30e5\u30e7]*\s*|[^\s\u3040-\u30ff\u3400-\u9fff\uf900-\ufaff]+\s*/gu) || [text];
   const leftward = s => /[\u0590-\u08ff\ufb1d-\ufefc]/.test(s), joined = /[\u0590-\u109f\u1780-\u17ff\ufb1d-\ufefc]/;
@@ -35,12 +35,12 @@ const CARD = {
   }
   const ground = k => { if (k.cloth) return k.x.drawImage(k.cloth, 0, 0, k.W, k.H); k.x.fillStyle = k.p.field; k.x.fillRect(0, 0, k.W, k.H); };
   function mirror(k, y0, reach, shade) {
-    if (k.cloth) return; const { x, W, H, s, p } = k; x.save(); x.beginPath(); x.rect(0, y0, W, H - y0); x.clip(); x.fillStyle = p.sea2; x.fillRect(0, y0, W, H - y0);
+    if (k.cloth) return; const { x, W, H, s, p } = k, glass = Object.assign(document.createElement('canvas'), { width: x.canvas.width, height: Math.ceil(y0 * s) + 1 }); glass.getContext('2d').drawImage(x.canvas, 0, 0); x.save(); x.beginPath(); x.rect(0, y0, W, H - y0); x.clip(); x.fillStyle = p.sea2; x.fillRect(0, y0, W, H - y0);
     for (let y = y0, n = 0; y < H; n++) {
       const far = (y - y0) / (H - y0), high = 5 + far * 25, from = y0 - (y - y0) * reach - high, sway = Math.sin(n * 1.7) * (4 + far * 46) + Math.sin(n * .61) * far * 30, w = W * (1 + far * .1);
-      if (from < 0) break; x.globalAlpha = (1 - far * .62) * (n % 2 ? .92 : .62); x.drawImage(x.canvas, 0, from * s, W * s, high * s, sway - (w - W) / 2, y, w, high + .6); y += high;
+      if (from < 0) break; x.globalAlpha = (1 - far * .62) * (n % 2 ? .92 : .62); x.drawImage(glass, 0, from * s, W * s, high * s, sway - (w - W) / 2, y, w, high + .6); y += high;
     }
-    x.globalAlpha = 1; const g = x.createLinearGradient(0, y0, 0, H); g.addColorStop(0, thin(p.sea1, shade[0])); g.addColorStop(1, thin(p.sea2, shade[1])); x.fillStyle = g; x.fillRect(0, y0, W, H - y0); x.restore();
+    glass.width = glass.height = 0; x.globalAlpha = 1; const g = x.createLinearGradient(0, y0, 0, H); g.addColorStop(0, thin(p.sea1, shade[0])); g.addColorStop(1, thin(p.sea2, shade[1])); x.fillStyle = g; x.fillRect(0, y0, W, H - y0); x.restore();
   }
   function art(k, X, Y, z, round = 0) {
     const { x } = k; x.save(); x.beginPath(); x.roundRect(X, Y, z, z, round); x.clip(); if (k.art) x.drawImage(k.art, X, Y, z, z); else { x.fillStyle = k.p.sea2; x.fillRect(X, Y, z, z); } x.restore();

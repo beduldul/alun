@@ -118,7 +118,7 @@ function build() {
   const say = { loading: '', none: 'No lyrics out there for this one yet.', instrumental: 'No words in this one. Just listen.', error: 'Couldn’t reach the lyrics service.' }[L.state];
   box.innerHTML = say != null ? `<p class="lnone">${say}</p>${L.state === 'error' ? '<button class="main-play" data-act="relyric">Try again</button>' : ''}`
     : L.lines.map((l, i) => l.dots ? `<div class="ln dots" data-i="${i}" style="--t:${(l.end - l.t).toFixed(2)}s"><i></i><i></i><i></i></div>` : `<button class="ln" data-i="${i}" data-act="line:${i}" tabindex="-1">${leanText(l)}</button>`).join('') + `<p class="ln credit">${L.credit || ''}</p>`;
-  if (L.state === 'synced') { L.rows = [...box.children].map(el => ({ el, sharp: null, blur: null, y: null, k: null, a: null, c: null, on: false, run: null, notes: null, shown: true })); gauge(); L.i = -1; syncLyrics(true); }
+  if (L.state === 'synced') { L.rows = [...box.children].map(el => ({ el, sharp: null, blur: null, y: null, a: null, c: null, on: false, run: null, notes: null, shown: true })); gauge(); L.i = -1; syncLyrics(true); }
   box.offsetWidth; box.classList.remove('set'); soak();
   if (show && L.state !== 'loading') move(box, [{ opacity: 0, transform: `translate3d(0,${way * 40}px,0)` }, { opacity: 1, transform: 'none' }], { duration: 620, delay: 120, fill: 'backwards' });
 }
@@ -136,55 +136,58 @@ function syncLyrics(jump) {
   const nxt = L.lines[i + 1]; if (S.playing && nxt) L.timer = setTimeout(syncLyrics, Math.max(8, (nxt.go - p) * 1000));
 }
 
-const SWING = 9.6, SETTLE = .87, TURN = SWING * Math.sqrt(1 - SETTLE * SETTLE), REST = .94;
+const SWING = 7.6, SETTLE = .97, TURN = SWING * Math.sqrt(1 - SETTLE * SETTLE), GLIDE = 1.2;
 const beat0 = () => document.timeline.currentTime / 1000;
 function swing(s, t) {
   if (t < s.at && s.prev) return swing(s.prev, t);
   const d = Math.max(0, t - s.at), a = s.x - s.to, b = (s.v + SETTLE * SWING * a) / TURN, e = Math.exp(-SETTLE * SWING * d), c = Math.cos(TURN * d), n = Math.sin(TURN * d);
   return [s.to + e * (a * c + b * n), e * ((b * TURN - SETTLE * SWING * a) * c - (a * TURN + SETTLE * SWING * b) * n)];
 }
-const pose = (y, k) => `translate3d(0,${y.toFixed(2)}px,0) scale(${k.toFixed(4)})`, stay = x => ({ at: 0, x, v: 0, to: x, prev: null });
-function place(r, y, k) { r.run?.cancel(); r.run = null; r.y = stay(y); r.k = stay(k); r.el.style.transform = pose(y, k); }
+const pose = y => `translate3d(0,${y.toFixed(2)}px,0)`, stay = x => ({ at: 0, x, v: 0, to: x, prev: null });
+function place(r, y) { r.run?.cancel(); r.run = null; r.y = stay(y); r.el.style.transform = pose(y); }
 function curve([a, u], [b, v], span) {
   const far = 3 * (b - a) / span; return Math.abs(b - a) < .05 ? 'linear' : `cubic-bezier(.3333,${(u / far).toFixed(4)},.6667,${(1 - v / far).toFixed(4)})`;
 }
-function aim(r, y, k, wait) {
-  if (r.y.to === y && r.k.to === k) return;
-  const t = beat0(), at = t + wait, long = wait + .98, knots = [...(wait ? [0] : []), ...Array.from({ length: 11 }, (_, i) => wait + (i / 10) ** 1.45 * .98)];
-  for (const [key, to] of [['y', y], ['k', k]]) { const was = r[key], [x, v] = swing(was, at); if (t >= was.at) was.prev = null; r[key] = { at, x, v, to, prev: was }; }
-  const path = knots.map(d => swing(r.y, t + d)), last = knots.length - 1, frames = knots.map((d, i) => ({ offset: Math.min(1, d / long), transform: i === last ? pose(y, k) : pose(path[i][0], swing(r.k, t + d)[0]), easing: i === last ? 'linear' : curve(path[i], path[i + 1], knots[i + 1] - d) }));
-  r.el.style.transform = pose(y, k); const run = r.el.animate(frames, { duration: long * 1000 }); run.startTime = t * 1000; r.run?.cancel(); r.run = run;
+function aim(r, y, wait) {
+  if (r.y.to === y) return;
+  const t = beat0(), at = t + wait, long = wait + GLIDE, knots = [...(wait ? [0] : []), ...Array.from({ length: 13 }, (_, i) => wait + (i / 12) ** 1.4 * GLIDE)];
+  const was = r.y, [x, v] = swing(was, at); if (t >= was.at) was.prev = null; r.y = { at, x, v, to: y, prev: was };
+  const path = knots.map(d => swing(r.y, t + d)), last = knots.length - 1, frames = knots.map((d, i) => ({ offset: Math.min(1, d / long), transform: pose(i === last ? y : path[i][0]), easing: i === last ? 'linear' : curve(path[i], path[i + 1], knots[i + 1] - d) }));
+  r.el.style.transform = pose(y); const run = r.el.animate(frames, { duration: long * 1000 }); run.startTime = t * 1000; r.run?.cancel(); r.run = run;
 }
 
 const TONE = [1, .52, .42, .32, .22, .13, .05, 0], NEAR = [1, .8, .62, .46, .3, .16, .06, 0], CLEAR = [1, .78, .5, .26, .1, 0, 0, 0];
+const inSight = r => { const y = r.mid + L.y + L.free; return y > L.high * -.5 && y < L.high * 1.5; };
+function unveil(ahead) {
+  L.rows.forEach((r, j) => {
+    const d = j - L.i, show = (d > -8 && d < 8 + ahead) || (!!L.free && inSight(r)); if (show === r.shown) return;
+    r.shown = show; r.el.classList.toggle('far', !show); if (show) { place(r, L.y); r.a = 0; r.el.style.opacity = 0; } else if (r.notes) rest(r);
+  });
+}
 function light(jump) {
   if (!S.stage || !S.sing || !L.rows.length) return;
   const on = L.rows[Math.max(0, L.i)]; if (!on) return; if (!L.high || !on.h) gauge();
   jump ||= still(); const y = L.high * .36 - on.mid, before = L.y, roof = innerWidth > 820 ? 92 : -1e9, tone = L.guess ? NEAR : TONE, box = $('.lx'); L.y = y; if (jump) box.classList.add('set');
-  const reveal = ahead => L.rows.forEach((r, j) => {
-    const d = j - L.i, show = !!L.free || (d > -8 && d < 8 + ahead); if (show === r.shown) return;
-    r.shown = show; r.el.classList.toggle('far', !show); if (show) { place(r, L.y, REST); r.a = 0; r.el.style.opacity = 0; } else if (r.notes) rest(r);
-  });
-  if (jump || L.free) reveal(0);
+  if (jump || L.free) unveil(0);
   L.rows.forEach((r, j) => {
-    const d = j - L.i, far = Math.abs(d); if (r.on !== (d === 0)) { r.on = d === 0; r.el.classList.toggle('on', r.on); } if (!r.shown) { if (far > 7) return; r.shown = true; r.el.classList.remove('far'); place(r, before, REST); }
-    const k = d === 0 ? 1 : REST, a = (tone[far] ?? 0) * (d < 0 ? .75 * Math.min(1, Math.max(0, (r.mid + y - roof) / 70)) : 1), c = CLEAR[far] ?? 0, top = r.mid + Math.min(y, before) - r.h / 2;
-    if (jump || !r.y || far > 7 || top > L.high) place(r, y, k); else aim(r, y, k, Math.min(8, Math.max(0, d + 1)) * .034);
+    const d = j - L.i, far = Math.abs(d); if (r.on !== (d === 0)) { r.on = d === 0; r.el.classList.toggle('on', r.on); } if (!r.shown) { if (far > 7) return; r.shown = true; r.el.classList.remove('far'); place(r, before); }
+    const a = (tone[far] ?? 0) * (d < 0 ? .75 * Math.min(1, Math.max(0, (r.mid + y - roof) / 70)) : 1), c = CLEAR[far] ?? 0, top = r.mid + Math.min(y, before) - r.h / 2;
+    if (jump || !r.y || far > 7 || top > L.high) place(r, y); else aim(r, y, Math.min(8, Math.max(0, d + 1)) * .02);
     if (far < 9) wake(r, L.lines[j]); if (r.a !== a) { r.a = a; r.el.style.opacity = a.toFixed(3); } if (r.sharp && r.c !== c) { r.c = c; r.sharp.style.opacity = c; r.blur.style.opacity = 1 - c; }
     if (r.notes && (jump || d < 0 || d > 1)) { if (jump) rest(r); else setTimeout(() => { if (L.rows[L.i] !== r && L.rows[L.i + 1] !== r) rest(r); }, 700); }
   });
   const p = now(); if (L.i >= 0) { on.el.style.setProperty('--o', (L.lines[L.i].t - p).toFixed(3) + 's'); tune(L.i, p); }
-  clearTimeout(L.soon); const next = L.i + 1; if (jump) tune(next, p); L.soon = setTimeout(() => { if (L.i + 1 !== next || !L.rows.length) return; reveal(1); if (!jump) tune(next, now()); }, 480);
+  clearTimeout(L.soon); const next = L.i + 1; if (jump) tune(next, p); L.soon = setTimeout(() => { if (L.i + 1 !== next || !L.rows.length) return; unveil(1); if (!jump) tune(next, now()); }, 480);
   if (jump) { box.offsetWidth; box.classList.remove('set'); }
 }
 
-const WIPE = [{ transform: 'translate3d(-100%,0,0)' }, { transform: 'none' }], POUR = [{ transform: 'translate3d(100%,0,0)' }, { transform: 'none' }], LIFT = [{ transform: 'none' }, { transform: 'translate3d(0,-.045em,0)' }], BLOOM = [{ transform: 'none' }, { transform: 'translate3d(0,-.06em,0) scale(1.055)', offset: .6 }, { transform: 'translate3d(0,-.045em,0)' }];
+const WIPE = [{ transform: 'translate3d(-100%,0,0)' }, { transform: 'none' }], POUR = [{ transform: 'translate3d(100%,0,0)' }, { transform: 'none' }];
 function tune(i, p) {
   const l = L.lines[i], r = L.rows[i]; if (!l?.ws || !r?.shown || r.notes || still() || !S.stage || !S.sing) return;
   r.el.classList.add('near'); r.notes = [];
   wake(r, l); [...r.sharp.children].forEach((w, n) => {
-    const { s, d } = l.ws[n], ink = w.lastElementChild, o = { delay: s * 1000, duration: d * 1000, fill: 'both' }, held = d > .95;
-    r.notes.push(ink.animate(WIPE, o), ink.firstElementChild.animate(POUR, o), w.animate(held ? BLOOM : LIFT, { ...o, duration: Math.max(held ? d + .3 : .5, d) * 1000, easing: held ? 'ease-in-out' : 'cubic-bezier(.3,0,.3,1)' }));
+    const { s, d } = l.ws[n], ink = w.lastElementChild, o = { delay: s * 1000, duration: d * 1000, fill: 'both' };
+    r.notes.push(ink.animate(WIPE, o), ink.firstElementChild.animate(POUR, o));
   });
   for (const a of r.notes) { if (!S.playing) a.pause(); a.currentTime = (p - l.t) * 1000; }
 }
@@ -203,8 +206,8 @@ function peek() {
   el.classList.toggle('mute', !timed); if (el.dataset.t === txt && el.firstChild) return; el.dataset.t = txt;
   const s = document.createElement('span'); s.textContent = txt || (timed ? '•••' : ''); const live = [...el.children].filter(x => !x.bye), old = live.at(-1); live.forEach(x => x !== old && x.remove()); if (old && performance.now() - old.born < 130 && !still()) { old.textContent = s.textContent; return; } s.born = performance.now();
   if (!old?.textContent || still()) { live.forEach(x => x.remove()); el.append(s); return void (txt && move(s, [{ opacity: 0, transform: 'translate3d(0,16px,0)' }, { opacity: 1, transform: 'none' }], { duration: 460 })); }
-  old.bye = true; el.append(s); old.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translate3d(0,-14px,0)' }], { duration: 180, easing: 'ease-in', fill: 'forwards' }).finished.catch(() => {}).finally(() => old.remove());
-  move(s, [{ opacity: 0, transform: 'translate3d(0,16px,0)' }, { opacity: 1, transform: 'none' }], { duration: 460, delay: 130, fill: 'backwards' });
+  old.bye = true; el.append(s); old.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translate3d(0,-12px,0)' }], { duration: 300, easing: 'cubic-bezier(.4,0,.8,.6)', fill: 'forwards' }).finished.catch(() => {}).finally(() => old.remove());
+  move(s, [{ opacity: 0, transform: 'translate3d(0,14px,0)' }, { opacity: 1, transform: 'none' }], { duration: 640, delay: 170, easing: 'cubic-bezier(.2,.7,.2,1)', fill: 'backwards' });
 }
 
 function lineUp(i) {
@@ -221,7 +224,7 @@ Object.assign(ACT, {
 let backT;
 $('.lyrics').addEventListener('wheel', e => {
   if (L.state !== 'synced') return; e.preventDefault(); const fresh = !L.free, end = L.rows.at(-1).mid + L.y - L.high * .5, top = L.rows[0].mid + L.y - L.high * .3;
-  L.free = Math.max(-Math.max(0, end), Math.min(Math.max(0, -top), L.free - e.deltaY * (e.deltaMode ? 32 : 1))) || .01; $('.lyrics').classList.add('browse'); if (fresh) light(false); $('.lx').style.transform = `translate3d(0,${L.free}px,0)`;
+  L.free = Math.max(-Math.max(0, end), Math.min(Math.max(0, -top), L.free - e.deltaY * (e.deltaMode ? 32 : 1))) || .01; $('.lyrics').classList.add('browse'); if (fresh) light(false); else unveil(0); $('.lx').style.transform = `translate3d(0,${L.free}px,0)`;
   clearTimeout(backT); backT = setTimeout(() => unbrowse(true), 2600);
 }, { passive: false });
 addEventListener('resize', () => { gauge(); syncLyrics(true); });

@@ -44,6 +44,8 @@ pub struct Player {
     wake: Notify,
     stop: Notify,
     gate: tokio::sync::Mutex<()>,
+    #[cfg(target_os = "macos")]
+    pid: std::sync::atomic::AtomicI32,
     emit: Emit,
 }
 
@@ -52,10 +54,15 @@ impl Player {
         let archive = ARCHIVE.to_owned();
         #[cfg(debug_assertions)]
         let archive = std::env::var("ALUN_SOLOIST").unwrap_or(archive);
-        let p = Arc::new(Self { dir, archive, status: Default::default(), commands: Default::default(), wake: Notify::new(), stop: Notify::new(), gate: Default::default(), emit });
+        let p = Arc::new(Self { dir, archive, status: Default::default(), commands: Default::default(), wake: Notify::new(), stop: Notify::new(), gate: Default::default(), #[cfg(target_os = "macos")] pid: Default::default(), emit });
         let (installed, keyed) = (p.exe().is_file(), p.dir.join("keyed").is_file());
         p.set(|s| (s.installed, s.keyed) = (installed, keyed));
         p
+    }
+
+    #[cfg(target_os = "macos")]
+    pub fn pid(&self) -> Option<i32> {
+        Some(self.pid.load(std::sync::atomic::Ordering::Relaxed)).filter(|pid| *pid > 0)
     }
 
     fn exe(&self) -> PathBuf {
@@ -212,6 +219,8 @@ impl Player {
             });
         }
         let _guard = child.id().and_then(guard);
+        #[cfg(target_os = "macos")]
+        self.pid.store(child.id().unwrap_or(0) as i32, std::sync::atomic::Ordering::Relaxed);
         self.set(|s| s.running = true);
         drop(gate);
         let end = tokio::select! {
@@ -219,6 +228,8 @@ impl Player {
             _ = self.stop.notified() => { let _ = child.kill().await; End::Asked }
             _ = self.talk() => End::Died,
         };
+        #[cfg(target_os = "macos")]
+        self.pid.store(0, std::sync::atomic::Ordering::Relaxed);
         *self.commands.lock().unwrap() = None;
         self.set(|s| (s.running, s.logged_in, s.active) = (false, false, false));
         end

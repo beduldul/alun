@@ -31,30 +31,41 @@ async function ripples(swells) {
   const blob = await new Promise(r => cv.toBlob(r)); cv.width = cv.height = 0; return URL.createObjectURL(blob);
 }
 let shimmered; const shimmer = () => shimmered ||= new Promise(r => setTimeout(r, 900)).then(async () => { const all = [await ripples(SWELLS[0]), await ripples(SWELLS[1])]; await Promise.all(all.map(load)); all.forEach((u, i) => document.documentElement.style.setProperty('--r' + i, `url("${u}")`)); document.documentElement.classList.add('shimmers'); });
-let pics = [], sea = $('.sea');
+let sea = $('.sea');
+const CARRIERS = ['.seas', '.player', '.main', '.panel', '.side', '.top', '.stage', '.lyrics', '.minip', '.selbar'];
+const MOODS = {
+  day: p => ({ hover: '#ffffff8c', fieldbox: '#ffffff80', pop: `color-mix(in oklab,${p.field} 45%,#fff)`, glass: '#ffffff9e', line: '#ffffffd9', shade: 'oklch(.4 .05 250/.22)' }),
+  night: p => ({ hover: '#ffffff1c', fieldbox: '#ffffff17', pop: `color-mix(in oklab,${p.field} 90%,#fff)`, glass: `color-mix(in oklab,${p.sea2} 62%,transparent)`, line: '#ffffff30', shade: '#0000006b' }),
+};
+function coatOf(c) {
+  const day = isDay(), p = palette(c, day); return Object.assign(p, MOODS[day ? 'day' : 'night'](p), { bg: p.field, onacc: p.field });
+}
+function dye(el, coat) { const was = el.coat || {}; for (const n in coat) if (was[n] !== coat[n]) el.style.setProperty('--' + n, coat[n]); el.coat = coat; }
+const moodOf = () => { document.documentElement.dataset.mode = sea.dataset.mode = isDay() ? 'day' : 'night'; };
 function tint(c) {
-  const day = isDay(), root = document.documentElement, p = palette(c, day); root.dataset.mode = sea.dataset.mode = day ? 'day' : 'night';
-  for (const n in p) if (root.style.getPropertyValue('--' + n) !== p[n]) root.style.setProperty('--' + n, p[n]);
-  const pic = (n, w, h, body) => { const u = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${body}</svg>`)}`, v = `url("${u}")`; if (root.style.getPropertyValue(n) !== v) { root.style.setProperty(n, v); pics.push(load(u)); } };
-  pic('--w1', 800, 90, `<path d="${hill(800, 45, 30, 90)}" fill="${p.sea1}"/>`);
-  pic('--w2', 1200, 90, `<path d="${hill(1200, 45, 44, 90)}" fill="${p.sea2}"/>`);
-  pic('--w3', 700, 100, `<defs><linearGradient id="g" x2="0" y2="1"><stop offset=".1" stop-color="${p.sea1}"/><stop offset="1" stop-color="${p.sea1}" stop-opacity="0"/></linearGradient></defs><path d="${hill(700, 24, 30, 100)}" fill="url(#g)"/>`);
-  if (S.stage && !silk.on) shimmer();
-  silk.dye(c, day);
-  pic('--wseek', 24, 12, `<path d="M-12 6q6-7 12 0t12 0 12 0 12 0" fill="none" stroke="${p.acc}" stroke-width="3"/>`);
+  const coat = coatOf(c); moodOf(); for (const el of [document.documentElement, ...CARRIERS.map(q => $(q))]) dye(el, coat);
+  brew(sea, coat); if (S.stage && !silk.on) shimmer(); silk.dye(c, isDay());
 }
 
 let scratch = null, preparing = false;
 const still = () => calm.matches || document.hidden;
 
-let diving = null;
+let diving = null, filling = null;
+function pour(el, html, whole) {
+  const t = document.createElement('template'), jobs = [], heft = n => n.nodeType === 1 ? 1 + n.querySelectorAll('*').length + n.querySelectorAll('img').length * 5 + (n.matches('.fonts>*') ? 1 : n.querySelectorAll('.fonts>*').length) * 24 : 1, me = filling = { el, end: () => run(1e9) }; t.innerHTML = html;
+  const plan = (from, to, deep) => { for (const n of [...from.childNodes]) { if (deep < 6 && n.nodeType === 1 && !n.matches('.lead,.hero') && n.children.length > 2 && heft(n) > 36) { const shell = n.cloneNode(false); jobs.push([to, shell, 1]); plan(n, shell, deep + 1); } else jobs.push([to, n, heft(n)]); } };
+  const run = most => { for (let w = 0; jobs.length && (!w || w + jobs[0][2] <= most);) { const [to, n, h] = jobs.shift(); to.append(n); w += h; } if (!jobs.length && filling === me) filling = null; };
+  plan(t.content, el, 0); if (whole) return run(1e9); if (/class="(hero|lead)\b/.test(html)) run(90);
+  (async () => { while (filling === me) { await nextFrame(); if (filling !== me) return; run(70); fit(); if (waves.length) dampen(spots(el)); if (!filling) { peek(); relightSoon(); window.tuned?.(); } } })();
+}
 function repage(html, top) {
   const old = $('.view'), main = $('.main'), was = main.scrollTop, from = diving; diving = null;
-  if (!lastView || still() || S.stage) { old.innerHTML = old.html = html; main.scrollTop = top; return; }
-  main.querySelector('.parting')?.remove(); const wide = old.offsetWidth, next = old.cloneNode(false), gone = document.createElement('div'); next.className = 'view'; next.removeAttribute('style'); next.innerHTML = next.html = html;
-  gone.className = 'parting'; old.className = 'oldview'; gone.inert = true; old.replaceWith(next); old.style.marginTop = `${-was}px`; old.style.width = `${wide}px`; gone.append(old); main.append(gone); main.scrollTop = top; gone.style.cssText = `top:${main.scrollTop}px;height:${main.clientHeight}px`;
-  gone.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, easing: 'ease-in', fill: 'both' }).finished.catch(() => {}).finally(() => gone.remove());
+  filling = null; if (!lastView || still() || S.stage) { old.innerHTML = old.html = html; main.scrollTop = top; return; }
+  main.querySelector('.parting')?.remove(); const wide = old.offsetWidth, tall = main.clientHeight, x = old.offsetLeft, y = old.offsetTop, next = old.cloneNode(false); next.className = 'view'; next.removeAttribute('style'); next.html = html; pour(next, html, !!top);
+  const foot = $('.main>.src'), last = foot.cloneNode(true); old.append(last); old.className = 'oldview parting'; old.inert = true; old.style.cssText = `left:${x}px;width:${wide}px;height:${tall}px;padding-top:${y}px`; old.before(next); main.scrollTop = top; if (top) old.style.top = `${main.scrollTop}px`; if (was) old.scrollTop = was;
+  old.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, easing: 'ease-in', fill: 'both' }).finished.catch(() => {}).finally(() => old.remove());
   move(next, [{ opacity: 0, transform: from ? 'translate3d(0,14px,0)' : `translate3d(${S.hi < lastHi ? -22 : 22}px,0,0)` }, { opacity: 1, transform: 'none' }], { duration: 420, delay: 105, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' });
+  move(foot, [{ opacity: 0 }, { opacity: 1 }], { duration: 420, delay: 150, fill: 'backwards' });
 }
 
 let ebb = false, ebbT, flight = null;
@@ -70,8 +81,8 @@ function soar(small, big, slide, out) {
   el.innerHTML = `<i class="disc"><b></b></i><i class="under" style="border-radius:${big.r}px"></i><img alt="" src="${src}" style="border-radius:${small.r / k}px"><img alt="" src="${src}" style="border-radius:${big.r}px">`;
   document.body.append(el); const [disc, under, , top] = el.children, run = (n, a, b) => n.animate(out ? [a, b] : [b, a], o);
   const spin = disc.firstChild.getAnimations()[0], real = rec.querySelector('.disc b').getAnimations()[0]; if (spin && real) spin.currentTime = real.currentTime;
-  const hide = rec.animate([{ opacity: 0 }, { opacity: 0 }], { duration: 9e5 }), f = { end() { hide.cancel(); el.remove(); if (flight === f) flight = null; } }; flight = f;
-  return [run(el, { transform: `translate(${small.x - big.x}px,${small.y - big.y}px) scale(${k})` }, { transform: 'none' }), run(under, { opacity: 0 }, { opacity: 1 }), run(top, { opacity: 0 }, { opacity: 1 }),
+  const hide = rec.animate([{ opacity: 0 }, { opacity: 0 }], { duration: 9e5 }), twin = $('.up .cov')?.animate(out ? [{ opacity: 0 }, { opacity: 0, offset: .4 }, { opacity: 1 }] : [{ opacity: 1 }, { opacity: 0, offset: .34 }, { opacity: 0 }], o), f = { end() { hide.cancel(); twin?.cancel(); el.remove(); if (flight === f) flight = null; } }; flight = f;
+  return [...(twin ? [twin] : []), run(el, { transform: `translate(${small.x - big.x}px,${small.y - big.y}px) scale(${k})` }, { transform: 'none' }), run(under, { opacity: 0 }, { opacity: 1 }), run(top, { opacity: 0 }, { opacity: 1 }),
     disc.animate(out ? [{ transform: 'none' }, { transform: slide }] : [{ transform: slide }, { transform: 'none' }], out ? { duration: 520, delay: 200, easing: EASE, fill: 'both' } : { duration: 300, easing: DRIFT, fill: 'both' })];
 }
 
@@ -92,41 +103,72 @@ function reword(old) {
   ['.feat', '.by'].forEach((q, i) => { const el = $(`.now .words>${q}:not(.going)`), a = old.rest[i]; if (!el) return; const b = el.getBoundingClientRect(); runs.push(el.animate(a ? [{ transform: `translate3d(${a.left - b.left}px,${a.top - b.top}px,0)` }, { transform: 'none' }] : [{ opacity: 0 }, { opacity: 0, offset: .4 }, { opacity: 1 }], { ...o, fill: 'both' })); });
   return runs;
 }
-function glide(fn) {
-  if (still()) return fn();
+for (const [ev, by] of [['pointerdown', 'hand'], ['keydown', 'keys']]) document.addEventListener(ev, () => { document.documentElement.dataset.by = by; }, true);
+document.documentElement.dataset.by = 'hand';
+
+let readying = null;
+function primed(q) { const el = $(q); el.classList.add('primed'); return el; }
+async function prime(to, sing, over) {
+  const app = $('.app');
+  if (to === 'close') { for (const l of [['.top', '.side'], ['.panel'], ['.main']]) { if (over()) return; l.forEach(primed); await nextFrame(); } return; }
+  if (sing) { S.sing = true; app.classList.add('sing'); } app.classList.add('laid'); paint('.stage', alunStage()); await nextFrame(); if (over()) return; fit(); if (S.sing) syncLyrics(true); await nextFrame(); if (over()) return;
+  primed('.stage'); await nextFrame(); if (over()) return; if (S.sing) primed('.lyrics'); app.classList.add('near'); if (!silk.on) brew(sea, $('.seas').coat); await nextFrame();
+}
+function glide(fn, sing) {
+  if (still()) return fn(); const was = !!S.stage, held = readying; held?.(); if (sing && S.stage) return sweep(fn); if (held && !!S.stage !== was) return S.stage ? sweep(fn) : fn();
+  const to = S.stage ? 'close' : 'open'; let done = false; const go = readying = () => { if (done) return; done = true; if (readying === go) readying = null; sweep(fn); document.querySelectorAll('.primed').forEach(el => el.classList.remove('primed')); }; prime(to, sing, () => done).then(go);
+}
+function sweep(fn) {
   const app = $('.app'), was = !!S.stage, sung = !!S.sing, parts = [...PANES, '.stage', '.lyrics'].map($), had = parts.map(seen), rec = was && $('.now .rec').getBoundingClientRect(), from = was && spot($('.now .cov')), slip = () => getComputedStyle($('.now .disc')).transform, tuck = was && slip(), said = was && sayings(), nextUp = was && $('.coming'), nextAt = nextUp && nextUp.getBoundingClientRect();
   const runs = []; clearTimeout(ebbT); ebb = was; app.classList.remove('idle'); app.classList.toggle('hush', was && sung); fn();
   const on = !!S.stage; ebb = was && !on; app.classList.toggle('ebbing', ebb); app.classList.toggle('rising', on && !was); if (on !== was) app.classList.remove('hush');
-  if (on === was) {
+  if (on && was) {
     if (nextUp && !nextUp.isConnected && nextAt.width) { const g = leaveBehind(nextUp, $('.now'), nextAt); fadeAway(g, { transform: 'translate3d(14px,0,0)' }, { duration: 220 }); }
     const now = $('.now .rec').getBoundingClientRect(); runs.push(move($('.now .rec'), [{ transformOrigin: '0 0', transform: `translate(${rec.left - now.left}px,${rec.top - now.top}px) scale(${rec.width / now.width})` }, { transformOrigin: '0 0', transform: 'none' }], { duration: 550, easing: DRIFT, fill: 'both' }),
       ...reword(said), move($('.coming'), [{ opacity: 0 }, { opacity: 1 }], { duration: 420, delay: 220, fill: 'both' }), veil($('.lyrics'), had[5], S.sing ? 1 : 0));
-  } else {
+  } else if (on !== was) {
     runs.push(...parts.map((el, i) => veil(el, had[i], i < 4 ? +!on : +on)));
     const small = nook(), big = on ? spot($('.now .cov')) : from; flight?.end(); if (small && big) runs.push(...soar(small, big, on ? slip() : tuck, on));
   }
   runs.forEach(a => a?.pause()); requestAnimationFrame(() => requestAnimationFrame(() => runs.forEach(a => a?.playState === 'paused' && a.play())));
-  ebbT = setTimeout(() => { ebb = false; app.classList.remove('ebbing', 'rising', 'hush'); app.classList.toggle('staged', !!S.stage); flight?.end(); for (const n of [...parts, $('.now .rec'), $('.coming'), ...document.querySelectorAll('.now .words>*')]) n?.getAnimations().forEach(a => a.effect.getComputedTiming().fill === 'both' && a.cancel()); }, 840);
+  ebbT = setTimeout(() => { ebb = false; app.classList.remove('ebbing', 'rising', 'hush', 'near'); app.classList.toggle('staged', !!S.stage); app.classList.toggle('laid', !!S.stage); flight?.end(); for (const n of [...parts, $('.now .rec'), $('.coming'), ...document.querySelectorAll('.now .words>*')]) n?.getAnimations().forEach(a => a.effect.getComputedTiming().fill === 'both' && a.cancel()); }, 840);
 }
 
-const VARS = ['sky', 'field', 'glow', 'mist', 'sea1', 'sea2', 'deep', 'ink', 'soft', 'acc', 'tone', 'w1', 'w2', 'w3', 'wseek', 'hover', 'fieldbox', 'pop', 'glass', 'line', 'shade', 'bg', 'onacc', 'field2'];
-const BLOCKS = '.top>*,.nav button,.side h2,.libtools>*,.lib li,.lead .fit>span,.lead .feat,.lead .by,.lead .acts,.big-rec,.peek,.quick li,.view section>h2,.view>h1,.view>p,.recent li,.names li,.row li,.tracks li,.pick li,.best,.copy,.morebtn,.skel li,.hero .fit>span,.hero p,.hero .acts>*,.hero .rec,.tabs,.scroll h3,.np,.mini li,.player,.now .words>*,.now .rec,.coming,.tools,.lx>*,.lold>*,.src,.view>.sec,.view section h2,.side .chips,.libfind,.selbar,.view>*>.sec';
+const DEEP = ['sky', 'mist', 'glow', 'deep'], WORN = ['field', 'sea1', 'sea2', 'ink', 'soft', 'acc', 'tone', 'hover', 'fieldbox', 'pop', 'glass', 'line', 'shade', 'bg', 'onacc'];
+const BLOCKS = '.top>*,.nav button,.side h2,.libtools>*,.lib li,.lead .fit>span,.lead .feat,.lead .by,.lead .acts,.big-rec,.peek,.quick li,.view section>h2,.view>h1,.view>p,.recent li,.names li,.row li,.tracks li,.pick li,.best,.copy,.morebtn,.skel li,.hero .fit>span,.hero p,.hero .acts>*,.hero .rec,.tabs,.scroll h3,.np,.mini li,.player,.now .words>*,.now .rec,.coming,.tools,.lx>*,.lold>*,.src,.view>.sec,.view section h2,.side .chips,.libfind,.selbar,.view>*>.sec,.eqtop>*,.eqdot,.eqzones li,.view .chips .chip,.view .prefs li,.view .prefs h2';
 const waves = []; let gen = 0;
-const drySheet = document.createElement('style'); document.head.append(drySheet);
-const dryRules = () => { drySheet.textContent = [...waves].reverse().map(w => `[data-dry~="${w.id}"]{${w.vars}}:where([data-dry~="${w.id}"]){color:var(--ink)}button:where([data-dry~="${w.id}"]){color:var(--ink)}`).join(''); };
+const SLOTS = 8, drySheet = document.createElement('style');
+drySheet.textContent = Array.from({ length: SLOTS }, (_, n) => `[data-dry^="${n}"]{${WORN.map(v => `--${v}:var(--${v}-${n})!important`).join(';')}}.sea[data-dry^="${n}"]{${DEEP.map(v => `--${v}:var(--${v}-${n})!important`).join(';')}}`).join('') + ':where([data-dry]),button:where([data-dry]){color:var(--ink)}'; document.head.append(drySheet);
 
 function newSea() {
   const s = document.createElement('div'); s.className = 'sea'; s.innerHTML = '<div class="sky"><div class="stars"></div><div class="stars"></div></div><div class="arc"><div class="orb"></div></div><div class="tide"><div class="lv"><i></i><i></i><b><u></u><u></u></b><div class="shine"><div class="lane"><div><div></div></div></div></div></div></div>'; return s;
 }
-const spots = () => [...document.querySelectorAll(BLOCKS)].map(el => [el, el.getBoundingClientRect()]);
+const spots = (root = document) => [...(root.matches?.(BLOCKS) ? [root] : []), ...root.querySelectorAll(BLOCKS)].map(el => [el, el.getBoundingClientRect()]);
 const breath = () => new Promise(r => { requestAnimationFrame(() => setTimeout(r)); setTimeout(r, 50); });
 function soak(els) {
   if (!waves.length) return;
   els ||= spots();
   for (const w of waves) { w.dry = [];
-    for (const [el, b] of els) { if (!b.height || b.bottom < -20 || b.top > innerHeight + 20) continue; const at = b.top + Math.min(b.height, 60) / 2, x = b.left + b.width / 2, y = w.front(x); if ((at - y) * w.way < 0) { mark(el, w.id, true); w.dry.push([at, el, x]); } else mark(el, w.id, false); } }
+    for (const [el, b] of els) { if (!b.height || b.bottom < -20 || b.top > innerHeight + 20) continue; const at = b.top + Math.min(b.height, 60) / 2, x = b.left + b.width / 2, y = w.front(x); if (![...w.ready].some(c => c.contains(el))) continue; if ((at - y) * w.way < 0) { mark(el, w.id, true); w.dry.push([at, el, x]); } else mark(el, w.id, false); } }
 }
-function mark(el, id, on) { const l = new Set((el.dataset.dry || '').split(' ').filter(Boolean)); if (l.has(id) === on) return; on ? l.add(id) : l.delete(id); l.size ? el.dataset.dry = [...l].join(' ') : delete el.dataset.dry; }
+function dampen(els) {
+  const w = waves.at(-1); if (!w || !els.length) return; const known = new Set(w.dry.map(d => d[1]));
+  for (const [el, b] of els) { if (known.has(el) || !b.height || b.bottom < -20 || b.top > innerHeight + 20) continue; const at = b.top + Math.min(b.height, 60) / 2, x = b.left + b.width / 2; for (const v of waves) if ([...v.ready].some(c => c.contains(el)) && (at - v.front(x)) * v.way < 0) { mark(el, v.id, true); v.dry.push([at, el, x]); } }
+}
+function cloak(el, w, coat) {
+  const els = w.front ? spots(el) : [], deep = el.matches('.seas'), was = el.coat || {}; w.ready.add(el);
+  for (const n of deep ? [...DEEP, ...WORN] : WORN) if (was[n]) el.style.setProperty(`--${n}-${w.id}`, was[n]); dampen(els); dye(el, coat);
+}
+const shadeOf = s => { const [, kind, body] = s.match(/^(\w+)\((.*)\)$/) || [, '', '0 0 0 0'], [a, b, c, d = 1] = body.match(/-?[\d.]+(?:e-?\d+)?/g).map(Number); return kind === 'oklch' ? [a, b * Math.cos(c * Math.PI / 180), b * Math.sin(c * Math.PI / 180), d] : kind.startsWith('rgb') ? [a / 255, b / 255, c / 255, d] : [a, b, c, d]; };
+const strays = (a, b) => a !== b && (a.split('(')[0] !== b.split('(')[0] || Math.hypot(...shadeOf(a).map((v, i) => v - shadeOf(b)[i])) > .03);
+const bright = s => { const [a, b, c] = shadeOf(s); return s.startsWith('rgb') ? a * .3 + b * .59 + c * .11 : a; }, gulf = (a, b) => Math.abs(bright(a) - bright(b));
+function rinse(els, id) {
+  const bits = els.flatMap(el => [el, ...el.querySelectorAll(':not(svg *,img)')].map(n => { const c = getComputedStyle(n); return [n, c.color, c.backgroundColor]; })); els.forEach(el => mark(el, id, false));
+  const turned = bits.map(([n, a, b]) => { const c = getComputedStyle(n); return [n, a, c.color, b, c.backgroundColor]; });
+  for (const [n, a, b, x, y] of turned) { const f = {}; if (strays(a, b)) f.color = [a, b]; if (strays(x, y)) f.backgroundColor = [x, y]; if (f.color || f.backgroundColor) n.animate(f, gulf(a, b) > .4 ? { duration: 300, easing: 'cubic-bezier(.05,.75,.25,1)' } : { duration: 460, easing: 'cubic-bezier(.3,0,.3,1)' }); }
+}
+const age = id => waves.findIndex(w => w.id === id);
+function mark(el, id, on) { const l = new Set((el.dataset.dry || '').split(' ').filter(Boolean)); if (l.has(id) === on) return; on ? l.add(id) : l.delete(id); l.size ? el.dataset.dry = [...l].sort((a, b) => age(a) - age(b)).join(' ') : delete el.dataset.dry; }
 
 function crest(p) {
   const el = document.createElement('div'), n = Math.ceil(innerWidth / 900) + 1, a = 'M0 62q112-88 225 0t225 0 225 0 225 0', b = 'M0 84q225-104 450 0t450 0'; el.className = 'crest';
@@ -137,45 +179,43 @@ function crest(p) {
 
 const drain = el => { el.getAnimations({ subtree: true }).forEach(a => a.cancel()); el.querySelectorAll('canvas').forEach(c => { c.width = c.height = 0; }); el.remove(); };
 
-function flowUp(id) {
+function flowUp(id, coat) {
   const H = innerHeight, past = sea, flow = document.createElement('div'), top = crest(palette(nowCover(), isDay())); flow.className = 'flow'; mark(past, id, true);
-  sea = newSea(); flow.append(sea); $('.seas').append(flow, top); pieces();
+  sea = newSea(); flow.append(sea); $('.seas').append(flow, top); brew(sea, coat);
   const o = { duration: 1150, easing: 'cubic-bezier(.36,.12,.3,1)', fill: 'both' }, down = way < 0, from = down ? -H - 556 : H + 20, to = -230, foam = y => ({ transform: down ? `translate3d(0,${y + H + 328}px,0) scaleY(-1)` : `translate3d(0,${y - 108}px,0)` });
   const run = flow.animate([{ transform: `translate3d(0,${from}px,0)` }, { transform: `translate3d(0,${to}px,0)` }], o); run.pause();
   const runs = [run, sea.animate([{ transform: `translate3d(0,${-from}px,0)` }, { transform: `translate3d(0,${-to}px,0)` }], o), top.animate([foam(from), foam(to)], o)];
-  runs.slice(1).forEach(a => a.pause());
+  runs.slice(1).forEach(a => a.pause()); let seenAt, line = 0;
   return {
-    done: run.finished, front: () => from + (to - from) * (run.effect.getComputedTiming().progress ?? 1) + (down ? H + 518 : -58),
+    done: run.finished, front() { const t = document.timeline.currentTime; if (t !== seenAt || t === null) { seenAt = t; line = from + (to - from) * (run.effect.getComputedTiming().progress ?? 1) + (down ? H + 518 : -58); } return line; },
     start() {
       top.querySelectorAll('.r1').forEach(x => x.animate([{ transform: 'translate3d(0,0,0)' }, { transform: 'translate3d(-420px,0,0)' }], { duration: 1400, fill: 'both' }));
       top.querySelectorAll('.r2').forEach(x => x.animate([{ transform: 'translate3d(-640px,0,0)' }, { transform: 'translate3d(0,0,0)' }], { duration: 1500, fill: 'both', easing: 'ease-out' }));
       top.querySelectorAll('i').forEach(x => { const up = 40 + Math.random() * 80; x.animate([{ transform: 'translate3d(0,30px,0)' }, { transform: `translate3d(${(Math.random() * 60 - 30).toFixed()}px,${-up}px,0)`, easing: 'ease-in' }, { transform: `translate3d(${(Math.random() * 90 - 45).toFixed()}px,60px,0)` }], { duration: 560 + Math.random() * 300, delay: Math.random() * 260, easing: 'ease-out', fill: 'both' }); });
       runs.forEach(a => a.play());
     },
-    end() { drain(top); drain(past.closest('.flow') || past); runs.forEach(a => a.cancel()); flow.classList.add('done'); },
+    end() { drain(top); drain(past.closest('.flow') || past); },
   };
 }
 
 async function surge() {
   if (still()) { shade = theme(); return paintAll(); }
-  if (!nowCover().ok) { preparing = true; paintAll(); while (!nowCover().ok) await prep(nowCover()); preparing = false; }
-  if (theme() === shade) return paintAll();
-  shade = theme();
-  const cs = getComputedStyle(document.documentElement), id = String(++gen), els = spots(), w = { id, way, dry: [], vars: VARS.map(v => `--${v}:${cs.getPropertyValue('--' + v)}`).join(';') };
-  const flow = silk.on ? silk.wave(nowCover(), isDay(), way) : flowUp(id); w.front = flow.front;
-  waves.push(w); soak(els); dryRules(); await breath(); const root = document.documentElement; root.classList.add('turning'); paintAll(); breath().then(() => root.classList.remove('turning'));
-  await Promise.race([Promise.all(pics.splice(0)), new Promise(r => setTimeout(r, 120))]);
-  flow.start();
-  let going = true; (function pass() { w.dry = w.dry.filter(([at, el, x]) => (at - w.front(x)) * w.way < 0 || (mark(el, id, false), false)); if (going) requestAnimationFrame(pass); })();
+  preparing = true; await paintEasy(); while (!nowCover().ok) await prep(nowCover()); shade = theme();
+  const root = document.documentElement, coat = coatOf(nowCover()), id = String(++gen % SLOTS), w = { id, way, dry: [], ready: new Set(), vars: Object.entries(root.coat) }; root.classList.add('turning'); await nextFrame();
+  cloak($('.seas'), w, coat); const flow = silk.on ? silk.wave(nowCover(), isDay(), way) : flowUp(id, coat); w.front = flow.front; sea.dataset.mode = isDay() ? 'day' : 'night'; waves.push(w);
+  for (const q of CARRIERS.slice(1)) { await nextFrame(); cloak($(q), w, coat); }
+  await nextFrame(); moodOf(); dye(root, coat); preparing = false; if (S.stage && !silk.on) shimmer(); await nextFrame(); wrapUp({ v: view() }); breath().then(() => root.classList.remove('turning'));
+  flow.start(); if (theme() !== shade) setTimeout(render);
+  let going = true; (function pass() { const due = []; w.dry = w.dry.filter(d => (d[0] - w.front(d[2])) * w.way < 0 || (due.push(d[1]), false)); if (due.length) rinse(due, id); if (going) requestAnimationFrame(pass); })();
   await Promise.race([flow.done, new Promise(r => setTimeout(r, 1700))]).catch(() => {});
   going = false; waves.splice(waves.indexOf(w), 1);
   document.querySelectorAll(`[data-dry~="${id}"]`).forEach(el => mark(el, id, false)); flow.end();
-  if (later && !waves.length) render();
+  if (later && !waves.length) render(); window.aired?.();
 }
 
-const SWAP = ['.lead .fit', '.lead .feat', '.lead .by', '.big-rec .cov', '.cur .ti', '.up .cov', '.np .cov', '.np .ti', '.now .cov', '.now .words>h1', '.now .feat', '.now .by', '.coming .cov', '.coming .tx', '.minip>.cov', '.minip .ti'];
-const capture = () => SWAP.map(s => { const el = document.querySelector(s + ':not(.going)'); if (!el || !el.offsetWidth) return null; const b = el.getBoundingClientRect(), img = el.nodeName === 'IMG'; return { s, el, img, copy: el.cloneNode(true), at: b, x: el.offsetLeft, y: el.offsetTop, w: img ? el.offsetWidth : Math.ceil(b.width) + 1, h: el.offsetHeight, up: el.parentElement }; }).filter(Boolean);
-function release(list) {
+const SWAP = { view: ['.lead .fit', '.lead .feat', '.lead .by', '.big-rec .cov'], bar: ['.cur .ti', '.up .cov', '.minip>.cov', '.minip .ti'], panel: ['.np .cov', '.np .ti'], stage: ['.now .cov', '.now .words>h1', '.now .feat', '.now .by', '.coming .cov', '.coming .tx'] };
+const capture = where => SWAP[where].map(s => { const el = document.querySelector(s + ':not(.going)'); if (!el || !el.offsetWidth) return null; const b = el.getBoundingClientRect(), img = el.nodeName === 'IMG'; return { s, el, img, copy: el.cloneNode(true), at: b, x: el.offsetLeft, y: el.offsetTop, w: img ? el.offsetWidth : Math.ceil(b.width) + 1, h: el.offsetHeight, up: el.parentElement }; }).filter(Boolean);
+function release(where, list) {
   bubble.classList.remove('on');
   let n = 0; const all = (list || []).filter(o => o.up.isConnected);
   for (const o of all) {
@@ -191,8 +231,8 @@ function release(list) {
     if (el && img && o.s === '.coming .cov') { const b = el.getBoundingClientRect(), x = o.at.left - b.left, y = o.at.top - b.top; if (Math.abs(x) + Math.abs(y) > 1) for (const n of [el, c]) move(n, [{ transform: `translate3d(${x}px,${y}px,0)` }, { transform: 'none' }], { duration: 560, composite: 'add' }); }
     if (el && !img) move(el, [{ opacity: 0, transform: `translate3d(0,${way * 24}px,0)` }, { opacity: 1, transform: 'none' }], { duration: 560, delay: 150 + 30 * n++, fill: 'backwards' });
   }
-  const had = new Set((list || []).map(o => o.s)); if (list) for (const s of ['.lead .feat', '.now .feat']) { const el = had.has(s) ? null : document.querySelector(s + ':not(.going)'); if (el) move(el, [{ opacity: 0 }, { opacity: 1 }], { duration: 420, delay: 240, fill: 'backwards' }); }
-  document.querySelectorAll('.big-rec .disc,.now .disc').forEach(d => { const t = getComputedStyle(d).transform; if (S.playing) move(d, [{ transform: t, easing: 'cubic-bezier(.5,0,.7,.4)' }, { transform: 'none', offset: .34, easing: 'cubic-bezier(.2,.9,.3,1)' }, { transform: t }], { duration: 1150 }); });
+  const had = new Set((list || []).map(o => o.s)); if (list) for (const s of { view: ['.lead .feat'], stage: ['.now .feat'] }[where] || []) { const el = had.has(s) ? null : document.querySelector(s + ':not(.going)'); if (el) move(el, [{ opacity: 0 }, { opacity: 1 }], { duration: 420, delay: 240, fill: 'backwards' }); }
+  const disc = { view: '.big-rec .disc', stage: '.now .disc' }[where]; if (disc) document.querySelectorAll(disc).forEach(d => { const t = getComputedStyle(d).transform; if (S.playing) move(d, [{ transform: t, easing: 'cubic-bezier(.5,0,.7,.4)' }, { transform: 'none', offset: .34, easing: 'cubic-bezier(.2,.9,.3,1)' }, { transform: t }], { duration: 1150 }); });
 }
 
 let landing = null;
@@ -249,8 +289,22 @@ function alunAfter() {
   level(); loadLyrics(); syncLyrics(); peek(); soak();
 }
 
-const pieces = () => document.querySelectorAll('.lv i').forEach(el => { const i = el.previousElementSibling ? 1 : 0; const n = Math.ceil(innerWidth / (i ? 1200 : 800)) + 1; if (el.children.length !== n) el.innerHTML = Array.from({ length: n }, (_, j) => `<s style="--n:${j}"></s>`).join(''); });
-pieces(); addEventListener('resize', pieces);
+function brew(el, coat, W = innerWidth, alone) {
+  if (!coat || silk.on && !alone) return; const dpr = Math.min(2, devicePixelRatio || 1), deep = !!S.stage || $('.app').classList.contains('near'), key = [coat.sea1, coat.sea2, W, dpr].join(); if (el.brewed === key && (!deep || el.sunk === key)) return; const same = el.brewed === key; el.brewed = key;
+  const pool = (cv, w, h, tall, paint) => { const X = Math.round(w * dpr), Y = Math.round(h * tall * dpr); if (cv.width !== X || cv.height !== Y) { cv.width = X; cv.height = Y; } const g = cv.getContext('2d', { colorSpace: 'display-p3' }) || cv.getContext('2d'); g.setTransform(X / w, 0, 0, Y / h, 0, 0); g.clearRect(0, 0, w, h); paint(g); };
+  const swell = (g, wide, w, d) => { const p = new Path2D(d); for (let x = 0; x < w; x += wide) { g.fill(p); g.translate(wide, 0); } };
+  if (!same) el.querySelectorAll('.lv i').forEach((row, i) => {
+    const wide = i ? 1200 : 800, n = Math.ceil(W / wide) + 1; while (row.children.length > n) row.lastChild.remove(); while (row.children.length < n) { const c = document.createElement('canvas'); c.style.setProperty('--n', row.children.length); row.append(c); }
+    for (const c of row.children) pool(c, wide + 1, 90, 1, g => { g.fillStyle = i ? coat.sea2 : coat.sea1; swell(g, wide, wide + 1, hill(wide, 45, i ? 44 : 30, 90)); });
+  });
+  if (deep) el.sunk = key;
+  if (deep) el.querySelectorAll('.lv u').forEach(u => { if (!u.firstChild) u.append(document.createElement('canvas')); const w = Math.ceil(W / 2 + 700); pool(u.firstChild, w, 100, 2, g => { const f = g.createLinearGradient(0, 9.6, 0, 100); f.addColorStop(.1, coat.sea1); f.addColorStop(1, coat.sea1.replace(')', ' / 0)')); g.fillStyle = f; swell(g, 700, w, hill(700, 24, 30, 100)); }); });
+}
+function pond(box, c) {
+  const W = 1200, k = box.clientWidth / W, H = Math.ceil(box.clientHeight / k), s = newSea(), coat = coatOf(c), at = `translate3d(${W * .7}px,${H * .24}px,0)`; s.dataset.mode = isDay() ? 'day' : 'night'; s.style.cssText = `inset:auto;left:0;top:0;width:${W}px;height:${H}px;transform:scale(${k});transform-origin:0 0`;
+  dye(s, coat); box.append(s); brew(s, coat, W, true); s.querySelector('.lv').style.transform = 'translate3d(0,-50%,0)'; s.querySelector('.orb').style.transform = at; s.querySelector('.lane').style.transform = `translate3d(${W * .7}px,0,0)`; return { el: s, end: () => drain(s) };
+}
+addEventListener('resize', () => brew(sea, $('.seas').coat));
 let sky = null, bar = null;
 const SLIDE = { '.run': x => x - 100, '.run>span': x => 100 - x, '.left': x => x, '.knob': x => x }, across = x => ({ transform: `translate3d(${x}%,0,0)` });
 function flowBar() {
@@ -296,7 +350,7 @@ Object.assign(I, {
 });
 Object.assign(ACT, {
   mode: () => { S.mode = { auto: 'day', day: 'night', night: 'auto' }[S.mode]; store.set('mode', S.mode); render(); alunAfter(); toast($('#mode').title); },
-  sing: () => glide(() => { if (S.stage) S.sing = !S.sing; else { S.sing = true; S.stage = true; } paintAll(); syncLyrics(true); }),
+  sing: () => glide(() => { if (S.stage) S.sing = !S.sing; else { S.sing = true; S.stage = true; } paintAll(); syncLyrics(true); }, true),
   lsize: () => { S.lsize = { 1: 1.25, 1.25: .8, .8: 1 }[S.lsize] || 1; store.set('lsize', S.lsize); $('.lyrics').style.setProperty('--ls', S.lsize); gauge(); syncLyrics(true); toast(`${{ .8: 'Small', 1: 'Medium', 1.25: 'Large' }[S.lsize]} lyrics`); },
   loff: v => { S.loff = +v ? Math.max(-5, Math.min(5, S.loff + +v)) : 0; const all = store.get('timing', {}); delete all[S.now]; if (S.loff) all[S.now] = S.loff; store.set('timing', Object.fromEntries(Object.entries(all).slice(-300))); render(); syncLyrics(true); toast(S.loff ? `Lyrics ${Math.abs(S.loff).toFixed(2)}s ${S.loff > 0 ? 'later' : 'earlier'}` : 'Lyrics timing is back to normal'); },
 });
@@ -361,7 +415,7 @@ for (const ev of ['pointerup', 'pointercancel']) document.addEventListener(ev, (
 let idleT; const awake = () => { $('.app').classList.remove('idle'); clearTimeout(idleT); idleT = setTimeout(() => { if (S.stage && S.playing && !$('.player').matches(':hover') && !S.sheet && !document.querySelector(':popover-open')) $('.app').classList.add('idle'); }, 3800); };
 for (const ev of ['pointermove', 'pointerdown', 'keydown']) document.addEventListener(ev, awake, { passive: true });
 
-function underline() { const t = $('.tabs'), b = t?.querySelector('[aria-pressed=true]:not(.ib)'); if (!b) return; t.style.setProperty('--ux', b.offsetLeft + 'px'); t.style.setProperty('--uw', b.offsetWidth / 100); }
+function underline() { const t = $('.tabs'), b = t?.querySelector('[aria-pressed=true]:not(.ib)'); if (!b) return; const x = b.offsetLeft, w = b.offsetWidth; if (!w) return; const p = t.parentElement; p.style.setProperty('--ux', x + 'px'); p.style.setProperty('--uw', w / 100); }
 
 function fly(el, id) {
   const im = el?.closest?.('li')?.querySelector('.cov'), to = (paneOn() ? $('.panel .mini') : $('[data-act=panel][data-k=panel-btn]'));

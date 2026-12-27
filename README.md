@@ -59,9 +59,15 @@ Open the lyrics and press **Share**, or right-click any song, album or playlist.
 
 **Collaborative playlists** work too. Make one with **+** in the library or turn one of your own into one, and Alun shows who added each song. The invitation itself goes through the Spotify app.
 
+## Alun EQ
+
+Every song plays through Alun's own equalizer: deeper bass, clearer voices and more room, without getting louder than the original. Open it from the player bar, pick one of eight sounds or drag the curve, and Alun remembers it. **Settings > Sound > Standard** brings back exactly what Spotify sends.
+
+On a Mac it needs macOS 14.2 or later. macOS asks once whether Alun may record system audio, because that is how an app gets to shape its own sound. Alun only hears itself and never saves or sends any audio. On Windows it works right away, except with lossless through Soloist, which plays unchanged.
+
 ## Make it yours
 
-Settings has two backgrounds, Sea and Silk, 15 fonts, day and night, and the size of the lyrics. The font you pick is used everywhere, from song titles and lyrics to share cards.
+Settings has two backgrounds, Sea and Silk, 23 fonts (26 on a Mac, with Apple's San Francisco, SF Rounded and New York), day and night, and the size of the lyrics. The font you pick is used everywhere, from song titles and lyrics to share cards.
 
 Right-click a song and choose **Pin song** to keep it in the library and on Home. Wrapped and Your Top Songs playlists stay at the top of the library. Spotify doesn't tell other apps what else you've pinned, so for anything more press **+** in the library, choose **Pin from a Spotify link** and paste the link.
 

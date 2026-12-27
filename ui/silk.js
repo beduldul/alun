@@ -80,13 +80,13 @@ o=vec4(c,1.);}`;
     const s = Math.min(scale, dots), w = Math.max(2, Math.round(W * s)), h = Math.max(2, Math.round(HH * s)); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
     const r = W / HH, big = scale > .7 ? 1024 : 720, nw = r > 1 ? big : Math.round(big * r), nh = r > 1 ? Math.round(big / r) : big; if (nw !== mw || nh !== mh) { mw = nw; mh = nh; high = plane(high, hf, mw, mh, gl.R32F, gl.NEAREST); map = plane(map, mf, mw, mh, gl.RGBA16F, gl.LINEAR); }
   };
-  const pace = () => FAST * (want.pace < .4 && view.pace < .4 ? 4 : 2);
+  const pace = () => FAST * (want.pace < .4 && view.pace < .4 ? 2 : 1);
   const sync = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
   const weigh = cost => {
     costs.push(cost); if (costs.length < 3) { until = 1; return; } const real = Math.min(...costs), room = pace() * slow; costs = []; until = Math.round(5000 / room);
     const next = goal => clamp(scale * Math.sqrt(goal / real), FLOOR, FULL);
-    if (real > room * .45) { easy = 0; if (scale > FLOOR) scale = next(room * .3); else if (slow < 2) slow = 2; wait = Math.min(30, wait * 2); size(); }
-    else if (real < room * .16 && ++easy > wait) { easy = 0; if (slow > 1) slow = 1; else if (scale < FULL) { scale = Math.min(FULL, scale * 1.2); size(); } }
+    if (real > room * .6) { easy = 0; if (slow < 2) slow = 2; else if (scale > FLOOR) scale = next(room * .4); else slow = 4; wait = Math.min(30, wait * 2); size(); }
+    else if (real < room * .24 && ++easy > wait) { easy = 0; if (slow > 2) slow = 2; else if (scale < FULL) { scale = Math.min(FULL, scale * 1.2); size(); } else if (slow > 1) slow = 1; }
     tell('info', { shown, scale, slow, cost: real, time });
   };
   const draw = now => { frame(now); again(); };
@@ -152,7 +152,7 @@ const silk = typeof document === 'undefined' ? null : (() => {
     if (k === 'lost' && canvas) { const again = performance.now() - born > 20000; shut(); again ? open0() : hear('plain'); }
     if (k === 'plain') { shut(); SET.ground = 'sea'; dress(); toast('This computer can’t draw silk, so Alun keeps the sea'); }
   }
-  const here = c => { const loom = weave(c, first(), hear, copies); if (loom) open(([k, ...v]) => loom[k](...v), () => loom.end()); };
+  const here = c => { const loom = weave(c, first(), hear, false); if (loom) open(([k, ...v]) => loom[k](...v), () => loom.end()); };
   function open0() {
     canvas = document.createElement('canvas'); canvas.className = 'silk'; $('.seas').append(canvas); born = performance.now(); const c = canvas, mine = () => canvas === c;
     if (copies || !window.Worker || !window.OffscreenCanvas || !c.transferControlToOffscreen) return here(c);
@@ -172,6 +172,7 @@ const silk = typeof document === 'undefined' ? null : (() => {
   }
   addEventListener('resize', () => { if (!canvas) return; send('size', ...measure()); rested = ''; setTimeout(api.settle, 60); }); document.addEventListener('visibilitychange', () => canvas && send('asleep', document.hidden));
   let moved = 0; document.addEventListener('pointermove', e => { if (!canvas || calm.matches || e.timeStamp - moved < 24) return; moved = e.timeStamp; send('move', e.clientX, e.clientY); }, { passive: true });
+  let rolled = 0; document.addEventListener('wheel', e => { if (!canvas || calm.matches || e.timeStamp - rolled < 300) return; rolled = e.timeStamp; send('view', {}); }, { passive: true, capture: true });
   document.addEventListener('pointerdown', e => { if (canvas && !calm.matches && e.target.closest('.main-play,.pp,[data-act^="play:"]')) send('ripple', e.clientX, e.clientY); });
   function sheet(cloth, hem) {
     const c = document.createElement('canvas'), [w, h, dots] = measure(), day = cloth.lift > .5; c.className = 'sheet'; let lost = false;
@@ -179,9 +180,13 @@ const silk = typeof document === 'undefined' ? null : (() => {
     const fit = () => loom.size(...measure()); addEventListener('resize', fit);
     return { el: c, hem: loom.hem, get lost() { return lost; }, end() { removeEventListener('resize', fit); loom.end(); c.remove(); } };
   }
+  function peep(w, h, c, day) {
+    const cv = document.createElement('canvas'), loom = weave(cv, { w, h, dots: Math.min(2, devicePixelRatio || 1), quiet: calm.matches, asleep: false, tones: new Float32Array(dyes(c, day)), lift: day ? 1 : 0, calm: day ? .12 : .1, amp: .4, pace: 1, high: day ? 4 : .24, low: day ? 4 : .14 }, () => {}, false);
+    return loom && { el: cv, end() { loom.end(); cv.remove(); } };
+  }
   const bare = v => { const g = Math.max(0, Math.min(1, v)); return Math.round(255 * (g <= .0031308 ? g * 12.92 : 1.055 * g ** (1 / 2.4) - .055)); };
   const api = {
-    shoot, sheet, cloth: () => canvas && tones && { tones: Array.from(tones), lift, plain: `rgb(${tones.slice(12, 15).map(bare).join(',')})` }, rest: on => canvas && send('asleep', on || document.hidden),
+    shoot, sheet, peep, cloth: () => canvas && tones && { tones: Array.from(tones), lift, plain: `rgb(${tones.slice(12, 15).map(bare).join(',')})` }, rest: on => canvas && send('asleep', on || document.hidden),
     get on() { return !!canvas; }, info: () => info, dress, stillness: () => canvas && send('quiet', calm.matches),
     dye(c, day) { if (!canvas || worn === keyOf(c, day)) return; learn(c, day); send('dye', tones, lift, worn); },
     settle() {

@@ -7,6 +7,7 @@ mod radio;
 mod shell;
 mod smooth;
 mod store;
+mod tone;
 mod update;
 
 use api::{Reply, Spotify};
@@ -349,6 +350,8 @@ pub fn run() {
             }
             #[cfg(windows)]
             {
+                let core = serde_json::to_string(include_str!("../../ui/tonecore.js"))?;
+                main = main.initialization_script_for_all_frames(format!("{}({core});", include_str!("tone/frame.js").trim_end()));
                 main = main.decorations(false).shadow(true);
             }
             #[cfg(debug_assertions)]
@@ -370,6 +373,8 @@ pub fn run() {
             }
             let player = Player::new(dir, Arc::new(move |name, value| drop(handle.emit(name, value))));
             app.manage(player.clone());
+            #[cfg(target_os = "macos")]
+            app.manage(tone::Tone::start(app.handle()));
             shell::setup(app.handle())?;
             let late = app.handle().clone();
             tauri::async_runtime::spawn(async move {
@@ -397,6 +402,10 @@ pub fn run() {
             player_revive,
             reconnect,
             radio::alike,
+            #[cfg(target_os = "macos")]
+            tone::tone_set,
+            #[cfg(target_os = "macos")]
+            tone::tone_watch,
             shell::now,
             shell::mini,
             shell::launcher,

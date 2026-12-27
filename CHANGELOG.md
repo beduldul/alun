@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.7.0
+
+- Alun EQ: our own sound for every song, with deeper bass, clearer voices and more room. Pick from eight sounds or drag the curve to make your own. It's on from the start, and Settings has a switch back to Spotify's standard sound. On a Mac it needs macOS 14.2 or later, and macOS asks for your permission once
+- After the update, Alun shows Sea and Silk side by side, both moving, so you can choose the one you like. You can change it any time in Settings
+- New fonts: Inter, Geist, Figtree, Manrope, Instrument Sans, Plus Jakarta Sans, Nunito and Cormorant, plus San Francisco, SF Rounded and New York on the Mac
+- Everything now runs at the full speed of your screen, up to 120 frames a second, in Sea and in Silk: scrolling, changing songs, opening pages, the lyrics, menus, the queue and the update screen. It looks the same as before
+- Lyrics flow up in one smooth movement. Lines and words no longer pop out
+- When the song changes, the text changes color with the wave instead of all at once
+- Fixed the blink in the library when you close the lyrics, and in the title a moment after a song starts
+- Fixed memory that kept growing with every song on the Mac. After dozens of songs, Alun now uses about as much as when it started
+- Alun opens faster, and boxes such as your profile and Share open and close without a hitch. Scrolling the lyrics by hand is smoother too
+- Pressing the lyrics or close button many times in a row no longer leaves the screen half open
+
 ## 0.6.1
 
 - Silk: a second background for the whole app. Moving 3D cloth, dyed in the colors of the cover, that a wave runs through when the song changes. Choose Sea or Silk in Settings. Lyrics, share cards, updates, the mini player and quick search dress up to match

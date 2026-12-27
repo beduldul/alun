@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Alun</title>
-<link rel="stylesheet" href="fonts.css?v=71">
-<link rel="stylesheet" href="style.css?v=71">
-<link rel="stylesheet" href="alun.css?v=71">
+<link rel="stylesheet" href="fonts.css?v=72">
+<link rel="stylesheet" href="style.css?v=72">
+<link rel="stylesheet" href="alun.css?v=72">
 </head>
 <body>
 <div class="app">
@@ -64,6 +64,8 @@
 <dialog id="ask" aria-labelledby="atitle"><form><h2 id="atitle">New folder</h2><label for="an">Name</label><input id="an" required autocomplete="off" spellcheck="false"><p class="fine" id="anote" role="status"></p><div class="dacts"><button type="button" class="quiet" data-act="shut">Cancel</button><button class="main-play">Create</button></div></form></dialog>
 <dialog id="about" aria-label="Song details"></dialog>
 <dialog id="sure" aria-labelledby="stitle"><h2 id="stitle"></h2><p id="stext"></p><div class="dacts"><button class="quiet" data-act="shut">Cancel</button><button class="main-play">Delete</button></div></dialog>
+<dialog id="meettone" aria-labelledby="mttitle"><div class="mtwave" aria-hidden="true"><svg viewBox="0 0 440 150" preserveAspectRatio="none"><path class="a" d="M0 78C40 30 92 26 134 66s78 44 118 14 70-52 112-44 58 34 76 28V150H0z"/><path class="b" d="M0 96C42 52 90 46 136 84s84 40 124 12 68-44 108-38 54 28 72 24V150H0z"/></svg></div><h2 id="mttitle">Meet Alun EQ</h2><p>Deeper bass, clearer voices and more room, tuned for the songs Alun plays. Shape it yourself, or go back to Spotify’s sound any time in Settings.</p><p class="fine">macOS asks once whether Alun may record system audio, because that is how an app gets to shape its own sound. Choose Allow. Alun only hears itself and saves nothing.</p><div class="dacts"><button class="quiet" data-act="toneskip">Keep Spotify’s sound</button><button class="main-play" data-act="tonemeet" autofocus>Turn on</button></div></dialog>
+<dialog id="meetsilk" aria-labelledby="mstitle"><h2 id="mstitle">Sea or silk?</h2><p>Silk is a second background for all of Alun: moving cloth, dyed in the colors of the cover. Try both, the change is instant.</p><div class="grounds"><button data-act="ground:sea" aria-pressed="true"><span class="gview gsea" aria-hidden="true"></span><b>Sea</b><small>Waves that rise as the song plays</small></button><button data-act="ground:silk" aria-pressed="false"><span class="gview gsilk" aria-hidden="true"></span><b>Silk</b><small>Soft cloth that catches the light</small></button></div><p class="fine">You can switch any time in <b>Settings</b>, under <b>Background</b>.</p><div class="dacts"><button class="quiet" data-act="silkmore">Open Settings</button><button class="main-play" data-act="silkmet" autofocus>Done</button></div></dialog>
 <dialog id="sound" aria-labelledby="sotitle">
   <h2 id="sotitle">Get lossless sound</h2>
   <p class="fine">Alun already plays in the best quality of its built-in player. Lossless uses Soloist, Spotify’s own player, and needs a plan that includes it. In some countries that’s only Premium Platinum. <a href="https://beduldul.github.io/alun/#sound">See the guide</a></p>
@@ -78,30 +80,32 @@
 </dialog>
 <div class="selbar" role="toolbar" aria-label="Selected songs" inert></div>
 <div class="toast" role="status"></div>
-<script src="fonts.js?v=71"></script>
-<script src="data.js?v=71"></script>
-<script src="app.js?v=71"></script>
-<script src="silk.js?v=71"></script>
-<script src="alun.js?v=71"></script>
-<script src="etch.js?v=71"></script>
-<script src="together.js?v=71"></script>
-<script src="library.js?v=71"></script>
-<script src="queue.js?v=71"></script>
-<script src="moments.js?v=71"></script>
-<script src="recent.js?v=71"></script>
-<script src="sounds.js?v=71"></script>
-<script src="mixes.js?v=71"></script>
-<script src="releases.js?v=71"></script>
-<script src="tide.js?v=71"></script>
-<script src="cards.js?v=71"></script>
-<script src="share.js?v=71"></script>
-<script src="settings.js?v=71"></script>
-<script src="shelves.js?v=71"></script>
-<script src="lyrics.js?v=71"></script>
-<script src="local.js?v=71"></script>
-<script src="native.js?v=71"></script>
-<script src="update.js?v=71"></script>
-<script src="welcome.js?v=71"></script>
-<script src="spotify.js?v=71"></script>
+<script src="steady.js?v=72"></script><script src="sheet.js?v=72"></script><script src="fonts.js?v=72"></script>
+<script src="data.js?v=72"></script>
+<script src="app.js?v=72"></script>
+<script src="silk.js?v=72"></script>
+<script src="alun.js?v=72"></script>
+<script src="etch.js?v=72"></script>
+<script src="together.js?v=72"></script>
+<script src="library.js?v=72"></script>
+<script src="queue.js?v=72"></script>
+<script src="moments.js?v=72"></script>
+<script src="recent.js?v=72"></script>
+<script src="sounds.js?v=72"></script>
+<script src="mixes.js?v=72"></script>
+<script src="releases.js?v=72"></script>
+<script src="tide.js?v=72"></script>
+<script src="cards.js?v=72"></script>
+<script src="share.js?v=72"></script>
+<script src="settings.js?v=72"></script>
+<script src="tonecore.js?v=72"></script>
+<script src="shelves.js?v=72"></script>
+<script src="lyrics.js?v=72"></script>
+<script src="local.js?v=72"></script>
+<script src="native.js?v=72"></script>
+<script src="tone.js?v=72"></script>
+<script src="update.js?v=72"></script>
+<script src="welcome.js?v=72"></script>
+<script src="spotify.js?v=72"></script>
 </body>
 </html>

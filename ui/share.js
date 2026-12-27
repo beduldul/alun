@@ -48,7 +48,7 @@
   }
   let big = 0;
   async function paper() {
-    const mine = ++big, c = COVERS[pic.cover]; if (pic.look === 'etch' && !c.deep) await (c.carving ||= carve(c)); if (mine !== big) return;
+    const mine = ++big, c = COVERS[pic.cover]; if (dlg.querySelector('.frame canvas')) await nextFrame(); else await new Promise(ok => setTimeout(ok, 60)); if (pic.look === 'etch' && !c.deep) await (c.carving ||= carve(c)); if (mine !== big) return;
     const cv = CARD.draw(pic.look, recipe()), old = [...box.children]; pic.canvas = cv; cv.dataset.size = pic.size; box.dataset.size = pic.size; box.append(cv);
     move(cv, [{ opacity: 0, transform: 'scale(.985)' }, { opacity: 1, transform: 'none' }], { duration: 340 }); setTimeout(() => old.forEach(free), still() ? 0 : 350);
   }
