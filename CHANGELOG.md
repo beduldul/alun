@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.7.5
+
+- Backgrounds move evenly all the time. They stuttered now and then, mostly while the color of a new song swept in
+- Scrolling is even on Home, Search and every list. The background used to get in its way
+- Covers fade in when they arrive from the internet. They used to pop up one by one
+- Every box and menu fades out when you close it. On the Mac they vanished at once
+- Search answers while you type, and a search you made before opens at once
+- Alun keeps its line to Spotify open, so songs start sooner after a quiet moment
+- The song view, the pages and the queue start moving gently. They used to skip the first few frames
+- Showing and hiding the lyrics keeps the title still. Quick taps no longer land on a lyric line behind the button
+- The mini player has a moving background again, and its close button sits straight
+- Quick search keeps its rows in place while you type, and says so when it can't reach Spotify
+- Strings and Ribbons no longer flash
+- Day and night change every color in one smooth wave
+- Settings opens smoothly
+
 ## 0.7.4
 
 - Mercury and Paper show up on Windows. They stayed black there

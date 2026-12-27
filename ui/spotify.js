@@ -180,18 +180,21 @@ async function fill(id, all, more) {
   const uri = KIND[p.kind] && id !== 'liked' && !boss(p) && !S.have.has(id) && !p.asked && uriList(p);
   if (uri) { p.asked = true; api('/me/library/contains?' + new URLSearchParams({ uris: uri })).then(([yes]) => { if (yes) { S.have.add(id); render(); } }).catch(() => {}); }
 }
-let searchT, seq = 0;
+let searchT, seq = 0, askedAt = -1e9, flying = '', wanted = ''; const answers = new Map();
 const TYPES = { tracks: 'track', artists: 'artist', albums: 'album', playlists: 'playlist', shows: 'show' }, MAKE = { tracks: t => track(t), artists: a => artistOf(a), albums: a => albumOf(a), playlists: p => playlistOf(p), shows: s => showOf(s) };
-function remote(q, ask = q) {
-  clearTimeout(searchT); q = q.trim(); const n = ++seq; S.missed = ''; if (!S.live || !q) return;
+function remote(q, ask = q, soon) {
+  q = q.trim(); const key = [q, ask.trim()].join('|').toLowerCase(), had = answers.get(key); if (soon && (flying === key || S.res?.q === q.toLowerCase())) return;
+  clearTimeout(searchT); const n = ++seq; wanted = q.toLowerCase(); S.missed = ''; if (!S.live || !q) return;
+  if (had && Date.now() - had.at < 6e5) { S.res = had.res; know(had.res.tracks); setTimeout(() => { if (n !== seq) return; if (view().v === 'search') { $('.view').classList.remove('enter'); render(); } if ($('#launch').open) launchList(); window.found?.(); }); return; }
   searchT = setTimeout(async () => {
-    try { const r = await api('/search?' + new URLSearchParams({ q: ask, type: Object.values(TYPES).join(','), limit: 10, best_match: true })); if (n !== seq) return; if (ask !== q && !r.tracks?.items?.length) return remote(q);
+    askedAt = performance.now(); flying = key; try { const r = await api('/search?' + new URLSearchParams({ q: ask, type: Object.values(TYPES).join(','), limit: 10, best_match: true })); if (ask !== q && !r.tracks?.items?.length) return n === seq ? remote(q) : null;
       const res = { q: q.toLowerCase(), ask, more: {} }; for (const k in TYPES) { res[k] = uniq((r[k]?.items || []).filter(Boolean).map(MAKE[k])); res.more[k] = r[k]?.next ? 10 : 0; }
       const b = r.best_match?.items?.[0], kind = b && Object.keys(TYPES).find(k => TYPES[k] === b.type); res.best = kind ? [kind === 'tracks' ? 'song' : 'list', MAKE[kind](b)] : res.artists[0] ? ['list', res.artists[0]] : res.tracks[0] ? ['song', res.tracks[0]] : null;
-      const shown = steady(q).tracks.length; res.lists = [...res.artists.slice(0, 3), ...res.albums.slice(0, 4), ...res.playlists.slice(0, 3)]; S.res = res; know(res.tracks);
+      res.lists = [...res.artists.slice(0, 3), ...res.albums.slice(0, 4), ...res.playlists.slice(0, 3)]; answers.delete(key); answers.set(key, { at: Date.now(), res }); if (answers.size > 40) answers.delete(answers.keys().next().value);
+      if (n !== seq && !(wanted.startsWith(res.q) && !(S.res && wanted.startsWith(S.res.q) && S.res.q.length > res.q.length))) return; const shown = steady(wanted).tracks.length; S.res = res; know(res.tracks);
       if (view().v === 'search') { shown ? $('.view').classList.remove('enter') : enter(); render(); } if ($('#launch').open) launchList(); window.found?.();
-    } catch (e) { if (n !== seq) return; S.res = null; S.missed = q.toLowerCase(); if (view().v === 'search') render(); toast(calmly(e)); }
-  }, 260);
+    } catch (e) { if (n !== seq) return; S.res = null; S.missed = q.toLowerCase(); if (view().v === 'search') render(); if ($('#launch').open) launchList(); window.found?.(); toast(calmly(e)); } finally { if (flying === key) flying = ''; }
+  }, soon ? 0 : Math.max(q.length < 3 ? 260 : 160, askedAt + 600 - performance.now()));
 }
 async function moreFound() {
   const r = S.res, k = S.stab, off = r?.more?.[k]; if (!off || r.busy || view().q?.trim().toLowerCase() !== r.q) return; r.busy = true;

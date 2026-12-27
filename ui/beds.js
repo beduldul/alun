@@ -12,7 +12,13 @@ const BEDS = (() => {
     disc(150, fade(x.createRadialGradient(338, 92, 0, 338, 92, 150), [0, p.glow], [1, p.glow.replace(')', ' / 0)')])); disc(day ? 40 : 32, p.tone); wave(186, 26, 0, p.mist); wave(212, 30, -50, p.sea1); wave(246, 26, -110, p.sea2);
     return new Promise(ok => x.canvas.toBlob(b => ok(b && URL.createObjectURL(b)), 'image/jpeg', .95));
   }
-  function show(k) { for (const el of document.querySelectorAll(`[data-bed="${k}"]`)) { const bare = !el.getAttribute('style'); el.setAttribute('style', worn(k)); if (bare && !still()) el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 420, easing: 'ease-out' }); } }
+  async function show(k) {
+    const url = latest[k], shot = Object.assign(new Image(), { className: 'gshot', alt: '', src: url }); await shot.decode().catch(() => {}); if (latest[k] !== url) return;
+    for (const el of document.querySelectorAll(`[data-bed="${k}"]`)) {
+      if (still() || el.getAttribute('style') === worn(k)) { el.setAttribute('style', worn(k)); continue; } const top = shot.cloneNode(); el.append(top); await top.decode().catch(() => {});
+      top.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 420, easing: 'ease-out' }).finished.catch(() => {}).then(() => { if (latest[k] === url) el.setAttribute('style', worn(k)); setTimeout(() => top.remove(), 60); });
+    }
+  }
   const seen = () => dlg.open || view().v === 'settings' && !S.stage;
   async function fresh() {
     const c = nowCover(), day = isDay(), key = [day, c.src, c.h, c.star?.h].join(); if (key === asked) return; asked = key; ready = false; const order = [SET.ground, ...Object.keys(ALL).filter(k => k !== SET.ground)];
@@ -29,7 +35,7 @@ const BEDS = (() => {
     near = k; clearTimeout(soon); if (!dlg.open || !ready || live?.k === k) return;
     soon = setTimeout(() => {
       asleep(); const el = dlg.querySelector(`[data-bed="${k}"]`); if (!dlg.open || !el || still()) return; const made = k === 'sea' ? pond(el, nowCover()) : silk.peep(el.clientWidth, el.clientHeight, nowCover(), isDay(), k); if (!made) return;
-      el.append(made.el); made.el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 480, easing: 'ease-out' }); live = { k, end: () => { made.end(); made.el.remove(); } };
+      el.append(made.el); if (k === 'sea') made.el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 480, easing: 'ease-out' }); live = { k, end: () => { made.end(); made.el.remove(); } };
     }, 140);
   }
   const pressed = () => dlg.querySelectorAll('.grounds button').forEach(b => b.setAttribute('aria-pressed', b.dataset.act === `ground:${SET.ground}`));

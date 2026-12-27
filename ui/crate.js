@@ -1,15 +1,15 @@
 const curtain = {
   down: new Set(), turn: new Map(),
   each(parts, fn) { parts.map(q => $(q)).filter(Boolean).forEach((el, i) => { const go = () => curtain.turn.get(el) === go && fn(el, i); curtain.turn.set(el, go); i && !calm.matches ? setTimeout(go, i * 17) : go(); }); },
-  draw(parts, cls) { if (calm.matches) $('.app').classList.add(cls); curtain.each(parts, el => { el.inert = true; curtain.down.add(el); move(el, [{ opacity: 1 }, { opacity: 0 }], { duration: 280, fill: 'forwards' }); }); },
-  lift(parts, cls) { $('.app').classList.remove(cls); curtain.each(parts, (el, i) => { const held = el.getAnimations().filter(a => a.effect.getTiming().fill === 'forwards'); move(el, [{ opacity: 0 }, { opacity: 1 }], { duration: 360 + i * 26, delay: 60, fill: 'backwards' }); held.forEach(a => a.cancel()); el.inert = el.matches('.top,.side,.main') ? !!S.stage : el.matches('.panel') && !paneOn(); curtain.down.delete(el); }); },
+  draw(parts, cls) { if (calm.matches) $('.app').classList.add(cls); curtain.each(parts, el => { el.inert = true; curtain.down.add(el); move(el, [{ opacity: 1 }, { opacity: 0 }], { duration: 300, easing: 'cubic-bezier(.45,0,.35,1)', fill: 'forwards' }); }); },
+  lift(parts, cls) { $('.app').classList.remove(cls); curtain.each(parts, (el, i) => { const held = el.getAnimations().filter(a => a.effect.getTiming().fill === 'forwards'); move(el, [{ opacity: 0 }, { opacity: 1 }], { duration: 400 + i * 26, delay: 60, easing: 'cubic-bezier(.3,0,.3,1)', fill: 'backwards' }); held.forEach(a => a.cancel()); el.inert = el.matches('.top,.side,.main') ? !!S.stage : el.matches('.panel') && !paneOn(); curtain.down.delete(el); }); },
 };
 const snug = root => root.querySelectorAll('h1').forEach(h => { h.style.fontSize = ''; h.style.overflowWrap = 'normal'; const k = h.clientWidth / h.scrollWidth; h.style.overflowWrap = ''; if (k < 1) h.style.fontSize = `${parseFloat(getComputedStyle(h).fontSize) * Math.max(.34, k * .985)}px`; });
 addEventListener('resize', () => document.querySelectorAll('.rnow,.crcard').forEach(snug));
 Object.assign(I, { crate: '<path class="l" d="M4 9.500h16V19H4zM6 9.500V7h12v2.500M8 7V4.800h8V7"/>' });
 const CRATE = (() => {
   const box = $('.crate'), PARTS = ['.top', '.side', '.main', '.panel', '.minip'], BACK = 12, FRONT = 2, POOL = BACK + FRONT + 1;
-  let ids = [], on = false, pos = 0, aim = 0, speed = 0, pull = 0, picked = false, raf = 0, last = 0, size = 400, W = 0, H = 0, pool = [], grab = null, named = -1, wearT = 0, markT = 0, wheelT = 0, wheeling = 0;
+  let ids = [], on = false, pos = 0, aim = 0, speed = 0, pull = 0, picked = false, raf = 0, last = 0, size = 400, W = 0, H = 0, pool = [], grab = null, named = -1, wearT = 0, markT = 0, wheelT = 0, wheeling = 0, since = 0;
   const albums = () => { const all = SIDE.filter(id => LISTS[id]?.kind === 'Album'); return all.length > 4 ? all : [...all, ...SIDE.filter(id => LISTS[id]?.kind === 'Playlist' && LISTS[id].cover)]; };
   const at = i => LISTS[ids[i]], front = () => clamp(Math.round(pos), 0, ids.length - 1), mix = (a, b, t) => a + (b - a) * t, soft = t => t * t * (3 - 2 * t), unit = v => clamp(v, 0, 1);
   const measure = () => { W = innerWidth; H = innerHeight; size = Math.round(Math.max(150, Math.min(H * .46, (H * .475 - 157) / .64, W * .36, 520))); box.style.setProperty('--sz', size + 'px'); };
@@ -28,8 +28,8 @@ const CRATE = (() => {
     const n = front(); if (n !== named) { named = n; caption(); }
   }
   function caption() {
-    const p = at(named), old = box.querySelector('.crname'), el = document.createElement('p'); if (!p) return; el.className = 'crname'; el.innerHTML = `<b>${esc(p.name)}</b><span>${esc(p.by)}</span>`; old?.after(el); if (!old) box.append(el);
-    if (old) { old.className = 'crwas'; const a = move(old, [{ opacity: 1 }, { opacity: 0 }], { duration: 160, fill: 'forwards' }); a ? a.finished.catch(() => {}).finally(() => old.remove()) : old.remove(); move(el, [{ opacity: 0 }, { opacity: 1 }], { duration: 300, delay: 60, fill: 'backwards' }); } box.querySelectorAll('.crwas').forEach((x, i, l) => i < l.length - 1 && x.remove());
+    const p = at(named), old = box.querySelector('.crname'), el = document.createElement('p'); if (!p) return; el.className = 'crname'; el.innerHTML = `<b>${esc(p.name)}</b><span>${esc(p.by)}</span>`; const wait = Math.max(60, since + 460 - performance.now()), dim = old && getComputedStyle(old).opacity; old?.after(el); if (!old) box.append(el);
+    if (old) { old.className = 'crwas'; old.getAnimations().forEach(x => x.cancel()); const a = move(old, [{ opacity: dim }, { opacity: 0 }], { duration: 160, fill: 'both' }); a ? a.finished.catch(() => {}).finally(() => old.remove()) : old.remove(); } move(el, [{ opacity: 0 }, { opacity: 1 }], { duration: 300, delay: wait, easing: 'ease-out', fill: 'backwards' }); box.querySelectorAll('.crwas').forEach((x, i, l) => i < l.length - 1 && x.remove());
     clearTimeout(wearT); wearT = setTimeout(() => { if (!on || !at(named)) return; const c = COVERS[at(named).cover], el2 = pool.find(x => x.i === named); if (c.hd && el2) { const big = c.hd; load(big).then(() => { if (el2.i === named || at(el2.i)?.cover === p.cover) el2.img.src = big; }); } wearIt(); }, 420);
   }
   const wearIt = () => { const c = at(named)?.cover; if (!on || !c || S.guest === c || waves.length) return void (on && waves.length && (wearT = setTimeout(wearIt, 300))); prep(COVERS[c]).then(() => { if (on && at(named)?.cover === c && S.guest !== c) { S.guest = c; way = aim >= pos ? 1 : -1; render(); } }); };
@@ -56,7 +56,7 @@ const CRATE = (() => {
   function open() {
     if (on) return; ids = albums(); if (ids.length < 2) return toast('Save a few albums first, and they line up here');
     const go2 = () => {
-      if (on || S.stage) return; on = true; measure(); box.hidden = false; box.innerHTML = `<header data-tauri-drag-region>${btn('crateoff', 'close', 'Close', { k: 'crate-x' })}</header><div class="bin" role="group" aria-label="Your albums"></div>`; const bin = box.querySelector('.bin');
+      if (on || S.stage) return; on = true; since = performance.now(); measure(); box.hidden = false; box.innerHTML = `<header data-tauri-drag-region>${btn('crateoff', 'close', 'Close', { k: 'crate-x' })}</header><div class="bin" role="group" aria-label="Your albums"></div>`; const bin = box.querySelector('.bin');
       pool = Array.from({ length: POOL }, () => { const el = document.createElement('button'); el.className = 'sl'; el.tabIndex = -1; el.innerHTML = '<span><img alt="" draggable="false" decoding="async"></span>'; el.img = el.querySelector('img'); el.i = -1; el.style.visibility = 'hidden'; bin.append(el); return el; });
       const now = ids.indexOf(S.ctx); named = -1; picked = false; pull = 0; speed = 0; aim = Math.max(0, now); pos = calm.matches ? aim : aim + Math.min(3.2, ids.length - 1 - aim); curtain.draw(PARTS, 'crating'); draw(); move(bin, [{ opacity: 0, transform: 'translate3d(0,60px,0)' }, { opacity: 1, transform: 'none' }], { duration: 900, delay: 160, easing: 'cubic-bezier(.2,.75,.2,1)', fill: 'backwards' }); start();
     }; if (S.stage) { ACT.stage(); return void setTimeout(go2, 760); } go2();

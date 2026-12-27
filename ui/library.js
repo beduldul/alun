@@ -67,12 +67,12 @@ async function unroll(a, b) {
   while (win[1] < b || win[0] > a) { const ol = $('.view .tracks'), at = view(); win = [Math.max(a, win[0] - 4), Math.min(b, win[1] + 4)]; if (ol) slideRows(ol); await nextFrame(); if (view() !== at) return; }
 }
 function rewin(force) {
-  const ol = $('.view .tracks'), m = $('.main'), h = m.clientHeight;
-  if (ol && rowsNow && rowsNow.ids.length > LONG) {
+  const ol = $('.view .tracks'), long = ol && rowsNow && rowsNow.ids.length > LONG, v = view(); if (!long && v.v !== 'list' && v.v !== 'search') return; const m = $('.main'), h = m.clientHeight;
+  if (long) {
     const top = Math.floor((m.getBoundingClientRect().top - ol.getBoundingClientRect().top) / ROW), a = Math.max(0, top - 14), b = Math.max(0, top) + Math.ceil(h / ROW) + 16;
     if (force && a >= win[0] && b > win[1]) unroll(win[0], b); else if (force || Math.abs(a - win[0]) > 6 || Math.max(0, top - 3) < win[0] || b > win[1] + 6) { win = [a, b]; slideRows(ol); }
   }
-  const v = view(); if (m.scrollHeight - m.scrollTop - h > 1400) return;
+  if (m.scrollHeight - m.scrollTop - h > 1400) return;
   if (v.v === 'list' && LISTS[v.id]?.tracks.length) fill(v.id, false, true); else if (v.v === 'search' && S.stab !== 'all') moreFound();
 }
 let winRaf = 0; $('.main').addEventListener('scroll', () => { winRaf ||= requestAnimationFrame(() => { winRaf = 0; rewin(); }); }, { passive: true });

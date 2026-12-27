@@ -55,7 +55,7 @@ function pastPage(q) { if (q.trim() || !lastView.startsWith('["search"')) PAST.o
   });
   field.addEventListener('keydown', e => {
     if (e.isComposing || !/^(Arrow(Up|Down)|Enter|Escape)$/.test(e.key)) return;
-    if (!open()) { const first = e.key === 'ArrowDown' && !field.value && $('.view .finds .hit'); if (first) { e.preventDefault(); e.stopPropagation(); first.focus(); } else if (e.key === 'ArrowDown') { show(); if (open()) { e.preventDefault(); e.stopPropagation(); mark(0); } } return; }
+    if (!open()) { if (e.key === 'Enter') return remote(field.value, field.value, true); const first = e.key === 'ArrowDown' && !field.value && $('.view .finds .hit'); if (first) { e.preventDefault(); e.stopPropagation(); first.focus(); } else if (e.key === 'ArrowDown') { show(); if (open()) { e.preventDefault(); e.stopPropagation(); mark(0); } } return; }
     e.stopPropagation(); if (e.key === 'Escape') { e.preventDefault(); return hide(); } if (e.key === 'Enter') return void rows()[at()]?.click();
     e.preventDefault(); const n = rows().length; if (n) mark((at() + (e.key === 'ArrowDown' ? 1 : at() < 0 ? n : n - 1)) % n);
   });

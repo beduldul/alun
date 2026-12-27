@@ -222,9 +222,10 @@ if (TA) {
   let lastNow = '', asked = null;
   const theme = () => { const c = getComputedStyle(document.documentElement); return { mode: document.documentElement.dataset.mode, vars: Object.fromEntries(VARS.map(v => [v, document.documentElement.style.getPropertyValue('--' + v) || c.getPropertyValue('--' + v)])) }; };
   const face = () => { const t = TRACKS[S.now]; return { ...theme(), id: S.now, title: t.title, artist: t.idle ? S.live ? 'Pick a song to start' : S.loading ? '' : 'Log in to start' : t.artist, src: new URL(COVERS[t.cover].src, location.href).href, sec: t.sec, pos: t.idle ? 0 : S.pos, playing: S.playing, ad: !!S.ad, at: Date.now(), way }; };
-  const list = () => asked != null && emitTo('launcher', 'float-list', { q: asked, items: launchItems(asked).map(([act, c, n, sub]) => ({ act, src: new URL(COVERS[c].src, location.href).href, n, sub })) });
+  const list = () => asked != null && emitTo('launcher', 'float-list', { q: asked, none: hollow(asked), wait: !launchItems(asked).length && pending(asked), items: launchItems(asked).map(([act, c, n, sub]) => ({ act, src: new URL(COVERS[c].src, location.href).href, n, sub })) });
   window.appear = () => { const c = document.createElement('canvas').getContext('2d'); c.fillStyle = window.awash || getComputedStyle(document.documentElement).getPropertyValue('--field'); c.fillRect(0, 0, 1, 1); invoke('ready', { color: [...c.getImageData(0, 0, 1, 1).data.slice(0, 3)] }).then(() => requestAnimationFrame(() => requestAnimationFrame(() => { window.seen?.(); if (window.relay) invoke('landed'); }))); };
-  let draped = null; const woven = () => silk.on && silk.kind; const drape = to => { const day = isDay(), c = nowCover(), key = woven() ? [woven(), c.src, c.h, c.star?.h, day].join() : ''; if (!to && key === draped) return; draped = key; const cv = woven() && silk.shoot(c, day ? 'day' : 'dim', 480, 300, 2, silk.kind, .4), src = cv ? cv.toDataURL('image/jpeg', .9) : ''; for (const w of to ? [to] : [window.afloat && 'mini', asked != null && 'launcher'].filter(Boolean)) emitTo(w, 'float-cloth', { src, way }); };
+  let draped = null; const woven = () => silk.on && SET.ground !== 'sea' && silk.kind, flat = new Set(), swatch = (c, day) => silk.shoot(c, day ? 'day' : 'dim', 480, 300, 2, silk.kind, .4)?.toDataURL('image/jpeg', .9) || '';
+  const drape = to => { const day = isDay(), c = nowCover(), key = woven() ? [woven(), c.src, c.h, c.star?.h, day].join() : ''; if (!to && key === draped) return; draped = key; for (const w of to ? [to] : [window.afloat && 'mini', asked != null && 'launcher'].filter(Boolean)) emitTo(w, 'float-cloth', { way, ...(woven() && (flat.has(w) ? { src: swatch(c, day) } : { ...silk.fabric(c, day), song: S.now, pace: S.playing ? 1 : .35 })) }); };
   let posted = '', postT = 0;
   window.shared0 = () => {
     if (!DISCORD_ID || !SET.discord && !posted) return; const t = TRACKS[S.now], on = SET.discord && S.playing && !idle() && !S.ad && !clock.wait, at = on ? Date.now() - S.pos * 1000 : 0, key = on ? `${S.now},${Math.round(at / 3000)}` : ''; if (key === posted) return;
@@ -251,7 +252,7 @@ if (TA) {
   ACT.mini = () => floatMini(!S.mini);
   const DO = {
     hello: w => { if (w === 'words') return window.worded(true); emitTo(w, 'float-state', face()); drape(w); if (w === 'launcher') { asked = ''; list(); } },
-    find: q => { asked = q; remote(q); list(); }, gone: () => { asked = null; },
+    find: q => { asked = q; remote(q); list(); }, gone: () => { asked = null; }, flat: w => { flat.add(w); drape(w); },
     resume: () => S.playing || ACT.toggle(), pause: () => S.playing && ACT.toggle(),
     seek: s => { S.pos = clamp(+s, 0, TRACKS[S.now].sec - 1); tick(true); render(); out('seek', S.pos); }, nudge: s => nudge(+s),
     connect: () => { invoke('show'); ACT.connect(); }, open: id => { invoke('show'); ACT.open(id); }, raise: () => invoke('show'), 'mini-at': at => store.set('mini-at', at.split(',').map(Number)), 'words-at': at => store.set('words-at', at.split(',').map(Number)),

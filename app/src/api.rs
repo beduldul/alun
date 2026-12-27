@@ -33,7 +33,7 @@ struct Line {
 
 impl Line {
     fn new() -> Self {
-        let http = reqwest::Client::builder().connect_timeout(Duration::from_secs(10)).timeout(Duration::from_secs(30)).pool_idle_timeout(Duration::from_secs(45)).tcp_keepalive(Duration::from_secs(15)).build().expect("HTTP client");
+        let http = reqwest::Client::builder().connect_timeout(Duration::from_secs(10)).timeout(Duration::from_secs(30)).pool_idle_timeout(Duration::from_secs(300)).tcp_keepalive(Duration::from_secs(15)).http2_keep_alive_interval(Duration::from_secs(20)).http2_keep_alive_timeout(Duration::from_secs(8)).http2_keep_alive_while_idle(true).build().expect("HTTP client");
         Self { http, wall: SystemTime::now(), awake: Instant::now() }
     }
 

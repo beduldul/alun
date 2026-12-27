@@ -67,7 +67,10 @@ function about(id) {
     ? [['Podcast', who(t, 'button')], ['Released', t.date && day(t.date)], ['Length', mmss(t.sec)]]
     : [[people(t).length > 1 ? 'Artists' : 'Artist', who(t, 'button')], ['Album', albId(t) ? `<button class="lnk" data-act="album:${albId(t)}">${esc(t.album)}</button>` : esc(t.album)], ['Released', p?.date ? p.date.length > 7 ? day(p.date) : p.date : t.yr || ''], ['Track', t.no ? `${t.no}${p?.total ? ` of ${p.total}` : ''}` : ''], ['Length', mmss(t.sec)], ['Lyrics', t.ex ? 'Explicit' : '']];
   rows.push(['Liked', LISTS.liked?.at?.[id] ? day(LISTS.liked.at[id]) : ''], ['Played in Alun', j ? many(j.n, 'time') : '']);
-  $('#about').innerHTML = `<div class="abt">${cov(t.cover, 'big')}<h2>${esc(t.title)}</h2></div><dl>${rows.filter(r => r[1]).map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>${t.ep && t.note ? `<p class="fine">${esc(t.note)}</p>` : ''}${p?.copy?.length ? `<p class="fine">${p.copy.map(esc).join('<br>')}</p>` : ''}<div class="dacts"><button class="quiet" data-act="shut">Close</button></div>`;
+  const box = $('#about'), seen = box.open && !still(), tall = seen && box.offsetHeight, had = new Set(box.querySelectorAll('dl>div,.fine')); box.html = null;
+  paint('#about', `<div class="abt">${cov(t.cover, 'big')}<h2>${esc(t.title)}</h2></div><dl>${rows.filter(r => r[1]).map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>${t.ep && t.note ? `<p class="fine">${esc(t.note)}</p>` : ''}${p?.copy?.length ? `<p class="fine">${p.copy.map(esc).join('<br>')}</p>` : ''}<div class="dacts"><button class="quiet" data-act="shut">Close</button></div>`);
+  if (!seen) return; for (const el of box.querySelectorAll('dl>div,.fine')) if (!had.has(el)) move(el, [{ opacity: 0 }, { opacity: 1 }], { duration: 300 });
+  const now = box.offsetHeight; if (now !== tall) move(box, [{ height: `${tall}px`, overflow: 'clip' }, { height: `${now}px`, overflow: 'clip' }], { duration: 340 });
 }
 $('#about').addEventListener('click', e => { if (e.target.closest('[data-act]')) $('#about').close(); }, true);
 

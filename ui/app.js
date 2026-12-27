@@ -77,7 +77,7 @@ function morph(a, b) {
   if (a.matches('.peek') && b.matches('.peek') || a.matches('.eqsea') && b.matches('.eqsea')) return;
   const same = a.dataset.fit != null && a.dataset.fit === b.dataset.fit;
   const own = a.matches('.lib,.tracks,.mini,.recent .card'); if (own && a.style.padding !== b.style?.padding) a.style.padding = b.style.padding;
-  for (const { name } of [...a.attributes]) if (!b.hasAttribute(name) && name !== 'data-dry' && !((same || own) && name === 'style')) a.removeAttribute(name);
+  for (const { name } of [...a.attributes]) if (!b.hasAttribute(name) && name !== 'data-dry' && name !== 'data-late' && !((same || own) && name === 'style')) a.removeAttribute(name);
   for (const { name, value } of [...b.attributes]) if (a.getAttribute(name) !== value && !(own && name === 'style')) a.setAttribute(name, value);
   if (a.nodeName === 'INPUT' && !a.matches(':active')) a.value = b.getAttribute('value') ?? '';
   if (!same) kids(a, b);
@@ -90,6 +90,10 @@ function kids(a, b) {
     have.forEach(l => l.forEach(n => n.remove()));
     now.forEach((n, i) => { const at = a.children[i]; if (at !== n) a.insertBefore(n, at || null); });
     return;
+  }
+  if (a.matches?.('.tools')) {
+    const sign = n => n.dataset.k || n.className, have = new Map(x.map(n => [sign(n), n])), now = y.map(n => { const k = sign(n), old = have.get(k); if (!old) return n; have.delete(k); morph(old, n); return old; });
+    have.forEach(n => n.remove()); now.forEach((n, i) => { const at = a.children[i]; if (at !== n) a.insertBefore(n, at || null); }); return;
   }
   y.forEach((n, i) => x[i] ? morph(x[i], n) : a.append(n));
   x.slice(y.length).forEach(n => n.remove());
@@ -110,6 +114,13 @@ function leaveBehind(el, up, at, wrap) {
   box.style.cssText += `;left:0;top:0;width:${at.width}px;height:${at.height}px;padding:0`; up.append(box); const b = box.getBoundingClientRect(); box.style.left = `${at.left - b.left}px`; box.style.top = `${at.top - b.top}px`; return box;
 }
 const fadeAway = (el, frames, o) => el.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, ...frames }], { duration: 200, easing: 'ease-in', fill: 'forwards', ...o }).finished.catch(() => {}).finally(() => el.remove());
+
+function bloom(html) {
+  const v = $('.view'), bones = v.html === html || still() || S.stage || /class="[^"]*\bskelq?\b/.test(html) ? null : v.querySelector('.skel,.skelq'); if (!bones) return paint('.view', html);
+  const at = bones.getBoundingClientRect(), dim = getComputedStyle(bones).opacity, up = bones.parentElement, had = new Set(up.children); bones.remove(); paint('.view', html); const home = up.isConnected ? up : v;
+  let n = 0; for (const el of [...home.children]) if (!had.has(el) && !el.matches('.going') && el.getBoundingClientRect().top < innerHeight) move(el, [{ opacity: 0, transform: 'translate3d(0,12px,0)' }, { opacity: 1, transform: 'none' }], { duration: 420, delay: 70 + n++ * 45, fill: 'backwards' });
+  if (at.width && at.bottom > 0 && at.top < innerHeight) { const g = leaveBehind(bones, v, at); g.animate([{ opacity: dim }, { opacity: 0 }], { duration: 240, easing: 'ease-out', fill: 'forwards' }).finished.catch(() => {}).finally(() => g.remove()); }
+}
 
 const ruler = document.createElement('span'); ruler.className = 'ruler'; document.body.append(ruler);
 const sizes = new Map();
@@ -165,7 +176,7 @@ const AREAS = [
     },
     write: c => {
       const { v, sig } = c; if (sig !== lastView) { if (lastV) { lastV.top = $('.main').scrollTop; lastV.win = win; } win = v.win || glimpse(); lastV = v; if (!v.win) setTimeout(() => lastV === v && rewin(true), still() ? 0 : 760); c.html = PAGES[v.v](v); }
-      if (sig !== lastView) { repage(c.html, v.top || 0); if (!v.top) enter(); lastView = sig; lastHi = S.hi; } else if (v.v === 'mixes' && !sliding) flip('.huelist li', () => paint('.view', c.html)); else paint('.view', c.html);
+      if (sig !== lastView) { repage(c.html, v.top || 0); if (!v.top) enter(); lastView = sig; lastHi = S.hi; } else if (v.v === 'mixes' && !sliding) flip('.huelist li', () => paint('.view', c.html)); else bloom(c.html);
     },
     after: c => {
       fit(); keepHeads(c.heads); if (c.changed) { document.querySelectorAll('.wordfly').forEach(x => x.land()); release('view', c.page); }
@@ -265,13 +276,13 @@ let slides = [];
 function slidePanel(change) {
   const p = $('.panel'), app = $('.app'); if (still() || !wide()) return change();
   const was = leaves($('.view')), title = $('.view .fit:not(.going)'), said = title && spell(title), before = p.getBoundingClientRect().left, open = !S.panel, gone = open ? null : leavePanel(); if (open) document.querySelector('.leaving')?.remove();
-  slides.forEach(a => a?.cancel()); slides = []; sliding = true; change(); sliding = false; app.classList.toggle('sliding', open);
+  slides.forEach(a => a?.cancel()); slides = []; $('.main').classList.add('paging'); sliding = true; change(); sliding = false; app.classList.toggle('sliding', open);
   if (open) slides.push(move(p, [{ transform: `translate3d(${Math.min(316, Math.max(0, before < innerWidth - 1 ? before - p.getBoundingClientRect().left : 316))}px,0,0)` }, { transform: 'none' }], RUN));
   const now = leaves($('.view')); const near = r => r.bottom > -40 && r.top < innerHeight + 40;
   for (const [el, b] of now) { const a = was.get(el); if (a ? near(a) || near(b) : false) slides.push(...slideTo(el, a, b)); }
   if (said && title.isConnected) slides.push(...respell(title, said, RUN));
   castOff([gone, ...slides]);
-  clearTimeout(slidePanel.t); slidePanel.t = setTimeout(() => { app.classList.remove('sliding'); slides = []; }, RUN.duration + 240);
+  clearTimeout(slidePanel.t); slidePanel.t = setTimeout(() => { app.classList.remove('sliding'); $('.main').classList.remove('paging'); slides = []; }, RUN.duration + 240);
 }
 
 let toastT; const toast = (m, label, fn) => { const t = $('.toast'); t.replaceChildren(m); if (label) { const b = document.createElement('button'); b.textContent = label; b.onclick = () => { t.classList.remove('show'); fn(); }; t.append(b); } t.classList.toggle('ask', !!label); t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), label ? 5200 : 2200); };
@@ -327,15 +338,20 @@ function openLaunch() { $('#lq').value = ''; sel = 0; launchList(); $('#launch')
 function launchItems(q) {
   if (!S.live) return [['connect', 'dawn', 'Log in with Spotify', 'to search and play']];
   const key = q.trim().toLowerCase(), near = id => +!TRACKS[id].title.toLowerCase().startsWith(key);
-  const r = q.trim() ? find(q) : { tracks: S.recent.slice(0, 3), lists: HOME.quick.slice(0, 3) };
+  const own = find(q), r = q.trim() ? own.local && own.tracks.every(near) ? steady(q) : own : { tracks: S.recent.slice(0, 3), lists: HOME.quick.slice(0, 3) };
   const line = (song, id) => song ? [`play:${id}:search`, TRACKS[id].cover, TRACKS[id].title, TRACKS[id].artist] : [`open:${id}`, LISTS[id].cover, LISTS[id].name, LISTS[id].kind];
   if (!key) return [...new Map([...pastFinds().slice(0, 4).map(x => line(x.song, x.it.id)), ...r.tracks.map(id => line(true, id)), ...r.lists.map(id => line(false, id))].map(x => [x[0], x])).values()].slice(0, 7);
   return [...orders(key), ...[...r.tracks].sort((a, b) => near(a) - near(b)).slice(0, 5).map(id => line(true, id)), ...r.lists.slice(0, 4).map(id => line(false, id))];
 }
+const pending = q => { const k = q.trim().toLowerCase(); return S.live && !!k && S.missed !== k && !!find(q).local; }, hollow = q => S.missed && S.missed === q.trim().toLowerCase() ? 'Alun couldn’t reach Spotify.' : 'No matches.';
 function launchList() {
-  const it = launchItems($('#lq').value);
-  sel = Math.max(0, Math.min(sel, it.length - 1));
-  $('#ll').innerHTML = it.map(([a, c, n, s], i) => `<li><button tabindex="-1" data-act="${a}" class="${i === sel ? 'sel' : ''}">${cov(c)}<span class="nm">${esc(n)}</span><span class="sub">${esc(s)}</span></button></li>`).join('') || '<li class="empty">No matches.</li>';
+  const it = launchItems($('#lq').value), ul = $('#ll'), seen = $('#launch').open && !still(), had = new Map(seen ? [...ul.children].map(li => [li, li.offsetTop]) : []), tall = seen && ul.offsetHeight;
+  const wait = !it.length && pending($('#lq').value); ul.classList.toggle('wait', wait); if (wait && ul.children.length) return ul.querySelectorAll('.sel').forEach(b => b.classList.remove('sel'));
+  sel = Math.max(0, Math.min(sel, it.length - 1)); ul.html = null; ul.grow?.cancel();
+  paint('#ll', it.map(([a, c, n, s], i) => `<li data-id="${a}"><button tabindex="-1" data-act="${a}" class="${i === sel ? 'sel' : ''}">${cov(c)}<span class="nm">${esc(n)}</span><span class="sub">${esc(s)}</span></button></li>`).join('') || `<li class="empty">${hollow($('#lq').value)}</li>`);
+  if (!seen) return; const now = ul.offsetHeight, spots = [...ul.children].map(li => [li, li.offsetTop]);
+  for (const [li, y] of spots) if (had.get(li) !== y) move(li, [{ opacity: 0 }, { opacity: 1 }], { duration: 220 });
+  if (tall !== now) ul.grow = move(ul, [{ height: `${tall}px` }, { height: `${now}px` }]);
 }
 
 let noClick = false;
@@ -406,7 +422,7 @@ document.addEventListener('input', e => {
 document.addEventListener('keydown', e => {
   if (((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') || (HERE === 'This Mac' && e.altKey && e.code === 'Space')) { e.preventDefault(); return $('#launch').open ? $('#launch').close() : openLaunch(); }
   if (e.key === 'F11' && ACT.fullscreen) { e.preventDefault(); return e.repeat || ACT.fullscreen(); }
-  if (document.querySelector('dialog[open]:not(#launch)')) return;
+  if (!$('#launch').open && document.querySelector('dialog[open]')) return;
   if ($('#launch').open) {
     const all = [...$('#ll').querySelectorAll('button')], n = all.length;
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); all[sel]?.classList.remove('sel'); sel = (sel + (e.key === 'ArrowDown' ? 1 : n - 1)) % (n || 1); all[sel]?.classList.add('sel'); all[sel]?.scrollIntoView({ block: 'nearest' }); }
