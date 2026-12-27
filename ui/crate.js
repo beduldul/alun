@@ -12,7 +12,7 @@ const CRATE = (() => {
   let ids = [], on = false, pos = 0, aim = 0, speed = 0, pull = 0, picked = false, raf = 0, last = 0, size = 400, W = 0, H = 0, pool = [], grab = null, named = -1, wearT = 0, markT = 0, wheelT = 0, wheeling = 0;
   const albums = () => { const all = SIDE.filter(id => LISTS[id]?.kind === 'Album'); return all.length > 4 ? all : [...all, ...SIDE.filter(id => LISTS[id]?.kind === 'Playlist' && LISTS[id].cover)]; };
   const at = i => LISTS[ids[i]], front = () => clamp(Math.round(pos), 0, ids.length - 1), mix = (a, b, t) => a + (b - a) * t, soft = t => t * t * (3 - 2 * t), unit = v => clamp(v, 0, 1);
-  const measure = () => { W = innerWidth; H = innerHeight; size = Math.round(Math.min(H * .46, W * .36, 520)); box.style.setProperty('--sz', size + 'px'); };
+  const measure = () => { W = innerWidth; H = innerHeight; size = Math.round(Math.max(150, Math.min(H * .46, (H * .475 - 157) / .64, W * .36, 520))); box.style.setProperty('--sz', size + 'px'); };
   function pose(u, lift) {
     const back = Math.max(0, u), k = size / 414, fall = unit(-u) ** 1.5, away = Math.abs(u) > .5 ? lift : 0, mine = Math.abs(u) < .5 ? lift : 0;
     const x = -mine * Math.min(W * .19, size * .62), y = (-41 * back + 1.3 * back * back - 6 * soft(unit(back)) + fall * 46 - mine * 34 + away * 90) * k, z = (-back * 46 + fall * 70 + mine * 70 - away * 120) * k, turn = mix(6 + 5 * soft(unit(back)), 82, fall) * (1 - mine);

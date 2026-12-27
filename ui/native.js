@@ -4,15 +4,16 @@ if (TA) {
   root.classList.add('native', mac ? 'mac' : 'win');
   const visitUrl = u => TA.opener.openUrl(u); window.open = u => { visitUrl(u); return null; };
   document.addEventListener('click', e => { const a = e.target.closest('a[href^=http]'); if (a) { e.preventDefault(); visitUrl(a.href); } });
-  if (!mac) {
+  let whole; if (!mac) {
+    whole = document.createElement('button'); Object.assign(whole, { id: 'fullbtn', className: 'ib', title: 'Full screen', innerHTML: ic('expand') }); whole.dataset.act = 'fullscreen'; whole.setAttribute('aria-label', whole.title); $('#seabtn').after(whole);
     const box = document.createElement('div'); box.className = 'winctl';
     box.innerHTML = [['minimize', 'Minimize', 'M3 8h10'], ['toggleMaximize', 'Maximize', 'M3.500 3.500h9v9h-9z'], ['close', 'Close', 'm3.500 3.500 9 9M12.500 3.500l-9 9']].map(([a, l, d]) => `<button data-win="${a}" tabindex="-1" aria-label="${l}" title="${l}"><svg viewBox="0 0 16 16"><path class="l" d="${d}"/></svg></button>`).join('');
     box.addEventListener('click', e => { const b = e.target.closest('[data-win]'); if (b) win[b.dataset.win](); }); document.body.append(box);
     const big = box.children[1]; window.sized = async () => { const on = await win.isMaximized(), l = on ? 'Restore' : 'Maximize'; big.title = l; big.setAttribute('aria-label', l); big.querySelector('path').setAttribute('d', on ? 'M3.500 5.500h7v7h-7zM5.500 5.500v-2h7v7h-2' : 'M3.500 3.500h9v9h-9z'); };
   }
-  let sizeT; const sized = async () => { window.sized?.(); const on = await win.isFullscreen(); if (on === !!S.full) return; S.full = on; root.classList.toggle('full', on); render(); if (on) toast('Press Esc to leave full screen'); };
+  let sizeT; const sized = async () => { window.sized?.(); const on = await win.isFullscreen(); if (on === !!S.full) return; S.full = on; root.classList.toggle('full', on); whole?.setAttribute('aria-label', whole.title = on ? 'Leave full screen' : 'Full screen'); render(); if (on) toast('Press Esc to leave full screen'); };
   win.onResized(() => { clearTimeout(sizeT); sizeT = setTimeout(sized, 120); }); setTimeout(sized, 600);
-  ACT.fullscreen = async () => { try { await win.setFullscreen(!await win.isFullscreen()); } catch { toast('Couldn’t change the window'); } };
+  ACT.fullscreen = async () => { try { await win.setFullscreen(!await win.isFullscreen()); clearTimeout(sizeT); sizeT = setTimeout(sized, 120); } catch { toast('Couldn’t change the window'); } };
   let used = false; for (const t of ['pointerdown', 'keydown']) addEventListener(t, () => { used = true; }, { capture: true, once: true });
   document.addEventListener('focusin', e => { if (!used && e.target.id === 'q') e.target.blur(); });
   document.addEventListener('contextmenu', e => { if (!e.target.closest('input,textarea')) e.preventDefault(); });
@@ -201,7 +202,10 @@ const free = {
 };
 window.freeNet = free;
 if (TA) {
-  addEventListener('message', e => { if (['next', 'prev'].includes(e.data?.alunAct) && [...document.querySelectorAll('iframe')].some(f => f.contentWindow === e.source)) ACT[e.data.alunAct](); });
+  addEventListener('message', e => {
+    const { alunAct: act, alunKey: key } = e.data || {}; if (!act && !key || ![...document.querySelectorAll('iframe')].some(f => f.contentWindow === e.source)) return;
+    if (['next', 'prev'].includes(act)) ACT[act](); if (key?.key) document.body.dispatchEvent(new KeyboardEvent('keydown', { ...key, bubbles: true, cancelable: true }));
+  });
   addEventListener('message', e => {
     if (e.origin !== EMBED || !free.frame || !e.data?.type) return; const s = free.spare;
     if (e.source === free.frame.contentWindow) free.hear(e.data); else if (e.source === s.frame.contentWindow && e.data.type === 'ready') { s.ready = true; s.frame.contentWindow.postMessage({ command: 'load_complete_ack' }, EMBED); }

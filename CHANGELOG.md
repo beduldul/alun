@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.7.3
+
+- Full screen works everywhere on Windows. F11 did nothing while the Spotify player inside Alun or a small window had the focus, and holding the key a little too long switched it straight back
+- A full screen button at the top on Windows, next to the sea sounds
+- Every shortcut keeps working after you click the Spotify player inside Alun
+- The Shortcuts window is tidy again. Its names and keys were on top of each other
+- Silk no longer jumps a moment after each song change
+- The record slides out smoothly when you open the lyrics right after a song change
+- Paint has no more broken lines
+- The album title in the record crate stays clear of the cover in small windows
+- Menus and lists have scroll bars that match the colors on Windows
+
 ## 0.7.2
 
 - Six new backgrounds: Mercury, Grooves, Strings, Ribbons, Paper and Paint. Each one takes its colors from the cover and brings it back behind the lyrics in its own way: rising out of liquid metal, printed on a turning record, drawn in fine threads, carried by wide bands, cut from paper or brushed in thick oil. Song changes, share cards, updates, the mini player and quick search follow the one you pick, and with Alun EQ on they move a little with the beat

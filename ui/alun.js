@@ -143,7 +143,7 @@ function sweep(fn) {
       ...reword(said), move($('.coming'), [{ opacity: 0 }, { opacity: 1 }], { duration: 420, delay: 220, fill: 'both' }), veil($('.lyrics'), had[5], S.sing ? 1 : 0));
   } else if (on !== was) {
     runs.push(...parts.map((el, i) => veil(el, had[i], i < 4 ? +!on : +on)));
-    const small = nook(), big = on ? spot($('.now .cov')) : from; flight?.end(); if (small && big) runs.push(...soar(small, big, on ? slip() : tuck, on));
+    const small = nook(), big = on ? spot($('.now .cov')) : from; flight?.end(); if (on) $('.now .disc')?.getAnimations().forEach(a => a.finish()); if (small && big) runs.push(...soar(small, big, on ? slip() : tuck, on));
   }
   castOff(runs);
   ebbT = setTimeout(() => { ebb = false; app.classList.remove('ebbing', 'rising', 'hush', 'near'); app.classList.toggle('staged', !!S.stage); app.classList.toggle('laid', !!S.stage); flight?.end(); for (const n of [...parts, $('.now .rec'), $('.coming'), ...document.querySelectorAll('.now .words>*')]) n?.getAnimations().forEach(a => a.effect.getComputedTiming().fill === 'both' && a.cancel()); }, 840);

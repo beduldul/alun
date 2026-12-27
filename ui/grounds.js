@@ -51,11 +51,10 @@ return vec4(c,1.);}
   const P0 = 'vec2 p=(gl_FragCoord.xy/uAt*2.-1.)*vec2(R,1.);';
   const BLUR = 'uniform sampler2D uM;uniform vec2 uD;void main(){vec2 u=gl_FragCoord.xy/uAt;vec3 c=texture(uM,u).rgb*.227;for(int i=1;i<5;i++){float w=float[5](0.,.194,.121,.054,.016)[i];vec2 d=uD*float(i)*1.35/uAt;c+=(texture(uM,u+d).rgb+texture(uM,u-d).rgb)*w;}o=vec4(c,1);}';
   const FLOW = `
-float vn(vec2 p,float n){vec2 i=floor(p),f=fract(p);f=f*f*f*(f*(f*6.-15.)+10.);
-#define q(a) hs(mod(i+a,n)+8.2)
-return mix(mix(q(vec2(0)),q(vec2(1,0)),f.x),mix(q(vec2(0,1)),q(vec2(1)),f.x),f.y);}
-float psi(vec2 u,float s){u+=s;return vn(u*4.,4.)+.5*vn(u*8.+3.,8.)+.22*vn(u*16.+5.,16.);}
-void main(){vec2 u=gl_FragCoord.xy/uAt;if(uAt.x>300.){o=vec4(vn(u*176.,176.)*.6+vn(u*76.+9.,76.)*.4,0,0,1);return;}float e=1./256.;vec2 a=vec2(psi(u+vec2(0,e),0.)-psi(u-vec2(0,e),0.),psi(u-vec2(e,0),0.)-psi(u+vec2(e,0),0.))/(2.*e)*.25,b=vec2(psi(u+vec2(0,e),.37)-psi(u-vec2(0,e),.37),psi(u-vec2(e,0),.37)-psi(u+vec2(e,0),.37))/(2.*e)*.25;o=vec4(a,b);}`;
+float cell(ivec2 c,int n){uvec2 k=uvec2((c%n+n)%n);uint h=k.x*1597334677u^(k.y+uint(n))*3812015801u;h^=h>>15;h*=2246822519u;h^=h>>13;h*=3266489917u;h^=h>>16;return float(h>>8)/16777215.;}
+float vn(vec2 p,int n){ivec2 i=ivec2(floor(p));vec2 f=fract(p);f=f*f*f*(f*(f*6.-15.)+10.);return mix(mix(cell(i,n),cell(i+ivec2(1,0),n),f.x),mix(cell(i+ivec2(0,1),n),cell(i+1,n),f.x),f.y);}
+float psi(vec2 u,float s){u+=s;return vn(u*4.+vec2(.21,.63),4)+.5*vn(u*8.+vec2(3.87,1.39),8)+.22*vn(u*16.+vec2(5.31,2.79),16);}
+void main(){vec2 u=gl_FragCoord.xy/uAt;if(uAt.x>300.){o=vec4(vn(u*176.,176)*.6+vn(u*76.+9.,76)*.4,0,0,1);return;}float e=1./256.;vec2 a=vec2(psi(u+vec2(0,e),0.)-psi(u-vec2(0,e),0.),psi(u-vec2(e,0),0.)-psi(u+vec2(e,0),0.))/(2.*e)*.25,b=vec2(psi(u+vec2(0,e),.37)-psi(u-vec2(0,e),.37),psi(u-vec2(e,0),.37)-psi(u+vec2(e,0),.37))/(2.*e)*.25;o=vec4(a,b);}`;
 
   const EMBOSS = `uniform vec2 uD;uniform float uFine;uniform highp sampler2D uM;float tone(vec4 g){return clamp(pow(lum(g.rgb),.42)*.78+g.a*.34,0.,1.);}void main(){vec4 s=vec4(0);float a=0.,b=0.;for(int i=-12;i<=12;i++){float x=float(i),f=exp(-x*x*uFine),w=exp(-x*x*.022);vec4 t;if(uD.x>0.){vec2 u=(gl_FragCoord.xy+vec2(x,0.))/uAt;vec4 p=textureLod(uWa,u,1.6),q=textureLod(uWb,u,1.6);t=vec4(tone(p),tone(q),p.a,q.a);}else t=texelFetch(uM,clamp(ivec2(gl_FragCoord.xy)+ivec2(0,i),ivec2(0),ivec2(uAt)-1),0);s+=t*vec4(f,f,w,w);a+=f;b+=w;}o=s/vec4(a,a,b,b);}`;
   const RAISED = `uniform highp sampler2D uCa;vec4 spline(float x){float y=1.-x,a=x*x,b=a*x;return vec4(y*y*y,3.*b-6.*a+4.,-3.*b+3.*a+3.*x+1.,b)/6.;}

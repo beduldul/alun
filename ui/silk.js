@@ -1,5 +1,5 @@
 const glideBy = t => { const s = t * t * (3 - 2 * t), o = 1 - (1 - t) ** 3; return s + (o - s) * t; };
-const LOOM = { half: 1.0246, reach: 1.72, dur: 1500 };
+const easeBy = t => (t = Math.min(1, Math.max(0, t))) * t * (3 - 2 * t), LOOM = { half: 1.0246, dur: 1500, path: k => 1.72 * (2 * glideBy(k) - 1) + .85 * easeBy((k - .7) / .3) - .4 * easeBy(1 - k / .2) };
 const weave = (canvas, first, tell, apart) => {
   const FOLD = `#version 300 es
 ${LOOM_HEAD}
@@ -98,7 +98,7 @@ o=vec4(c,1.);}`;
     touch.x = near(touch.x, touch.tx, g, 110); touch.y = near(touch.y, touch.ty, g, 110); touch.z = near(touch.z, touch.to, g, 320); touch.to *= Math.exp(-dt / 700); light.x = near(light.x, touch.tx * .1, g, 500); light.y = near(light.y, touch.ty * .1, g, 500); if (craft) { for (const [k, to] of [['low', music.toLow], ['high', music.toHigh]]) { music[k] = quiet ? 0 : near(music[k], to, dt, to > music[k] ? 40 : 240); } music.toLow *= Math.exp(-dt / 160); music.toHigh *= Math.exp(-dt / 160); kick *= Math.exp(-dt / 520); if (!quiet) spin = (spin + dt / 1000 * (.42 * clamp((view.pace - .35) / .65) + kick)) % (Math.PI * 200); }
     const wall = performance.timeOrigin + now, fr = new Float32Array(12), ph = new Float32Array(3), tones = new Float32Array(60); let top = 0;
     for (let i = fronts.length; i--;) if (fronts[i].at + fronts[i].dur < wall || quiet) { const f = fronts[i]; fronts.splice(0, i + 1); base.set(f.tones); aim.set(f.tones); wasMark = f.mark; if (!fronts.length) mark = f.mark; break; }
-    tones.set(base); for (let i = 0; i < 3; i++) { const f = fronts[i], o = i * 4; if (!f) { fr.set([0, 1, -99, 0], o); tones.set(base, 15 + i * 15); continue; } const k = clamp((wall - f.at) / f.dur), z = LOOM.reach * (2 * glideBy(k) - 1), lift = f.high * Math.sin(Math.min(1, k * 1.04) * Math.PI) ** .35; fr.set([0, f.way, z, k > 0 && k < 1 ? lift : 0], o); ph[i] = f.phase + (wall - f.at) / 1000; tones.set(f.tones, 15 + i * 15); top = Math.max(top, fr[o + 3]); }
+    tones.set(base); for (let i = 0; i < 3; i++) { const f = fronts[i], o = i * 4; if (!f) { fr.set([0, 1, -99, 0], o); tones.set(base, 15 + i * 15); continue; } const k = clamp((wall - f.at) / f.dur), z = LOOM.path(k), swell = Math.max(0, Math.sin(k * Math.PI)), lift = f.high * swell ** .35 * easeBy(swell / .2); fr.set([0, f.way, z, k > 0 && k < 1 ? lift : 0], o); ph[i] = f.phase + (wall - f.at) / 1000; tones.set(f.tones, 15 + i * 15); top = Math.max(top, fr[o + 3]); }
     const rg = new Float32Array(12); for (let i = rings.length; i--;) { const r = rings[i]; r.age += dt / 1000; if (r.age > 2.4) rings.splice(i, 1); } rings.slice(-3).forEach((r, i) => rg.set([r.x, r.y, .05 + r.age * 1.2, .075 * Math.exp(-r.age * 1.8) * Math.min(1, r.age * 9)], i * 4));
     const ratio = W / HH, key = [-.55 + .07 * Math.sin(time * .35) + light.x, .62 + light.y, .62], kl = Math.hypot(...key), wide = Math.max(W * .74, HH * 1.12), [mx, my] = world(W * 1.07 - wide / 2, HH * .46, DEPTH / 3), one = fronts.length ? wasMark : mark, two = fronts.length ? fronts.at(-1).mark : mark;
     data.set(fr, 0); data.set(rg, 12); for (let i = 0; i < 20; i++) data.set(tones.subarray(i * 3, i * 3 + 3), 24 + i * 4);
@@ -237,7 +237,7 @@ const silk = typeof document === 'undefined' ? null : (() => {
     wave(c, day, way) {
       learn(c, day); const phase = Math.random() * 40, H = innerHeight, W = innerWidth, dur = LOOM.dur; let at = null, over; const done = new Promise(ok => { over = ok; }), now = () => at == null ? 0 : (performance.now() - at) / 1000;
       return {
-        front(x = W / 2) { const a = -way * (x / W * 2 - 1) * W / H * LOOM.half, t = now(), z = LOOM.reach * (2 * glideBy(Math.max(0, Math.min(1, t * 1000 / dur))) - 1) - .16 * Math.sin(a * 1.35 + (phase + t) * .7) - .09 * Math.sin(a * 2.9 - (phase + t) * .9 + 1); return (1 - way * z / LOOM.half) * H / 2; },
+        front(x = W / 2) { const a = -way * (x / W * 2 - 1) * W / H * LOOM.half, t = now(), z = LOOM.path(Math.max(0, Math.min(1, t * 1000 / dur))) - .16 * Math.sin(a * 1.35 + (phase + t) * .7) - .09 * Math.sin(a * 2.9 - (phase + t) * .9 + 1); return (1 - way * z / LOOM.half) * H / 2; },
         start() { at = performance.now() + 20; send('wave', tones, lift, way, performance.timeOrigin + at, dur, phase, worn); setTimeout(over, dur + 40); }, done, end() {},
       };
     },

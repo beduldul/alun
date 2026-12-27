@@ -26,6 +26,7 @@ pub struct Now {
     position: f64,
     playing: bool,
     shared: bool,
+    #[cfg(target_os = "macos")]
     named: bool,
 }
 

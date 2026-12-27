@@ -405,6 +405,7 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('keydown', e => {
   if (((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') || (HERE === 'This Mac' && e.altKey && e.code === 'Space')) { e.preventDefault(); return $('#launch').open ? $('#launch').close() : openLaunch(); }
+  if (e.key === 'F11' && ACT.fullscreen) { e.preventDefault(); return e.repeat || ACT.fullscreen(); }
   if (document.querySelector('dialog[open]:not(#launch)')) return;
   if ($('#launch').open) {
     const all = [...$('#ll').querySelectorAll('button')], n = all.length;
@@ -412,7 +413,6 @@ document.addEventListener('keydown', e => {
     if (e.key === 'Enter') { e.preventDefault(); $('#ll .sel')?.click(); }
     return;
   }
-  if (e.key === 'F11' && ACT.fullscreen) { e.preventDefault(); return ACT.fullscreen(); }
   if (e.isComposing || e.key === 'Escape' && document.querySelector('.pop:popover-open')) return;
   if (e.key === 'Escape' && S.full) { e.preventDefault(); return ACT.fullscreen(); }
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') { e.preventDefault(); return ACT['focus-search'](); }
