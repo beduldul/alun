@@ -13,12 +13,12 @@ const tuning = (() => {
     flat: ['Flat', 0, [low(80, 0), bell(260, 0), bell(1000, 0), bell(3000, 0), high(10000, 0)]],
   };
   const ZONES = [['Deep', 20, 55], ['Bass', 55, 180], ['Body', 180, 700], ['Voice', 700, 2800], ['Clarity', 2800, 7500], ['Air', 7500, 20001]], RANGE = 13, FEW = 8;
-  const kept = store.get('tone', {}), copy = l => l.map(b => ({ ...b })), TUNE = { on: true, pick: 'alun', mine: [], adapt: true, full: true, met: false, proven: false, muted: false, ...kept };
+  const kept = store.get('tone', {}), copy = l => l.map(b => ({ ...b })), TUNE = { on: true, pick: 'alun', mine: [], adapt: true, full: true, met: false, proven: false, muted: false, room: 1, ...kept };
   const ready = SOUNDS[TUNE.pick]; TUNE.bands = !ready && Array.isArray(kept.bands) && kept.bands.length ? kept.bands.map(TUNER.safe) : copy((ready || SOUNDS.alun)[2]); if (ready) TUNE.space = ready[1]; TUNE.space ??= SOUNDS.alun[1];
-  const keep = () => { const { on, pick, mine, adapt, full, met, proven, bands, space, muted } = TUNE; store.set('tone', { on, pick, mine, adapt, full, met, proven, bands, space, muted }); };
+  const keep = () => { const { on, pick, mine, adapt, full, met, proven, bands, space, muted, room } = TUNE; store.set('tone', { on, pick, mine, adapt, full, met, proven, bands, space, muted, room }); };
   const TB = window.__TAURI__, onMac = root.classList.contains('mac') || /Mac/.test(navigator.userAgent); let state = 'ready', original = false, sent = '', due = 0, saving = 0;
   const armed = () => TUNE.on && (!TB || !onMac || TUNE.met) && !(TUNE.muted && !onMac);
-  const sound = () => ({ on: armed() && !original, bands: TUNE.bands, space: TUNE.space, adapt: TUNE.adapt, full: TUNE.full, volume: S.novol ? 100 : S.vol });
+  const sound = () => ({ on: armed() && !original, bands: TUNE.bands, space: TUNE.space, room: TUNE.room, adapt: TUNE.adapt, full: TUNE.full, volume: S.novol ? 100 : S.vol });
   const lossless = () => typeof SND !== 'undefined' && !!SND.active, here = () => !!(S.free || typeof sdk !== 'undefined' && sdk.active || lossless()), frames = () => [...document.querySelectorAll('iframe')];
   const cast = word => frames().forEach(f => f.contentWindow?.postMessage({ alunTone: word }, '*'));
   function tell() {
@@ -49,8 +49,9 @@ const tuning = (() => {
     <div class="chips eqpicks">${sounds().map(([k, name]) => chip(`tone:${k}`, esc(name), TUNE.pick === k)).join('')}${own ? `<button class="chip own" data-act="tonesave" data-k="tonesave">${ic('plus')}Save this sound</button>` : ''}${saved ? `<button class="chip" data-act="tonedrop" data-k="tonedrop">Delete</button>` : ''}</div>
     <p class="fine eqhow">Drag a point to change the sound. Scroll on it to make it wider or narrower. Double-click to add or remove one.</p>
     <section class="prefs"><ul>
-      ${slider('eqspace', 'Space', Math.round(TUNE.space * 100), 'Opens the music up around you. Best on headphones.')}
-      ${line3('Listens to the song', 'Gently balances songs that are too dull, too thin or too boomy.', flick('toneadapt', TUNE.adapt, 'Listens to the song'))}
+      ${line3('Around you', 'Puts the band in front of you and lets the walls answer. It works on every song, and sounds best on headphones.', seg('toneroom', String(TUNE.room), [['0', 'Off'], ['1', 'Room'], ['2', 'Hall'], ['3', 'Arena']]))}
+      ${slider('eqspace', 'Space', Math.round(TUNE.space * 100), 'Pulls the sides of the song further apart.')}
+      ${line3('Listens to the song', 'Balances songs that are too dull, thin or boomy, and softens harsh moments.', flick('toneadapt', TUNE.adapt, 'Listens to the song'))}
       ${line3('Full at low volume', 'Keeps the bass and the detail when you turn it down.', flick('tonefull', TUNE.full, 'Full at low volume'))}
       ${line3('Compare', 'Both are equally loud, so you hear the sound and not the volume.', `<button class="quiet eqhold" data-k="eqhold" ${TUNE.on ? '' : 'disabled'}>Hold for the original</button>`)}</ul></section>`;
   };
@@ -105,7 +106,7 @@ const tuning = (() => {
     soften(); const now2 = ink, draws = silk.on ? cloth : water; draws(); if (waves.length) { const r = cv.getBoundingClientRect(); let turn = 0; for (const w of [...waves].reverse()) { if (!w.front) continue; const was = w.ink ||= dyes(w.vars); x2.save(); x2.beginPath(); const end2 = w.way > 0 ? -50 : HH + 50; x2.moveTo(0, end2); for (let i = 0; i <= 24; i++) x2.lineTo(i / 24 * W, w.front(r.left + i / 24 * W) - r.top); x2.lineTo(W, end2); x2.closePath(); x2.clip(); x2.clearRect(0, 0, W, HH); ink = was; draws(++turn); x2.restore(); } ink = now2; } place(); if (!quick || moving) wakeUp();
   }
   function wakeUp() { if (box?.isConnected && !raf) raf = requestAnimationFrame(drawSea); }
-  function stopDrawing() { if (told) { told = 0; watch(false); } last = 0; }
+  function stopDrawing() { tuneIn(0); last = 0; }
   const fitSea = () => { if (!box) return; const b = cv.getBoundingClientRect(); if (!b.width) return; W = cv.offsetWidth; HH = cv.offsetHeight; const d = Math.min(2, devicePixelRatio); cv.width = Math.round(W * d); cv.height = Math.round(HH * d); wakeUp(); };
   const sizes2 = new ResizeObserver(fitSea);
   const describe = (d, b) => { d.setAttribute('aria-label', `${zone(b.hz)}, ${hertz(b.hz)}`); d.setAttribute('aria-valuenow', b.db.toFixed(1)); d.setAttribute('aria-valuetext', signed(b.db)); };
@@ -150,7 +151,7 @@ const tuning = (() => {
     eq: () => { const to = () => { S.stage = false; if (view().v === 'eq') return paintAll(); go({ v: 'eq' }); }; if (S.stage) return glide(to); view().v === 'eq' ? ACT.back() : to(); },
     tone: k => { if (['on', 'off'].includes(k)) { if (TUNE.on !== (k === 'on')) ACT.toneon(); return; } if (!wear2(k)) return; TUNE.on ||= true; turned(); },
     toneon: () => { TUNE.on = !TUNE.on; if (TUNE.on && TUNE.muted) { TUNE.muted = false; } if (TUNE.on && TB && onMac && !TUNE.met) return ACT.tonemeet(); turned(); },
-    toneadapt: () => { TUNE.adapt = !TUNE.adapt; turned(); }, tonefull: () => { TUNE.full = !TUNE.full; turned(); },
+    toneroom: v => { TUNE.room = +v; turned(); }, toneadapt: () => { TUNE.adapt = !TUNE.adapt; turned(); }, tonefull: () => { TUNE.full = !TUNE.full; turned(); },
     tonesave: () => ask('Save this sound', 'Save', '', name => { const id = 'my' + Date.now().toString(36); TUNE.mine.push({ id, name: name.slice(0, 40), space: TUNE.space, bands: copy(TUNE.bands) }); TUNE.pick = id; turned(); toast(`Saved “${name.slice(0, 40)}”`); }),
     tonedrop: () => { const i = TUNE.mine.findIndex(m => m.id === TUNE.pick); if (i < 0) return; const [gone] = TUNE.mine.splice(i, 1); wear2('alun'); turned(); toast(`Deleted “${gone.name}”`, 'Undo', () => { TUNE.mine.splice(i, 0, gone); wear2(gone.id); turned(); }); },
     toneallow: () => window.open('x-apple.systempreferences:com.apple.preference.security?Privacy_AudioCapture', '_blank'),
@@ -158,33 +159,28 @@ const tuning = (() => {
     tonehere: () => { store.set('solo', 'eq'); toast('Moving the music to Alun’s player'); speakUp(); (async () => { for (let i = 0; i < 40 && !sdk.id; i++) await new Promise(r => setTimeout(r, 300)); if (sdk.id) ACT.device('Alun'); })(); render(); },
     tonemeet: () => { TUNE.on = TUNE.met = true; $('#meettone').open && $('#meettone').close(); keep(); turned(); }, toneskip: () => { TUNE.on = false; TUNE.met = true; $('#meettone').close(); keep(); turned(); toast('Songs play with Spotify’s sound', 'Undo', () => { TUNE.on = true; turned(); }); },
   });
-  const learn = to => { if (state === to) return; const was = state; state = to; if (to === 'live' && !TUNE.proven) { TUNE.proven = true; keep(); } if (to === 'live' && was !== 'live' && box?.isConnected && !document.hidden) watch(told = 1); if (view().v === 'eq') render(); };
-  const hears = l => { when = performance.now(); for (let i = 0; i < 48; i++) heard[i] = l[i] || 0; wakeUp(); };
+  const learn = to => { if (state === to) return; const was = state; state = to; if (to === 'live' && !TUNE.proven) { TUNE.proven = true; keep(); } if (to === 'live' && was !== 'live') { told = 0; tuneIn(box?.isConnected && !document.hidden ? 1 : 0); } if (view().v === 'eq') render(); };
+  const moved = () => TB && silk.on && !!GROUNDS[silk.kind] && !!S.stage && S.playing && !document.hidden && !calm.matches, tuneIn = (v = eyes) => { eyes = v; const want = +!!(eyes || moved()); if (want === told) return; told = want; watch(!!want); }; let eyes = 0, usual = 0;
+  const hears = l => {
+    when = performance.now(); for (let i = 0; i < 48; i++) heard[i] = l[i] || 0; wakeUp(); if (!moved()) return tuneIn(); let low = 0, high = 0; for (let i = 0; i < 8; i++) low += heard[i] / 8; for (let i = 26; i < 44; i++) high += heard[i] / 18;
+    usual += (low - usual) * .05; silk.hear(Math.max(0, Math.min(1, (low - usual) * 5)), Math.max(0, Math.min(1, high * 1.5)));
+  };
   if (TB) {
     TB.event.listen('tone', e => learn(e.payload)); TB.event.listen('tone-bars', e => hears(e.payload));
     addEventListener('message', e => { const word = e.data?.alunTone; if (!word || !frames().some(f => f.contentWindow === e.source)) return; if (word === 'hello') { e.source.postMessage({ alunTone: { sound: sound(), watch: !!told } }, '*'); } else if (word === 'live') learn('live'); else if (word === 'silent' || word === 'failed') { TUNE.muted = true; keep(); sent = ''; if (word === 'silent') window.speaker?.revive?.(); if (view().v === 'eq') render(); } else if (word.bars) hears(word.bars); });
   }
-  const busy = () => HELLO.on || S.stage || !!document.querySelector('dialog[open]') || document.documentElement.classList.contains('updating'), LATER = 1600; let queued = 0, asked = false;
-  let shown = [];
-  function meetSilk() {
-    const d = $('#meetsilk'), t = TRACKS[S.now], c = nowCover(), day = isDay(); hideBoth(); pressed(); d.showModal(); d.classList.toggle('asleep', still());
-    for (const [q, make] of [['.gsea', b => pond(b, c)], ['.gsilk', b => { const p = silk.peep(b.clientWidth, b.clientHeight, c, day); if (p) b.append(p.el); return p; }]]) { const b = d.querySelector(q), p = make(b); if (p) shown.push(p); b.insertAdjacentHTML('beforeend', `<span class="gsong">${cov(t.cover)}<span><b>${esc(parts(idle() ? 'Alun' : t.title)[0])}</b><i>${esc(idle() ? 'Your music, in color' : t.artist)}</i></span></span>`); }
-  }
-  const hideBoth = () => { shown.splice(0).forEach(p => p.end()); document.querySelectorAll('.grounds .gview').forEach(b => b.replaceChildren()); };
-  $('#meetsilk').addEventListener('close', hideBoth);
-  const pressed = () => document.querySelectorAll('.grounds button').forEach(b => b.setAttribute('aria-pressed', b.dataset.act === `ground:${SET.ground}`));
-  const lay = ACT.ground; ACT.ground = v => { lay(v); pressed(); };
+  const busy = () => HELLO.on || S.stage || CRATE.on || MONTH.on || REST.on || !!document.querySelector('dialog[open]') || document.documentElement.classList.contains('updating'), LATER = 1600; let queued = 0, asked = false;
   function greet() {
-    if (queued || !S.live || idle() && !S.playing && S.loading) return; const tone = TB && !TUNE.met && !(onMac && TUNE.on && (asked || store.get('tone-asked', 0) > 1)), cloth3 = !store.get('met-silk') && (TB || store.get('try-silk')); if (!tone && !cloth3) return;
-    queued = setTimeout(() => { queued = 0; if (busy()) return; if (tone && onMac) { if (TUNE.on) { asked = true; store.set('tone-asked', store.get('tone-asked', 0) + 1); return $('#meettone').showModal(); } TUNE.met = true; keep(); } if (cloth3) { store.set('met-silk', true); return meetSilk(); } if (tone && !onMac) { TUNE.met = true; keep(); toast('Alun EQ is on', 'Open', () => { if (view().v !== 'eq') ACT.eq(); }); } }, LATER);
+    if (queued || !S.live || idle() && !S.playing && S.loading) return; const tone = TB && !TUNE.met && !(onMac && TUNE.on && (asked || store.get('tone-asked', 0) > 1)), cloth3 = !store.get('met-grounds') && (TB || store.get('try-silk')); if (!tone && !cloth3) return;
+    queued = setTimeout(() => { queued = 0; if (busy()) return; if (tone && onMac) { if (TUNE.on) { asked = true; store.set('tone-asked', store.get('tone-asked', 0) + 1); return $('#meettone').showModal(); } TUNE.met = true; keep(); } if (cloth3) { store.set('met-grounds', true); return BEDS.meet(true); } if (tone && !onMac) { TUNE.met = true; keep(); toast('Alun EQ is on', 'Open', () => { if (view().v !== 'eq') ACT.eq(); }); } }, LATER);
   }
   document.addEventListener('close', () => greet(), true);
   Object.assign(ACT, { silkmet: () => $('#meetsilk').close(), silkmore: () => { $('#meetsilk').close(); ACT.settings(); } });
   window.tuned = () => {
-    const el = view().v === 'eq' && $('.view .eqsea'); if (el && el !== box) build(el); else if (!el && box) { sizes2.disconnect(); box = null; stopDrawing(); } if (el) { el.classList.toggle('off', !TUNE.on); wakeUp(); if (!told && !S.stage && !document.hidden) watch(told = 1); }
-    due ||= requestAnimationFrame(tell); greet();
+    const el = view().v === 'eq' && $('.view .eqsea'); if (el && el !== box) build(el); else if (!el && box) { sizes2.disconnect(); box = null; stopDrawing(); } if (el) { el.classList.toggle('off', !TUNE.on); wakeUp(); if (!S.stage && !document.hidden) tuneIn(1); }
+    due ||= requestAnimationFrame(tell); tuneIn(); greet();
   };
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) window.tuned(); });
+  document.addEventListener('visibilitychange', () => document.hidden ? tuneIn(0) : window.tuned());
   return { get on() { return TUNE.on; }, get name() { return sounds().find(([k]) => k === TUNE.pick)?.[1] || 'Your sound'; }, get state() { return state; }, set state(v) { learn(v); }, hears, TUNE, sound };
 })();
 window.tonic = tuning;

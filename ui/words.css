@@ -1,0 +1,16 @@
+@font-face{font-family:"Mona Sans";src:url(fonts/mona.woff2);font-weight:200 900;font-stretch:75% 125%}
+:root{--font:"Mona Sans",sans-serif;--say:"Mona Sans",sans-serif;--field:#22252c;--ink:#fff}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;background:none;overflow:hidden;user-select:none;-webkit-user-select:none;cursor:default;-webkit-font-smoothing:antialiased}
+#bar{position:absolute;inset:6px 14px 10px;border-radius:24px;contain:layout paint}
+#bar::before{content:"";position:absolute;inset:0;border-radius:inherit;background:var(--field);opacity:0;transition:opacity .25s;pointer-events:none}
+#line{position:absolute;inset:34px 26px 8px;pointer-events:none;transition:opacity .9s cubic-bezier(.3,0,.3,1)}.hush #line{opacity:0}
+nav{position:absolute;top:6px;left:0;right:0;display:flex;justify-content:center;gap:4px;opacity:0;pointer-events:none;transition:opacity .2s}
+#bar:hover::before{opacity:.94}#bar:hover nav{opacity:1;pointer-events:auto}#bar:hover #line{opacity:1}
+nav button{width:30px;height:30px;padding:0;border:0;border-radius:50%;background:none;color:var(--ink);display:grid;place-items:center;transition:background .2s}nav button:hover{background:color-mix(in oklab,var(--ink) 16%,transparent)}nav button:focus-visible{outline:2px solid var(--ink)}
+nav svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.ln{position:absolute;left:0;right:0;bottom:0;height:100%;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;color:#fff;font:780 var(--fs,35px)/1.12 var(--say);font-stretch:108%;letter-spacing:-.03em;will-change:transform,opacity}
+.ln>span{max-width:100%}.ln.one>.ws{white-space:nowrap}.rd{margin-top:.28em;font-size:.5em;font-weight:580;font-stretch:100%;line-height:1.25;letter-spacing:0;text-shadow:0 0 2px #000b,0 1px 8px #000a}
+.w{display:inline-block;position:relative}.w u{display:block;text-decoration:none;color:#ffffff80;text-shadow:0 0 2px #000c,0 1px 4px #000a,0 3px 20px #0009}.still .w u{color:#fff}
+.w i{position:absolute;inset:-.12em -.55em -.2em -.12em;overflow:hidden;font-style:normal;-webkit-mask:linear-gradient(90deg,#000 calc(100% - .55em),#0000);mask:linear-gradient(90deg,#000 calc(100% - .55em),#0000)}
+.w b{display:block;padding:.12em .55em .2em .12em;font-weight:inherit;white-space:nowrap;text-align:left}

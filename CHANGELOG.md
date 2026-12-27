@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.7.2
+
+- Six new backgrounds: Mercury, Grooves, Strings, Ribbons, Paper and Paint. Each one takes its colors from the cover and brings it back behind the lyrics in its own way: rising out of liquid metal, printed on a turning record, drawn in fine threads, carried by wide bands, cut from paper or brushed in thick oil. Song changes, share cards, updates, the mini player and quick search follow the one you pick, and with Alun EQ on they move a little with the beat
+- Settings shows every background as a small picture, made from the song that's playing
+- Your month: a calm look back at the songs, the artist and the hour that made it. It opens from Your top and ends in a card you can share
+- Share cards that move. Choose Video in Share and get ten seconds of your background in motion with the lines lighting up, ready for a story
+- Record crate: flip through your albums like in a record shop. Pull one out and play it. It's next to Saved albums on Home
+- Room, Hall and Arena: every song sounds as if the band plays in front of you. Alun does this itself, in Alun EQ under Around you, and it's best on headphones
+- Alun EQ softens harsh moments on its own, and leaves drums and bass alone
+- Desktop lyrics: the line being sung floats over your other apps. Turn it on in Settings, and lock it to click through it
+- Japanese and Korean lyrics show how they sound, in Latin letters under each line
+- Rest view: leave the mouse alone while music plays, and the song fills the screen
+- Shortcuts are yours to change, and many can work from any app
+- The song title shows in the menu bar on a Mac, and the Windows taskbar has previous, play and next
+- Low tide: a mix of songs you used to play a lot and then forgot
+- The moon over the sea is tonight's moon, with its real phase
+- Smoother all over. Changing songs, opening the lyrics, the queue, Settings and every page drop far fewer frames, and it all looks the same as before
+- Fixes for the background. It stays when you go from Sea to another one and back quickly, the cover behind the lyrics no longer goes missing after you skip many songs in a row, and white covers no longer turn into hard stripes
+- The queue always plays the song you click, also in the moment it changes. Before, it could play another one or stop working
+- Long titles always fit in the Fraunces and New York fonts, and going straight back to your old font works
+- Shortcuts no longer trip over keys that some keyboards and input methods send without a name
+
 ## 0.7.1
 
 - Silk is about a quarter lighter to draw. A Mac froze while playing with 0.7.0, and heavy graphics work is the most likely reason. Silk also slows down while you work in another app

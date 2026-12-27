@@ -1,26 +1,8 @@
 const glideBy = t => { const s = t * t * (3 - 2 * t), o = 1 - (1 - t) ** 3; return s + (o - s) * t; };
 const LOOM = { half: 1.0246, reach: 1.72, dur: 1500 };
 const weave = (canvas, first, tell, apart) => {
-  const FRONT = `precision highp float;precision highp int;layout(std140) uniform Loom{vec4 uFr[3];vec4 uRing[3];vec4 uTone[20];vec4 uPh;vec4 uBed;vec4 uTouch;vec4 uKeys;vec4 uGeo;vec4 uDim;vec4 uSet;vec4 uCap;vec4 uMark;vec4 uWove;};
-#define uT uPh.w
-#define uHalf uGeo.xy
-#define uPan uGeo.zw
-#define uSize uDim.xy
-#define uRes uDim.zw
-#define uAmp uSet.x
-#define uTop uSet.y
-#define uLift uSet.z
-#define uCalm uSet.w
-#define uHigh uCap.x
-#define uLow uCap.y
-#define uHem uCap.z
-#define uSway uCap.w
-#define uKey uKeys.xyz
-float hs(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
-float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*f*(f*(f*6.-15.)+10.);return mix(mix(hs(i),hs(i+vec2(1,0)),f.x),mix(hs(i+vec2(0,1)),hs(i+1.),f.x),f.y);}
-float edge(vec2 p,int i){vec4 f=uFr[i];float a=dot(p,vec2(-f.y,f.x));return dot(p,f.xy)+.16*sin(a*1.35+uPh[i]*.7)+.09*sin(a*2.9-uPh[i]*.9+1.)-f.z;}`;
   const FOLD = `#version 300 es
-${FRONT}
+${LOOM_HEAD}
 out vec4 o;
 float cloth(vec2 p){float t=uT*.16;vec2 q=mat2(.82,.57,-.57,.82)*p;q+=.55*vec2(ns(q*.7+t),ns(q*.7+9.-t));float a=q.x*1.55+1.5*ns(q*vec2(.35,.75)+vec2(t*.9,3.))+t*1.1;float f=sin(a*2.1)*.5+.5;float h=pow(f,1.7)*.95;float b=q.x*3.7+q.y*.7+2.4*ns(q*vec2(.6,.5)-t*.7)-t;h+=.26*pow(sin(b)*.5+.5,2.2);h+=.1*sin(q.x*8.4+q.y*1.1+4.*ns(q*.8+t)+t*2.);h+=.35*ns(q*.5+t*.4);return h;}
 void main(){vec2 p=(gl_FragCoord.xy/uSize*2.-1.)*uHalf;float c=cloth(p+uPan),h=uAmp*c;
@@ -30,11 +12,11 @@ vec2 k=p-uTouch.xy;h-=uTouch.z*.13*exp(-dot(k,k)*7.);
 for(int i=0;i<3;i++)if(uFr[i].w>0.){float e=edge(p,i),a=dot(p,vec2(-uFr[i].y,uFr[i].x)),w=e>0.?.3:.46;h=mix(h,uFr[i].w*(.93+.07*sin(a*3.1+uT))+.1*uAmp*c,exp(-e*e/(w*w)));h+=uFr[i].w*.1*sin(e*11.+1.4*sin(a*1.7))*exp(-abs(e+.5)*2.6)*smoothstep(0.,-.3,e);}
 o=vec4(h);}`;
   const SLOPE = `#version 300 es
-${FRONT}
+${LOOM_HEAD}
 uniform highp sampler2D uZ;out vec4 o;
 void main(){ivec2 c=ivec2(gl_FragCoord.xy),m=ivec2(uSize)-1,a=max(c-1,0),b=min(c+1,m);vec2 e=vec2(b-a)*2.*uHalf/uSize;o=vec4(texelFetch(uZ,c,0).x,(texelFetch(uZ,ivec2(b.x,c.y),0).x-texelFetch(uZ,ivec2(a.x,c.y),0).x)/e.x,(texelFetch(uZ,ivec2(c.x,b.y),0).x-texelFetch(uZ,ivec2(c.x,a.y),0).x)/e.y,1.);}`;
   const SHADE = `#version 300 es
-${FRONT}
+${LOOM_HEAD}
 uniform sampler2D uH;out vec4 o;
 float Z(vec2 p){return textureLod(uH,p/uHalf*.5+.5,0.).x;}
 void main(){vec2 p=(gl_FragCoord.xy/vec2(textureSize(uH,0)/2)*2.-1.)*uHalf;float z=Z(p),s=1.,t=.02,ao=0.;vec3 P=vec3(p,z),L=normalize(vec3(uKey.xy,uKey.z*1.15));
@@ -42,7 +24,7 @@ for(int i=0;i<8;i++){t*=1.62;vec3 q=P+L*t;s=min(s,.5+(q.z-Z(q.xy))/(t*.34));}
 for(int i=0;i<5;i++){float a=float(i)*1.2566+.4;ao+=clamp((Z(p+vec2(cos(a),sin(a))*.13)-z)/.13,-.3,1.35);}
 o=vec4(smoothstep(0.,1.,s),mix(smoothstep(-.35,1.05,z/max(uAmp,.05)),clamp(1.-ao/5.,0.,1.25),.55),0.,1.);}`;
   const LOOK = `#version 300 es
-${FRONT}
+${LOOM_HEAD}
 out vec4 o;uniform sampler2D uH,uWa,uWb,uS;const float D=4.11,F=.2493;
 vec4 H(vec2 p){return textureLod(uH,p/uHalf*.5+.5,0.);}
 float box(vec2 p,float r,float c){vec2 q=abs(p)-r+c;return length(max(q,0.))+min(max(q.x,q.y),0.)-c;}
@@ -63,36 +45,47 @@ vec2 sc=gl_FragCoord.xy/uRes,vg=sc-.5;float lu=dot(c,vec3(.3,.59,.11)),le=dot(E,
 c=max(c,0.);float top=mix(uLow,uHigh,smoothstep(.54,.8,sc.y)),kn=top*.45,li=max(dot(c,vec3(.2126,.7152,.0722)),1e-4);if(li>kn)c*=(kn+(top-kn)*(1.-exp((kn-li)/(top-kn))))/li;c=mix(c,.8+(1.-exp(-(c-.8)*5.))*.2,step(.8,c));c=mix(c*12.92,1.055*pow(c,vec3(1./2.4))-.055,step(.0031308,c));c+=(hs(gl_FragCoord.xy+fract(uT))-.5)*.011;
 if(uHem<9.){hem+=(P.z-.2)*.07;float px=1./uRes.y,on=smoothstep(-px,px,hem),roll=clamp(hem/.011,0.,1.),lip=sin(roll*3.1416),seam=exp(-pow((hem-.0125)/.0022,2.)),stitch=smoothstep(.35,.5,abs(fract(at.x*uRes.x/uRes.y*46.)-.5))*exp(-pow((hem-.021)/.0011,2.));c=c*(1.-.38*seam)+c*lip*mix(.9,.12,uLift)*step(hem,.011);c=mix(c,c*mix(1.7,.8,uLift)+.03*(1.-uLift),stitch*.6);float dark=mix(.42,.3,uLift)*exp(min(hem,0.)*26.)*smoothstep(-.16,-.05,hem);vec3 gloom=pow(uTone[0].rgb,vec3(1./2.2))*mix(.25,.62,uLift);o=vec4(mix(gloom*dark,clamp(c,0.,1.),on),mix(dark,1.,on));return;}
 o=vec4(c,1.);}`;
-  const gl = canvas.getContext('webgl2', { alpha: !!first.sheet, antialias: false, depth: false, powerPreference: 'low-power' });
+  const craft = GROUNDS[first.kind], DEPTH = craft ? 0 : .3, gl = canvas.getContext('webgl2', { alpha: !!first.sheet, antialias: false, depth: false, powerPreference: 'low-power' });
   if (!gl || !gl.getExtension('EXT_color_buffer_float')) return tell('plain');
-  const VERT = '#version 300 es\nvoid main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0,1);}';
-  const build = frag => {
-    const p = gl.createProgram(); for (const [t, s] of [[gl.VERTEX_SHADER, VERT], [gl.FRAGMENT_SHADER, frag]]) { const h = gl.createShader(t); gl.shaderSource(h, s); gl.compileShader(h); gl.attachShader(p, h); }
+  gl.bindVertexArray(gl.createVertexArray()); const VERT = '#version 300 es\nvoid main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0,1);}';
+  const build = (frag, vert = VERT) => {
+    const p = gl.createProgram(); for (const [t, s] of [[gl.VERTEX_SHADER, vert], [gl.FRAGMENT_SHADER, frag]]) { const h = gl.createShader(t); gl.shaderSource(h, s); gl.compileShader(h); gl.attachShader(p, h); }
     gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw Error([...gl.getAttachedShaders(p)].map(h => gl.getShaderInfoLog(h)).join(''));
-    gl.uniformBlockBinding(p, gl.getUniformBlockIndex(p, 'Loom'), 0); gl.useProgram(p); ['uZ', 'uH', 'uWa', 'uWb', 'uS'].forEach((n, i) => { const at = gl.getUniformLocation(p, n); if (at) gl.uniform1i(at, Math.max(0, i - 1)); }); return p;
+    const own = gl.getUniformBlockIndex(p, 'Loom'); if (own < 9) gl.uniformBlockBinding(p, own, 0); gl.useProgram(p); ['uZ', 'uH', 'uWa', 'uWb', 'uS'].forEach((n, i) => { const at = gl.getUniformLocation(p, n); if (at) gl.uniform1i(at, Math.max(0, i - 1)); }); return p;
   };
-  let fold, bend, shade, look; try { fold = build(FOLD); bend = build(SLOPE); shade = build(SHADE); look = build(LOOK); } catch (e) { console.error(e); return tell('plain'); }
-  const data = new Float32Array(144), block = gl.createBuffer(); gl.bindBufferBase(gl.UNIFORM_BUFFER, 0, block); gl.bufferData(gl.UNIFORM_BUFFER, data.byteLength, gl.DYNAMIC_DRAW);
-  gl.bindVertexArray(gl.createVertexArray()); const hf = gl.createFramebuffer(), mf = gl.createFramebuffer(), sf = gl.createFramebuffer(); let high, map, dim, mw = 0, mh = 0;
-  const plane = (old, to, w, h, kind, how) => { if (old) gl.deleteTexture(old); const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, kind, w, h); for (const f of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, f, how); for (const f of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, f, gl.CLAMP_TO_EDGE); gl.bindFramebuffer(gl.FRAMEBUFFER, to); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); return t; };
+  const kit = { gl,
+    prog(pre, frag, vert) {
+      if (frag == null) [pre, frag] = ['', pre]; const head = `#version 300 es\n${pre}`, p = build(`${head}${GROUNDS.head}out vec4 o;\n${frag}`, vert && `${head}#define VERT\n${GROUNDS.head}${vert}`), at = {}; gl.uniform1i(gl.getUniformLocation(p, 'uWa'), 6); gl.uniform1i(gl.getUniformLocation(p, 'uWb'), 7); return { p, at: n => at[n] ??= gl.getUniformLocation(p, n) };
+    },
+    tex(w, h, kind = gl.RGBA16F, how = gl.LINEAR, wrap = gl.CLAMP_TO_EDGE) { const f = gl.createFramebuffer(); gl.activeTexture(gl.TEXTURE0); return { t: plane(null, f, w, h, kind, how, wrap), f, w, h }; },
+    drop(t) { if (t) { gl.deleteTexture(t.t); gl.deleteFramebuffer(t.f); } },
+    use(p, to, maps = {}, nums = {}) { gl.useProgram(p.p); gl.bindFramebuffer(gl.FRAMEBUFFER, to ? to.f : null); const w = to ? to.w : canvas.width, h = to ? to.h : canvas.height; gl.viewport(0, 0, w, h); gl.uniform2f(p.at('uAt'), w, h); let i = 0; for (const n in maps) { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, maps[n].t); gl.uniform1i(p.at(n), i++); } for (const n in nums) { const v = [].concat(nums[n]); gl[`uniform${v.length}f`](p.at(n), ...v); } },
+    pass(...a) { kit.use(...a); gl.drawArrays(gl.TRIANGLES, 0, 3); },
+    get wide() { return Math.max(canvas.width, canvas.height); }, box(big) { const r = canvas.width / canvas.height; return r > 1 ? [big, Math.max(2, Math.round(big / r))] : [Math.max(2, Math.round(big * r)), big]; },
+  };
+  const data = new Float32Array(148), block = gl.createBuffer(); gl.bindBufferBase(gl.UNIFORM_BUFFER, 0, block); gl.bufferData(gl.UNIFORM_BUFFER, data.byteLength, gl.DYNAMIC_DRAW);
+  const hf = gl.createFramebuffer(), mf = gl.createFramebuffer(), sf = gl.createFramebuffer(); let high, map, dim, mw = 0, mh = 0;
+  const plane = (old, to, w, h, kind, how, wrap = gl.CLAMP_TO_EDGE) => { if (old) gl.deleteTexture(old); const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, kind, w, h); for (const f of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, f, how); for (const f of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, f, wrap); gl.bindFramebuffer(gl.FRAMEBUFFER, to); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); return t; };
+  let fold, bend, shade, look, ground; try { if (craft) ground = craft.make(kit); else { fold = build(FOLD); bend = build(SLOPE); shade = build(SHADE); look = build(LOOK); } } catch (e) { console.error(e); return tell('plain'); }
   const mix = (a, b, t) => a + (b - a) * t, clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), near = (a, b, dt, by) => a + (b - a) * (1 - Math.exp(-dt / by));
   let W = first.w, HH = first.h, dots = first.dots, quiet = first.quiet, asleep = first.asleep, held = false, away = false, time = 40, last = 0, raf = 0, due = 0, drawn = 0, shown = 0, up = false;
   const EASY = ['calm', 'amp', 'lift', 'high', 'low', 'weave', 'bed'], FAST = 1000 / 120, FLOOR = .45, FULL = 1; let scale = FULL, slow = 1, until = 3, costs = [], easy = 0, wait = 1, busy = 0;
   const base = Float32Array.from(first.tones), aim = Float32Array.from(first.tones), fronts = [], rings = [], view = { calm: first.calm, amp: first.amp, pace: first.pace, lift: first.lift, high: first.high, low: first.low, weave: first.weave || 0, bed: 0 }, want = { ...view }, bed = [0, 0, .3];
+  let spin = first.spin || 0, kick = 0, fitted = ''; const music = { low: 0, high: 0, toLow: 0, toHigh: 0 };
   const none = gl.createTexture(), marks = new Map(); gl.bindTexture(gl.TEXTURE_2D, none); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
   let mark = first.mark ?? null, wasMark = null, hem = first.sheet ? first.hem ?? -.3 : 9, sway = 0; const born = k => { const m = marks.get(k); return m ? quiet ? 1 : clamp((performance.now() - m.at) / 900) : 0; };
   const touch = { x: 0, y: 0, z: 0, to: 0, tx: 0, ty: 0 }, light = { x: 0, y: 0 };
   const world = (x, y, z = 0) => { const v = (4.11 - z) * .2493; return [(x / W * 2 - 1) * W / HH * v, (1 - y / HH * 2) * v]; };
   const size = () => {
     const s = Math.min(scale, dots), w = Math.max(2, Math.round(W * s)), h = Math.max(2, Math.round(HH * s)); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
-    const r = W / HH, big = clamp(Math.round(Math.max(w, h) / 3), 512, 1024), nw = r > 1 ? big : Math.round(big * r), nh = r > 1 ? Math.round(big / r) : big; if (nw !== mw || nh !== mh) { mw = nw; mh = nh; high = plane(high, hf, mw, mh, gl.R32F, gl.NEAREST); map = plane(map, mf, mw, mh, gl.RGBA16F, gl.LINEAR); dim = plane(dim, sf, mw >> 1, mh >> 1, gl.RG16F, gl.LINEAR); }
+    if (craft) { mw = w; mh = h; if (fitted !== w + 'x' + h) { fitted = w + 'x' + h; ground.size?.(); } return; } const r = W / HH, big = clamp(Math.round(Math.max(w, h) / 3), 512, 1024), nw = r > 1 ? big : Math.round(big * r), nh = r > 1 ? Math.round(big / r) : big; if (nw !== mw || nh !== mh) { mw = nw; mh = nh; high = plane(high, hf, mw, mh, gl.R32F, gl.NEAREST); map = plane(map, mf, mw, mh, gl.RGBA16F, gl.LINEAR); dim = plane(dim, sf, mw >> 1, mh >> 1, gl.RG16F, gl.LINEAR); }
   };
   const pace = () => FAST * (away || want.pace < .4 && view.pace < .4 ? 2 : 1);
   const sync = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
   const weigh = cost => {
     costs.push(cost); if (costs.length < 3) { until = 1; return; } const real = Math.min(...costs), room = pace() * slow; costs = []; until = Math.round(5000 / room);
     const next = goal => clamp(scale * Math.sqrt(goal / real), FLOOR, FULL);
-    if (real > room * .6) { easy = 0; if (slow < 2) slow = 2; else if (scale > FLOOR) scale = next(room * .4); else slow = 4; wait = Math.min(30, wait * 2); size(); }
+    if (real > room * .6) { easy = 0; if (craft && slow < 2 && scale > .72) scale = Math.max(.72, next(room * .42)); else if (slow < 2) slow = 2; else if (scale > FLOOR) scale = next(room * .4); else slow = 4; wait = Math.min(30, wait * 2); size(); }
     else if (real < room * .24 && ++easy > wait) { easy = 0; if (slow > 2) slow = 2; else if (scale < FULL) { scale = Math.min(FULL, scale * 1.2); size(); } else if (slow > 1) slow = 1; }
     tell('info', { shown, scale, slow, cost: real, time });
   };
@@ -102,81 +95,107 @@ o=vec4(c,1.);}`;
     const dt = Math.min(60, now - last || 16), test = --until <= 0; last = now; let from = 0; if (test) { sync(); from = performance.now(); }
     const g = quiet ? 1e9 : dt; for (const k of EASY) view[k] = near(view[k], want[k], g, k === 'bed' ? 170 : 300); view.pace = near(view.pace, want.pace, g, 900); if (first.sheet) time = 40 + Date.now() % 36e5 / 1700; else if (!quiet) time += dt / 1000 * view.pace;
     for (let i = 0; i < 15; i++) base[i] = near(base[i], aim[i], g, 240);
-    touch.x = near(touch.x, touch.tx, g, 110); touch.y = near(touch.y, touch.ty, g, 110); touch.z = near(touch.z, touch.to, g, 320); touch.to *= Math.exp(-dt / 700); light.x = near(light.x, touch.tx * .1, g, 500); light.y = near(light.y, touch.ty * .1, g, 500);
+    touch.x = near(touch.x, touch.tx, g, 110); touch.y = near(touch.y, touch.ty, g, 110); touch.z = near(touch.z, touch.to, g, 320); touch.to *= Math.exp(-dt / 700); light.x = near(light.x, touch.tx * .1, g, 500); light.y = near(light.y, touch.ty * .1, g, 500); if (craft) { for (const [k, to] of [['low', music.toLow], ['high', music.toHigh]]) { music[k] = quiet ? 0 : near(music[k], to, dt, to > music[k] ? 40 : 240); } music.toLow *= Math.exp(-dt / 160); music.toHigh *= Math.exp(-dt / 160); kick *= Math.exp(-dt / 520); if (!quiet) spin = (spin + dt / 1000 * (.42 * clamp((view.pace - .35) / .65) + kick)) % (Math.PI * 200); }
     const wall = performance.timeOrigin + now, fr = new Float32Array(12), ph = new Float32Array(3), tones = new Float32Array(60); let top = 0;
     for (let i = fronts.length; i--;) if (fronts[i].at + fronts[i].dur < wall || quiet) { const f = fronts[i]; fronts.splice(0, i + 1); base.set(f.tones); aim.set(f.tones); wasMark = f.mark; if (!fronts.length) mark = f.mark; break; }
     tones.set(base); for (let i = 0; i < 3; i++) { const f = fronts[i], o = i * 4; if (!f) { fr.set([0, 1, -99, 0], o); tones.set(base, 15 + i * 15); continue; } const k = clamp((wall - f.at) / f.dur), z = LOOM.reach * (2 * glideBy(k) - 1), lift = f.high * Math.sin(Math.min(1, k * 1.04) * Math.PI) ** .35; fr.set([0, f.way, z, k > 0 && k < 1 ? lift : 0], o); ph[i] = f.phase + (wall - f.at) / 1000; tones.set(f.tones, 15 + i * 15); top = Math.max(top, fr[o + 3]); }
     const rg = new Float32Array(12); for (let i = rings.length; i--;) { const r = rings[i]; r.age += dt / 1000; if (r.age > 2.4) rings.splice(i, 1); } rings.slice(-3).forEach((r, i) => rg.set([r.x, r.y, .05 + r.age * 1.2, .075 * Math.exp(-r.age * 1.8) * Math.min(1, r.age * 9)], i * 4));
-    const ratio = W / HH, key = [-.55 + .07 * Math.sin(time * .35) + light.x, .62 + light.y, .62], kl = Math.hypot(...key), wide = Math.max(W * .74, HH * 1.12), [mx, my] = world(W * 1.07 - wide / 2, HH * .46, .1), one = fronts.length ? wasMark : mark, two = fronts.length ? fronts.at(-1).mark : mark;
+    const ratio = W / HH, key = [-.55 + .07 * Math.sin(time * .35) + light.x, .62 + light.y, .62], kl = Math.hypot(...key), wide = Math.max(W * .74, HH * 1.12), [mx, my] = world(W * 1.07 - wide / 2, HH * .46, DEPTH / 3), one = fronts.length ? wasMark : mark, two = fronts.length ? fronts.at(-1).mark : mark;
     data.set(fr, 0); data.set(rg, 12); for (let i = 0; i < 20; i++) data.set(tones.subarray(i * 3, i * 3 + 3), 24 + i * 4);
-    data.set([...ph, time, ...bed, view.bed > .004 ? view.bed : 0, touch.x, touch.y, quiet ? 0 : touch.z, 0, ...key.map(v => v / kl), 0, ratio * 1.12 + .12, 1.18, time * .03, time * .012 - (first.sheet ? hem * 2.05 : 0), mw, mh, canvas.width, canvas.height, view.amp, .18 + view.amp * 1.75 + top * 1.15, view.lift, view.calm, view.high, view.low, hem, sway, mx, my, wide / HH * (4.11 - .1) * .2493, 0, view.weave > .004 && (born(one) || born(two)) ? view.weave : 0, born(one), born(two), fronts.length], 104);
+    data.set([...ph, time, ...bed, view.bed > .004 ? view.bed : 0, touch.x, touch.y, quiet ? 0 : touch.z, 0, ...key.map(v => v / kl), light.x, ratio * 1.12 + .12, 1.18, time * .03, time * .012 - (first.sheet ? hem * 2.05 : 0), mw, mh, canvas.width, canvas.height, view.amp, .18 + view.amp * 1.75 + top * 1.15, view.lift, view.calm, view.high, view.low, hem, sway, mx, my, wide / HH * (4.11 - DEPTH / 3) * .2493, 0, view.weave > .004 && (born(one) || born(two)) ? view.weave : 0, born(one), born(two), fronts.length, spin, music.low, music.high, 0], 104);
     gl.bufferSubData(gl.UNIFORM_BUFFER, 0, data);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, hf); gl.viewport(0, 0, mw, mh); gl.useProgram(fold); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    if (craft) { gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, marks.get(one)?.t || none); gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, marks.get(two)?.t || none); kit.pair = [marks.get(one)?.t || none, marks.get(two)?.t || none]; ground.draw(view.weave > .004); }
+    else { gl.bindFramebuffer(gl.FRAMEBUFFER, hf); gl.viewport(0, 0, mw, mh); gl.useProgram(fold); gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.bindFramebuffer(gl.FRAMEBUFFER, mf); gl.useProgram(bend); gl.bindTexture(gl.TEXTURE_2D, high); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindTexture(gl.TEXTURE_2D, map);
     gl.bindFramebuffer(gl.FRAMEBUFFER, sf); gl.viewport(0, 0, mw >> 1, mh >> 1); gl.useProgram(shade); gl.drawArrays(gl.TRIANGLES, 0, 3);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, canvas.width, canvas.height); gl.useProgram(look); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, dim); gl.activeTexture(gl.TEXTURE0); if (view.weave > .004) { gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, marks.get(one)?.t || none); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, marks.get(two)?.t || none); gl.activeTexture(gl.TEXTURE0); } gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, canvas.width, canvas.height); gl.useProgram(look); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, dim); gl.activeTexture(gl.TEXTURE0); if (view.weave > .004) { gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, marks.get(one)?.t || none); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, marks.get(two)?.t || none); gl.activeTexture(gl.TEXTURE0); } gl.drawArrays(gl.TRIANGLES, 0, 3); }
     shown++; if (!up) { up = true; tell('up'); } if (test) { sync(); const done = performance.now(); sync(); weigh(Math.max(.1, done - from - (performance.now() - done))); }
   };
-  const settled = () => first.sheet && hem < -.24 && shown > 1 || quiet && EASY.every(k => Math.abs(view[k] - want[k]) < .001) && base.every((v, i) => Math.abs(v - aim[i]) < 1e-4) && !fronts.length;
+  const settled = () => (first.sheet && hem < -.24 && shown > 1 || quiet && EASY.every(k => Math.abs(view[k] - want[k]) < .001) && base.every((v, i) => Math.abs(v - aim[i]) < 1e-4) && !fronts.length && kick < .01);
   const again = () => { raf = 0; if (held || asleep || settled()) return; if (!apart) { raf = requestAnimationFrame(draw); return; } const step = busy > due || quiet ? FAST : pace() * slow; due += step; raf = setTimeout(tick, Math.max(0, due - performance.now())); };
   const tick = () => { const now = performance.now(); if (now - due > 40) due = now; draw(due); };
   const wake = (soon = 0) => { if (soon) busy = Math.max(busy, performance.now() + soon); if (held || asleep) return; if (raf && !(soon && apart)) return; if (raf) clearTimeout(raf); last ||= performance.now(); if (!raf) last = performance.now(); due = performance.now(); raf = apart ? setTimeout(tick) : requestAnimationFrame(draw); };
-  canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); held = true; tell('lost'); });
+  let ended = false; canvas.addEventListener('webglcontextlost', e => { if (ended) return; e.preventDefault(); held = true; tell('lost'); });
   size(); wake();
   return {
     size: (w, h, d) => { W = w; HH = h; dots = d; size(); wake(400); }, quiet: v => { quiet = v; wake(400); }, away: v => { away = v; }, asleep: v => { asleep = v; if (v && raf) { apart ? clearTimeout(raf) : cancelAnimationFrame(raf); raf = 0; } wake(); },
     dye: (tones, lift, key) => { want.lift = lift; fronts.length = 0; aim.set(tones); mark = key; wake(500); },
-    mark: (key, px, n) => { if (marks.has(key)) return; const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.SRGB8_ALPHA8, n, n, 0, gl.RGBA, gl.UNSIGNED_BYTE, px); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); for (const w of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, w, gl.CLAMP_TO_EDGE); marks.set(key, { t, at: performance.now() }); while (marks.size > 4) { const [old, m] = marks.entries().next().value; gl.deleteTexture(m.t); marks.delete(old); } wake(1000); }, view: o => { Object.assign(want, o); wake(700); },
-    wave: (tones, lift, way, at, dur, phase, key) => { want.lift = lift; if (!fronts.length) wasMark = mark; if (fronts.length === 3) { const f = fronts.shift(); base.set(f.tones); aim.set(f.tones); } fronts.push({ tones: Float32Array.from(tones), way, at, dur, phase, mark: key, high: .82 }); wake(dur + 400); },
-    bed: (x, y, w) => { if (w) { const [a, b] = world(x, y, .3); bed.splice(0, 3, a, b, w / HH * (4.11 - .3) * .2493); want.bed = 1; } else want.bed = 0; wake(900); },
-    move: (x, y) => { const [a, b] = world(x, y), d = Math.hypot(a - touch.tx, b - touch.ty); touch.tx = a; touch.ty = b; touch.to = Math.min(.8, touch.to + d * .9); wake(500); }, ripple: (x, y) => { const [a, b] = world(x, y); rings.push({ x: a, y: b, age: 0 }); if (rings.length > 3) rings.shift(); wake(1600); },
-    shoot: o => { W = o.w; HH = o.h; Object.assign(view, { bed: 0, weave: 0 }, o.view); Object.assign(want, view); base.set(o.tones); aim.set(o.tones); time = o.time; quiet = true; scale = FULL; until = 1e9; drawn = -1e9; size(); frame(performance.now()); return canvas; },
-    hem: (at, by) => { hem = at; sway = by; wake(200); },
-    end: () => { held = true; clearTimeout(raf); gl.getExtension('WEBGL_lose_context')?.loseContext(); },
+    mark: (key, px, n) => { if (marks.has(key)) return; const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.SRGB8_ALPHA8, n, n, 0, gl.RGBA, gl.UNSIGNED_BYTE, px); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); for (const w of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, w, gl.CLAMP_TO_EDGE); marks.set(key, { t, at: performance.now() }); for (const [old, m] of [...marks]) { if (marks.size < 5) break; if ([key, mark, wasMark, ...fronts.map(f => f.mark)].includes(old)) continue; gl.deleteTexture(m.t); marks.delete(old); tell('gone', old); } wake(1000); }, view: o => { Object.assign(want, o); wake(700); },
+    wave: (tones, lift, way, at, dur, phase, key) => { want.lift = lift; if (!quiet) kick = 4.6; if (!fronts.length) wasMark = mark; if (fronts.length === 3) { const f = fronts.shift(); base.set(f.tones); aim.set(f.tones); } fronts.push({ tones: Float32Array.from(tones), way, at, dur, phase, mark: key, high: .82 }); wake(dur + 400); },
+    bed: (x, y, w) => { if (w) { const [a, b] = world(x, y, DEPTH); bed.splice(0, 3, a, b, w / HH * (4.11 - DEPTH) * .2493); want.bed = 1; } else want.bed = 0; wake(900); },
+    move: (x, y) => { const [a, b] = world(x, y), d = Math.hypot(a - touch.tx, b - touch.ty); touch.tx = a; touch.ty = b; touch.to = Math.min(.8, touch.to + d * .9); wake(500); }, ripple: (x, y) => { const [a, b] = world(x, y); rings.push({ x: a, y: b, age: 0 }); if (rings.length > 3) rings.shift(); kick = Math.max(kick, 1.4); wake(1600); },
+    shoot: o => { W = o.w; HH = o.h; Object.assign(view, { bed: 0, weave: 0 }, o.view); Object.assign(want, view); base.set(o.tones); aim.set(o.tones); time = o.time; spin = o.time * .42; quiet = true; scale = FULL; until = 1e9; drawn = -1e9; size(); frame(performance.now()); return canvas; },
+    trust: ms => { costs = []; until = Math.max(until, Math.round(ms / FAST)); }, beat: (low, high) => { music.toLow = low; music.toHigh = high; }, hem: (at, by) => { hem = at; sway = by; wake(200); },
+    end: () => { ended = held = true; clearTimeout(raf); gl.getExtension('WEBGL_lose_context')?.loseContext(); },
   };
 };
+const snap = (canvas, o, apart) => { const loom = weave(canvas, { ...o, dots: 1, quiet: true, asleep: true, pace: 0 }, () => {}, apart); if (!loom) return null; if (o.plate) loom.mark('m', new Uint8Array(o.plate[0].buffer), o.plate[1]); loom.shoot(o); return [canvas, loom.end]; };
 const silk = typeof document === 'undefined' ? null : (() => {
-  const file = document.currentScript.src, root = document.documentElement, copies = /AppleWebKit/.test(navigator.userAgent) && !/Chrome\/|Chromium/.test(navigator.userAgent); let canvas = null, port = null, end = null, queue = [], worn = '', tones = null, lift = 0, rested = '', mood = null, born = 0, info = {};
+  const file = document.currentScript.src, root = document.documentElement, copies = /AppleWebKit/.test(navigator.userAgent) && !/Chrome\/|Chromium/.test(navigator.userAgent); let canvas = null, port = null, end = null, queue = [], worn = '', tones = null, lift = 0, rested = '', mood = null, born = 0, info = {}, worn0 = '';
   const lin = (l, c, h) => { const a = c * Math.cos(h * Math.PI / 180), b = c * Math.sin(h * Math.PI / 180), L = (l + .3963377774 * a + .2158037573 * b) ** 3, M = (l - .1055613458 * a - .0638541728 * b) ** 3, N = (l - .0894841775 * a - 1.291485548 * b) ** 3; return [4.0767416621 * L - 3.3077115913 * M + .2309699292 * N, -1.2684380046 * L + 2.6097574011 * M - .3413193965 * N, -.0041960863 * L - .7034186147 * M + 1.707614701 * N].map(v => Math.max(0, v)); };
   const beside = (a, b, most) => ({ ...b, h: a.h + Math.max(-most, Math.min(most, (b.h - a.h + 540) % 360 - 180)) });
-  function vivid(c) { const a = c.star || { c: c.c, h: c.h }, b = beside(a, c.side || a, 35), o = (l, q, m) => lin(l, Math.min(m, q.c * 1.7), q.h); return [o(.36, a, .12), o(.6, a, .18), o(.64, b, .17), o(.95, b, .05), o(.56, a, .16)].flat(); }
-  let booth = null, resting = 0; const prints = new Map();
+  function vivid(c, kind) { const a = c.star || { c: c.c, h: c.h }, b = beside(a, c.side || a, 35), o = (l, q, m) => lin(l, Math.min(m, q.c * 1.7), q.h); return (GROUNDS[kind] ? [o(.36, a, .13), o(.61, a, .2), o(.67, b, .19), o(.88, b, .11), o(.55, a, .17)] : [o(.36, a, .12), o(.6, a, .18), o(.64, b, .17), o(.95, b, .05), o(.56, a, .16)]).flat(); }
+  let booth = null, made = '', resting = 0; const prints = new Map();
   const clear = () => { if (window.afloat) return resting = setTimeout(clear, 40000); booth?.end(); booth = null; prints.clear(); };
-  function shoot(c, tone, w, h, scale = 1) {
-    const day = tone === 'day', dim = tone === 'dim', W = Math.round(w * scale), H = Math.round(h * scale), key = [keyOf(c, day), tone, W, H].join(), had = prints.get(key); clearTimeout(resting); resting = setTimeout(clear, 40000); if (had) return had;
-    booth ??= weave(document.createElement('canvas'), { w: W, h: H, dots: 1, quiet: true, asleep: true, tones: new Float32Array(15), lift: 0, calm: 0, amp: .4, pace: 0, high: 4, low: 4 }, () => {}, false); if (!booth) return null;
-    const out = document.createElement('canvas'), high = day ? 4 : tone === 'bold' ? .42 : dim ? .1 : .3, low = day ? 4 : tone === 'bold' ? .3 : dim ? .09 : .13; out.width = W; out.height = H; out.getContext('2d').drawImage(booth.shoot({ w: W, h: H, tones: tone === 'bold' ? vivid(c) : dyes(c, day), time: 61.5 + w / h * 3, view: { calm: dim ? .16 : day ? .06 : .02, amp: .42, lift: day ? 1 : tone === 'bold' ? .3 : 0, high, low } }), 0, 0);
+  const kindNow = () => GROUNDS[SET.ground]?.make ? SET.ground : 'silk';
+  function shoot(c, tone, w, h, scale = 1, kind = kindNow(), ease = 0) {
+    const day = tone === 'day', W = Math.round(w * scale), H = Math.round(h * scale), key = [keyOf(c, day), tone, W, H, kind, ease].join(), had = prints.get(key); clearTimeout(resting); resting = setTimeout(clear, 40000); if (had) return had;
+    if (made !== kind) { booth?.end(); booth = null; made = kind; } booth ??= weave(document.createElement('canvas'), { kind, w: W, h: H, dots: 1, quiet: true, asleep: true, tones: new Float32Array(15), lift: 0, calm: 0, amp: .4, pace: 0, high: 4, low: 4 }, () => {}, false); if (!booth) return null;
+    const out = document.createElement('canvas'); out.width = W; out.height = H; out.getContext('2d').drawImage(booth.shoot({ w: W, h: H, tones: tone === 'bold' ? vivid(c, kind) : dyes(c, day, kind), time: 61.5 + w / h * 3, view: booked(tone, kind, ease) }), 0, 0);
     prints.set(key, out); if (prints.size > 14) prints.delete(prints.keys().next().value); return out;
   }
-  function dyes(c, day) {
+  function film(c, tone, w, h, ease = 0) {
+    const kind = kindNow(), day = tone === 'day', loom = weave(document.createElement('canvas'), { kind, w: 270, h: 480, dots: 1, quiet: true, asleep: true, tones: new Float32Array(15), lift: 0, calm: 0, amp: .4, pace: 0, high: 4, low: 4 }, () => {}, false); if (!loom) return null;
+    const o = { tones: tone === 'bold' ? vivid(c, kind) : dyes(c, day, kind), view: booked(tone, kind, ease) }; return { fit: k => Object.assign(o, { w: Math.round(w * k), h: Math.round(h * k) }), at: t => loom.shoot({ ...o, time: 61.5 + w / h * 3 + t * 1.15 }), end: loom.end };
+  }
+  const booked = (tone, kind, ease = 0) => { const day = tone === 'day', dim = tone === 'dim', hush = GROUNDS[kind] ? Math.max(ease, GROUNDS[kind].hush * (dim || day ? .9 : .5)) : 0, soften = v => v + (1 - v) * hush; return { calm: soften(dim ? .16 : day ? .06 : .02), amp: .42, lift: day ? 1 : tone === 'bold' ? GROUNDS[kind] ? .08 : .3 : 0, high: day ? 4 : tone === 'bold' ? .42 : dim ? .1 : .3, low: day ? 4 : tone === 'bold' ? .3 : dim ? .09 : .13 }; };
+  function dip(c, day) {
+    const flat = { c: c.c, h: c.h }, p = c.star || flat, q = c.side || { ...flat, h: c.h2 }, [a, z] = q.c > p.c * 1.25 ? [q, p] : [p, q], apart = Math.abs((z.h - a.h + 540) % 360 - 180), b = apart > 96 ? { h: z.h, c: Math.min(Math.max(z.c, a.c * .5), a.c) * .82 } : { ...beside(a, z, 58), c: Math.max(z.c, a.c * .72) }, full = Math.min(1, a.c / .06), warm = h => { const d = (h + 360) % 360; return d > 72 && d < 118 ? 72 + (d - 72) * .22 : d > 118 && d < 132 ? 82 + (d - 118) * 3.6 : d; }, o = (l, s, k, top) => lin(l, Math.min(top, s.c * k * full), warm(s.h));
+    return (day ? [o(.72, a, 1.15, .12), o(.86, a, 1.1, .11), o(.89, b, 1.1, .1), o(.985, b, .3, .02), o(.925, a, .7, .055)] : [o(.17, a, 1.05, .08), o(.45, a, 1.5, .18), o(.54, b, 1.45, .175), o(.88, b, 1.05, .12), o(.235, a, 1, .085)]).flat();
+  }
+  function dyes(c, day, kind = kindNow()) {
+    if (kind !== 'silk') return dip(c, day);
     const flat = { l: day ? .85 : .3, c: c.c, h: c.h }, one = c.base || flat, star = c.star || flat, side = beside(star, c.side || { ...flat, h: c.h2 }, 75), o = (l, s, k, top) => lin(l, Math.min(top, s.c * k * (!day && s.h > 55 && s.h < 125 ? .55 : 1)), s.h), dim = .2 + Math.min(.6, one.l) * .1, rich = Math.min(1, Math.max(star.c, side.c * .7) / .07) * .13;
     return (day ? [o(.75, star, .95, .1), o(.895, star, .72, .08), o(.905, side, .82, .09), o(.995, one, .15, .01), o(.925, one, .55, .055)] : [o(.16, star, .85, .06), o(.3 + rich, star, 1.12, .155), o(.34 + rich, side, 1.12, .155), o(.88, side, .8, .1), o(dim, one, .85, .08)]).flat();
   }
-  const send = (...m) => port ? port(m) : queue.push(m), measure = () => [innerWidth, innerHeight, devicePixelRatio || 1], room = () => { const day = isDay(), bare = $('.app').classList.contains('wordless'), [calmly, amp, high, low, woven] = S.stage ? S.sing ? [day ? .19 : .14, .38, .15, .12, bare ? .75 : .3] : [day ? .06 : 0, .42, .36, .12, .5] : [day ? .4 : .24, .33, .085, .08, 0]; return { calm: calmly, amp, high: day ? 4 : high, low: day ? 4 : low, weave: woven }; }, feel = () => ({ ...room(), pace: S.playing ? 1 : .35 });
-  const first = () => { const [w, h, dots] = measure(); return { w, h, dots, quiet: calm.matches, asleep: document.hidden, tones, lift, mark: worn, ...feel() }; };
+  const send = (...m) => port ? port(m) : queue.push(m), measure = () => [innerWidth, innerHeight, devicePixelRatio || 1], room = () => {
+    const day = isDay(), bare = $('.app').classList.contains('wordless'), made = GROUNDS[kindNow()], [calmly, amp, high, low, woven] = S.stage ? S.sing ? [day ? .19 : .14, .38, .15, .12, bare ? .75 : .3] : [day ? .06 : 0, .42, .36, made ? .24 : .12, .5] : [day ? .4 : .24, .33, .085, .08, 0], hush = made ? made.hush * (S.stage ? S.sing ? .5 : 0 : 1) : 0;
+    return { calm: calmly + (1 - calmly) * hush, amp, high: day ? 4 : high, low: day ? 4 : low, weave: made && woven ? made.art[S.sing ? bare ? 1 : 0 : 2] : woven };
+  }, feel = () => ({ ...room(), pace: S.playing ? 1 : .35 });
+  const first = () => { const [w, h, dots] = measure(); return { kind: worn0 = kindNow(), w, h, dots, quiet: calm.matches, asleep: document.hidden, tones, lift, mark: worn, ...feel() }; };
   const open = (go, off) => { port = go; end = off; queue.splice(0).forEach(m => port(m)); };
   function hear(k, v) {
-    if (k === 'info') info = v; if (k === 'up' && canvas) { root.classList.add('woven'); canvas.animate([{ opacity: 0 }, { opacity: 1 }], { duration: calm.matches ? 1 : 700, easing: 'ease-out', fill: 'backwards' }); }
+    if (k === 'info') info = v; if (k === 'gone') stitched.delete(v); if (k === 'up' && canvas) { root.classList.add('woven'); canvas.animate([{ opacity: 0 }, { opacity: 1 }], { duration: calm.matches ? 1 : 700, easing: 'ease-out', fill: 'backwards' }); }
     if (k === 'lost' && canvas) { const again = performance.now() - born > 20000; shut(); again ? open0() : hear('plain'); }
-    if (k === 'plain') { shut(); SET.ground = 'sea'; dress(); toast('This computer can’t draw silk, so Alun keeps the sea'); }
+    if (k === 'plain') { shut(); SET.ground = 'sea'; dress(); toast('This computer can’t draw that background, so Alun keeps the sea'); }
   }
-  const here = c => { const loom = weave(c, first(), hear, false); if (loom) open(([k, ...v]) => loom[k](...v), () => loom.end()); };
+  const here = c => { const loom = weave(c, first(), (...m) => canvas === c && hear(...m), false); if (loom) open(([k, ...v]) => loom[k](...v), () => loom.end()); };
   function open0() {
     canvas = document.createElement('canvas'); canvas.className = 'silk'; $('.seas').append(canvas); born = performance.now(); const c = canvas, mine = () => canvas === c;
     if (copies || !window.Worker || !window.OffscreenCanvas || !c.transferControlToOffscreen) return here(c);
     const w = new Worker(file), local = () => { clearTimeout(late); w.terminate(); if (mine() && !port) here(c); }, late = setTimeout(local, 5000); end = () => { clearTimeout(late); w.terminate(); };
     w.onerror = local; w.onmessage = ({ data: [k, v] }) => { if (!mine()) return; if (k !== 'able') return hear(k, v); if (!v) return local(); clearTimeout(late); const o = c.transferControlToOffscreen(); w.postMessage(['canvas', o, first()], [o]); open(m => w.postMessage(m), () => { w.postMessage(['end']); setTimeout(() => w.terminate(), 200); }); };
   }
-  function shut() { root.classList.remove('woven'); end?.(); port = end = null; queue = []; rested = ''; mood = null; stitched.clear(); canvas?.remove(); canvas = null; }
+  function shut() { leaving = null; root.classList.remove('woven'); end?.(); port = end = null; queue = []; rested = ''; mood = null; stitched.clear(); canvas?.remove(); canvas = null; }
   const stitched = new Set();
+  const weft = c => { const px = c.ink.getContext('2d').getImageData(0, 0, ETCH, ETCH).data; for (let i = 0; i < c.deep.length; i++) px[i * 4 + 3] = c.deep[i] * 255; return px; };
+  let print = null; const proof = c => print?.c === c && print.hd === c.hd ? print.made : (print = { c, hd: c.hd, made: develop(c) }).made;
+  async function develop(c, n = 512) {
+    const paper = m => Object.assign(document.createElement('canvas'), { width: m, height: m }).getContext('2d', { willReadFrequently: true }), veil = paper(ETCH), wide = paper(n), full = paper(n), img = new Image(), soft = veil.createImageData(ETCH, ETCH); for (let i = 0; i < c.deep.length; i++) soft.data[i * 4 + 3] = c.deep[i] * 255; veil.putImageData(soft, 0, 0); wide.imageSmoothingQuality = full.imageSmoothingQuality = 'high'; wide.drawImage(veil.canvas, 0, 0, n, n); full.drawImage(c.ink, 0, 0, n, n);
+    img.crossOrigin = 'anonymous'; img.src = c.hd || c.src; await img.decode().then(() => full.drawImage(img, 0, 0, n, n)).catch(() => {}); await new Promise(r => requestAnimationFrame(r)); const px = full.getImageData(0, 0, n, n).data, deep = wide.getImageData(0, 0, n, n).data; for (let i = 3; i < px.length; i += 4) px[i] = deep[i]; return [px, n];
+  }
   async function stitch() {
     const c = nowCover(), key = keyOf(c, isDay()); if (stitched.has(key)) return; stitched.add(key); if (!c.deep && !await (c.carving ||= carve(c)) || !c.deep) return stitched.delete(key);
-    const px = c.ink.getContext('2d').getImageData(0, 0, ETCH, ETCH).data; for (let i = 0; i < c.deep.length; i++) px[i * 4 + 3] = c.deep[i] * 255; if (canvas) send('mark', key, new Uint8Array(px.buffer), ETCH); if (stitched.size > 4) stitched.delete(stitched.values().next().value);
+    const [px, n] = GROUNDS[worn0] ? await proof(c) : [weft(c), ETCH]; if (canvas && stitched.has(key)) send('mark', key, new Uint8Array(px.buffer), n);
   }
   const keyOf = (c, day) => [day, c.src, c.h, c.c, c.base?.h, c.star?.h, c.star?.c, c.side?.h].join();
   const learn = (c, day) => { worn = keyOf(c, day); tones = dyes(c, day); lift = day ? 1 : 0; };
+  let leaving = null;
   function dress() {
-    const on = SET.ground === 'silk'; root.dataset.ground = on ? 'silk' : 'sea'; if (on === !!canvas) return; if (on) { learn(nowCover(), isDay()); open0(); } else if (root.classList.contains('woven') && !calm.matches) { const c = canvas; c.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 500, fill: 'forwards' }).finished.finally(() => c === canvas && SET.ground !== 'silk' && shut()); } else shut();
+    const on = SET.ground !== 'sea'; root.dataset.ground = on ? kindNow() : 'sea';
+    if (on && canvas && worn0 !== kindNow()) { leaving = null; const c = canvas, stop = end, alone = root.classList.contains('woven'); canvas = null; port = end = null; queue = []; rested = ''; mood = null; stitched.clear(); learn(nowCover(), isDay()); open0(); setTimeout(() => { stop?.(); c.remove(); }, alone ? 1500 : 0); setTimeout(() => api.settle(), 60); return; }
+    if (on && leaving) { const seen = getComputedStyle(canvas).opacity; leaving.cancel(); leaving = null; canvas.animate([{ opacity: seen }, { opacity: 1 }], { duration: 300, easing: 'ease-out' }); return; }
+    if (on === !!canvas) return; if (on) { learn(nowCover(), isDay()); open0(); } else if (root.classList.contains('woven') && !calm.matches) { if (leaving) return; const c = canvas, gone = leaving = c.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 500, fill: 'forwards' }); gone.finished.then(() => { if (leaving === gone) leaving = null; if (c === canvas && SET.ground === 'sea') shut(); }, () => {}); } else shut();
   }
   addEventListener('resize', () => { if (!canvas) return; send('size', ...measure()); rested = ''; setTimeout(api.settle, 60); }); document.addEventListener('visibilitychange', () => canvas && send('asleep', document.hidden)); for (const ev of ['focus', 'blur']) addEventListener(ev, () => canvas && send('away', !document.hasFocus()));
   let moved = 0; document.addEventListener('pointermove', e => { if (!canvas || calm.matches || e.timeStamp - moved < 24) return; moved = e.timeStamp; send('move', e.clientX, e.clientY); }, { passive: true });
@@ -184,21 +203,35 @@ const silk = typeof document === 'undefined' ? null : (() => {
   document.addEventListener('pointerdown', e => { if (canvas && !calm.matches && e.target.closest('.main-play,.pp,[data-act^="play:"]')) send('ripple', e.clientX, e.clientY); });
   function sheet(cloth, hem) {
     const c = document.createElement('canvas'), [w, h, dots] = measure(), day = cloth.lift > .5; c.className = 'sheet'; let lost = false;
-    const loom = weave(c, { w, h, dots, quiet: calm.matches, asleep: false, tones: cloth.tones, lift: cloth.lift, calm: day ? .3 : .12, amp: .42, pace: 1, high: day ? 4 : .16, low: day ? 4 : .12, sheet: true, hem }, k => { if (k === 'lost') lost = true; }, false); if (!loom) return null;
+    const loom = weave(c, { kind: cloth.kind, w, h, dots, quiet: calm.matches, asleep: false, tones: cloth.tones, lift: cloth.lift, calm: day ? .3 : .12, amp: .42, pace: 1, high: day ? 4 : .16, low: day ? 4 : .12, sheet: true, hem }, k => { if (k === 'lost') lost = true; }, false); if (!loom) return null;
     const fit = () => loom.size(...measure()); addEventListener('resize', fit);
     return { el: c, hem: loom.hem, get lost() { return lost; }, end() { removeEventListener('resize', fit); loom.end(); c.remove(); } };
   }
-  function peep(w, h, c, day) {
-    const cv = document.createElement('canvas'), loom = weave(cv, { w, h, dots: Math.min(2, devicePixelRatio || 1), quiet: calm.matches, asleep: false, tones: new Float32Array(dyes(c, day)), lift: day ? 1 : 0, calm: day ? .12 : .1, amp: .4, pace: 1, high: day ? 4 : .24, low: day ? 4 : .14 }, () => {}, false);
+  const plate = async (c, kind) => { if (!c.src || !c.deep && !await (c.carving ||= carve(c)) || !c.deep) return null; return GROUNDS[kind] ? proof(c) : [weft(c), ETCH]; };
+  const sample = (kind, c, day) => ({ kind, tones: new Float32Array(dyes(c, day, kind)), lift: day ? 1 : 0, calm: day ? .06 : .03, amp: .4, high: day ? 4 : .34, low: day ? 4 : .2, weave: GROUNDS[kind]?.art[2] ?? .6, mark: 'm' });
+  function peep(w, h, c, day, kind = 'silk') {
+    const cv = document.createElement('canvas'), loom = weave(cv, { ...sample(kind, c, day), w, h, dots: Math.min(2, devicePixelRatio || 1), quiet: calm.matches, asleep: false, pace: 1 }, () => {}, false); if (loom) plate(c, kind).then(p => p && cv.isConnected && loom.mark('m', new Uint8Array(p[0].buffer), p[1]));
     return loom && { el: cv, end() { loom.end(); cv.remove(); } };
+  }
+  const orders = new Map(); let painter = null, line = Promise.resolve(), tired = 0, count = 0;
+  const hire = () => painter ||= new Promise(ok => {
+    if (!window.Worker || !window.OffscreenCanvas) return ok(null); const w = new Worker(file), late = setTimeout(() => { w.terminate(); ok(null); }, 5000);
+    w.onerror = () => ok(null); w.onmessage = ({ data: [k, v, blob] }) => { if (k === 'able') { clearTimeout(late); if (!v) w.terminate(); ok(v ? w : null); } else if (k === 'still') { orders.get(v)?.(blob); orders.delete(v); } };
+  });
+  function still0(kind, c, day) {
+    const job = line.then(async () => {
+      clearTimeout(tired); if (canvas) send('trust', 2500); const p = await plate(c, kind), o = { ...sample(kind, c, day), w: 480, h: 300, time: 60 }, w = await hire(); let blob = null; o.view = { calm: o.calm, amp: o.amp, lift: o.lift, high: o.high, low: o.low, weave: p ? o.weave : 0 }; if (p) o.plate = p;
+      if (w) { const id = ++count; blob = await new Promise(ok => { orders.set(id, ok); setTimeout(ok, 8000, null); w.postMessage(['still', id, o]); }); } else { const cv = snap(document.createElement('canvas'), o, false); if (cv) blob = await new Promise(ok => cv[0].toBlob(ok, 'image/jpeg', .92)); cv?.[1](); }
+      tired = setTimeout(async () => { const old = painter; painter = null; (await old)?.terminate(); }, 12000); return blob && URL.createObjectURL(blob);
+    }); line = job.catch(() => {}); return line;
   }
   const bare = v => { const g = Math.max(0, Math.min(1, v)); return Math.round(255 * (g <= .0031308 ? g * 12.92 : 1.055 * g ** (1 / 2.4) - .055)); };
   const api = {
-    shoot, sheet, peep, cloth: () => canvas && tones && { tones: Array.from(tones), lift, plain: `rgb(${tones.slice(12, 15).map(bare).join(',')})` }, rest: on => canvas && send('asleep', on || document.hidden),
-    get on() { return !!canvas; }, info: () => info, dress, stillness: () => canvas && send('quiet', calm.matches),
+    shoot, film, sheet, peep, still: still0, cloth: () => canvas && tones && { kind: worn0, tones: Array.from(tones), lift, plain: `rgb(${tones.slice(12, 15).map(bare).join(',')})` }, hear: (low, high) => canvas && send('beat', low, high), rest: on => canvas && send('asleep', on || document.hidden),
+    get on() { return !!canvas; }, get kind() { return kindNow(); }, info: () => info, dress, stillness: () => canvas && send('quiet', calm.matches),
     dye(c, day) { if (!canvas || worn === keyOf(c, day)) return; learn(c, day); send('dye', tones, lift, worn); },
     settle() {
-      if (!canvas) return; const now = feel(), key = JSON.stringify(now); if (S.stage && !idle()) stitch(); if (key !== mood) { mood = key; send('view', now); }
+      if (!canvas) return; const now = feel(), key = JSON.stringify(now); if ((S.stage || GROUNDS[worn0]?.spins) && !idle()) stitch(); if (key !== mood) { mood = key; send('view', now); }
       const cov = S.stage && !idle() && $('.now .cov'), b = cov && cov.offsetWidth ? cov.getBoundingClientRect() : null, at = b ? [b.left + b.width / 2, b.top + b.height / 2, b.width / 2 * 2].map(Math.round) : [0, 0, 0]; if (at.join() !== rested) { rested = at.join(); send('bed', ...at); }
     },
     wave(c, day, way) {
@@ -212,7 +245,9 @@ const silk = typeof document === 'undefined' ? null : (() => {
   return api;
 })();
 if (typeof document === 'undefined') {
+  importScripts(`grounds.js${location.search}`);
   let loom = null; const tell = (...m) => postMessage(m), able = () => { try { const g = new OffscreenCanvas(1, 1).getContext('webgl2'), ok = !!g?.getExtension('EXT_color_buffer_float'); g?.getExtension('WEBGL_lose_context')?.loseContext(); return ok; } catch { return false; } };
-  onmessage = ({ data: [k, ...v] }) => { if (k === 'canvas') loom = weave(v[0], v[1], tell, !self.requestAnimationFrame); else loom?.[k]?.(...v); };
+  const print = async (id, o) => { let blob = null; try { const made = snap(new OffscreenCanvas(o.w, o.h), o, !self.requestAnimationFrame); if (made) { blob = await made[0].convertToBlob({ type: 'image/jpeg', quality: .92 }); made[1](); } } catch {} postMessage(['still', id, blob]); };
+  onmessage = ({ data: [k, ...v] }) => { if (k === 'still') return print(...v); if (k === 'canvas') loom = weave(v[0], v[1], tell, !self.requestAnimationFrame); else loom?.[k]?.(...v); };
   tell('able', able());
 }

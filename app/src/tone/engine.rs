@@ -1,6 +1,7 @@
 use super::{
     filter::{Band, Curve, Lane, Memory, STEP, Shape},
     limit::Limiter,
+    room::Room,
 };
 use serde::Deserialize;
 
@@ -13,6 +14,7 @@ pub struct Sound {
     pub on: bool,
     pub bands: Vec<Band>,
     pub space: f64,
+    pub room: usize,
     pub adapt: bool,
     pub full: bool,
     pub volume: f64,
@@ -22,6 +24,7 @@ pub struct Sound {
 pub struct Plan {
     pub bands: [Option<Band>; MOST],
     pub space: f64,
+    pub room: usize,
     pub adapt: bool,
     pub quiet: f64,
     pub level: f64,
@@ -29,7 +32,7 @@ pub struct Plan {
 }
 
 impl Plan {
-    pub const PLAIN: Self = Self { bands: [None; MOST], space: 0.0, adapt: false, quiet: 0.0, level: 1.0, open: true };
+    pub const PLAIN: Self = Self { bands: [None; MOST], space: 0.0, room: 0, adapt: false, quiet: 0.0, level: 1.0, open: true };
 }
 
 impl Sound {
@@ -38,7 +41,7 @@ impl Sound {
         let space = if self.space.is_finite() { self.space.clamp(0.0, 1.0) } else { 0.0 };
         let heard = (self.volume / 100.0 * system).clamp(0.0, 1.0);
         let quiet = if self.full && heard.is_finite() { (1.0 - heard / 0.6).clamp(0.0, 1.0) } else { 0.0 };
-        Plan { bands, space, adapt: self.adapt, quiet, level: even(&bands), open: false }
+        Plan { bands, space, room: Room::kind(self.room), adapt: self.adapt, quiet, level: even(&bands), open: false }
     }
 }
 
@@ -64,17 +67,21 @@ const HELP: [Band; 4] = [
     Band::new(Shape::High, 8500.0, 0.0, 0.6),
 ];
 
+const CALM: Band = Band::new(Shape::Bell, 3400.0, 0.0, 0.75);
+
 struct Listener {
     curves: [Curve; 5],
     memory: [Memory; 5],
     power: [f64; 5],
+    quick: [f64; 2],
     heard: f64,
     lean: [f64; 4],
+    soft: f64,
 }
 
 impl Listener {
     fn new(rate: f64) -> Self {
-        Self { curves: REACH.map(|(low, high)| Curve::pass(low, high.min(rate * 0.45), rate)), memory: [Memory::default(); 5], power: [0.0; 5], heard: 0.0, lean: [0.0; 4] }
+        Self { curves: REACH.map(|(low, high)| Curve::pass(low, high.min(rate * 0.45), rate)), memory: [Memory::default(); 5], power: [0.0; 5], quick: [0.0; 2], heard: 0.0, lean: [0.0; 4], soft: 0.0 }
     }
 
     fn hear(&mut self, left: &[f64], right: &[f64], rate: f64) {
@@ -87,6 +94,10 @@ impl Listener {
         }
         self.memory.iter_mut().for_each(Memory::rest);
         let part = left.len() as f64;
+        for (quick, sum) in self.quick.iter_mut().zip([sums[2], sums[3]]) {
+            let x = sum / part;
+            *quick += (x - *quick) * (1.0 - (-part / (rate * if x > *quick { 0.012 } else { 0.11 })).exp());
+        }
         if sums[2] / part < 1e-8 {
             return;
         }
@@ -98,6 +109,10 @@ impl Listener {
         if self.heard < 1.0 {
             return;
         }
+        let db = |a: f64, b: f64| 10.0 * (a.max(1e-14) / b.max(1e-14)).log10();
+        let over = db(self.quick[1], self.power[3]) - 4.0;
+        let sharp = db(self.quick[1], self.quick[0]) - USUAL[3] - 4.0;
+        self.soft = (over.min(sharp) * 0.6).clamp(0.0, 4.5);
         let most = 0.4 * part / rate;
         for (at, lean) in [0, 1, 3, 4].into_iter().zip(self.lean.iter_mut()) {
             let off = USUAL[at] - 10.0 * (self.power[at].max(1e-14) / self.power[2].max(1e-14)).log10();
@@ -115,6 +130,8 @@ pub struct Engine {
     help: [Lane; 4],
     warm: [Lane; 2],
     listener: Listener,
+    calm: Lane,
+    room: Room,
     space: f64,
     side: (Curve, Memory),
     level: f64,
@@ -134,6 +151,8 @@ impl Engine {
             help: HELP.map(Lane::new),
             warm: [Lane::new(Band::new(Shape::Low, 105.0, 0.0, 0.6)), Lane::new(Band::new(Shape::High, 9000.0, 0.0, 0.6))],
             listener: Listener::new(rate),
+            calm: Lane::new(CALM),
+            room: Room::new(rate),
             space: 0.0,
             side: (side, Memory::default()),
             level: 1.0,
@@ -146,6 +165,7 @@ impl Engine {
     pub fn aim(&mut self, plan: Plan) {
         self.plan = plan;
         self.limiter.open = plan.open;
+        self.room.to = plan.room;
         for (lane, band) in self.bands.iter_mut().zip(plan.bands) {
             match band {
                 Some(band) => lane.aim(band),
@@ -186,9 +206,12 @@ impl Engine {
         for (i, lane) in self.help.iter_mut().enumerate() {
             lane.aim(Band { db: if self.plan.adapt { (self.listener.lean[i] * 50.0).round() / 50.0 } else { 0.0 }, ..HELP[i] });
         }
+        self.calm.aim(Band { db: if self.plan.adapt { -(self.listener.soft * 20.0).round() / 20.0 } else { 0.0 }, ..CALM });
+        self.calm.run(left, right, self.rate, self.ease);
         for lane in self.help.iter_mut().chain(&mut self.bands).chain(&mut self.warm) {
             lane.run(left, right, self.rate, self.ease);
         }
+        self.room.run(left, right, self.ease);
         let near = |from: f64, to: f64| if (from - to).abs() < 1e-6 { to } else { from + (to - from) * self.ease };
         let (space, level) = (near(self.space, self.plan.space * 0.7), near(self.level, self.plan.level));
         let part = 1.0 / left.len() as f64;
@@ -220,7 +243,7 @@ pub mod tests {
             Band::new(Shape::Bell, 3200.0, 2.2, 0.7),
             Band::new(Shape::High, 9000.0, 5.2, 0.65),
         ];
-        Sound { on: true, bands, space: 0.35, adapt: false, full: false, volume: 100.0 }
+        Sound { on: true, bands, space: 0.35, room: 0, adapt: false, full: false, volume: 100.0 }
     }
 
     fn tone(hz: f64, size: f64, rate: f64, count: usize) -> Vec<[f32; 2]> {
@@ -377,6 +400,22 @@ pub mod tests {
     }
 
     #[test]
+    fn harsh_moments_get_softer_and_drums_stay() {
+        let rate = 48_000.0;
+        let run = |hz: &[f64]| {
+            let mut engine = Engine::new(rate, Sound { adapt: true, bands: vec![], space: 0.0, ..alun() }.plan(1.0));
+            let mut out = song(144_000, 0.0, rate);
+            for (i, x) in out.iter_mut().enumerate().skip(96_000).take(24_000) {
+                *x = [x[0] + 0.2 / hz.len() as f32 * hz.iter().map(|hz| (2.0 * PI * hz * i as f64 / rate).sin()).sum::<f64>() as f32; 2];
+            }
+            engine.run(&mut out[..110_000]);
+            engine.listener.soft
+        };
+        assert!(run(&[3400.0]) > 3.0);
+        assert!(run(&[60.0, 180.0, 700.0, 1500.0]) < 0.2);
+    }
+
+    #[test]
     fn low_volume_gets_fuller_and_full_volume_does_not() {
         let sound = Sound { full: true, volume: 20.0, ..alun() };
         assert!(sound.plan(1.0).quiet > 0.6);
@@ -400,7 +439,7 @@ pub mod tests {
     fn the_web_engine_sounds_the_same() {
         let run = r#"const fs = require('fs'), T = new Function(fs.readFileSync(0, 'utf8') + ';return TUNER')(); const n = 96000, l = new Float32Array(n), r = new Float32Array(n); let s = 1;
             for (let i = 0; i < n; i++) { s = (s * 16807) % 2147483647; const x = s / 2147483647 - .5; l[i] = Math.sin(i * .013) * .8 + x * .5; r[i] = Math.sin(i * .0171) * .7 - x * .3; }
-            const at = i => ({ on: true, space: .4, adapt: true, full: true, volume: 40, bands: [{ shape: 'low', hz: 80 + i * 20, db: 5 - i, q: .65 }, { shape: 'bell', hz: 900, db: -4 + i, q: 1.2 }, { shape: 'high', hz: 9000, db: 3, q: .6 }] });
+            const at = i => ({ on: true, space: .4, room: [1, 1, 1, 3, 3, 3, 2, 2, 0, 0][i], adapt: true, full: true, volume: 40, bands: [{ shape: 'low', hz: 80 + i * 20, db: 5 - i, q: .65 }, { shape: 'bell', hz: 900, db: -4 + i, q: 1.2 }, { shape: 'high', hz: 9000, db: 3, q: .6 }] });
             const e = new T.Engine(48000, T.plan(at(0))), a = new Float32Array(n), b = new Float32Array(n);
             for (let i = 0; i < 10; i++) { e.aim(T.plan(at(i))); const p = [i * 9600, (i + 1) * 9600]; e.run(l.subarray(...p), r.subarray(...p), a.subarray(...p), b.subarray(...p)); }
             process.stdout.write(Buffer.from(Float32Array.from({ length: n * 2 }, (_, i) => i % 2 ? b[i >> 1] : a[i >> 1]).buffer));"#;
@@ -418,10 +457,10 @@ pub mod tests {
                 [((i * 0.013).sin() * 0.8 + x * 0.5) as f32, ((i * 0.0171).sin() * 0.7 - x * 0.3) as f32]
             })
             .collect();
-        let at = |i: usize| {
-            let i = i as f64;
+        let at = |at: usize| {
+            let i = at as f64;
             let bands = vec![Band::new(Shape::Low, 80.0 + i * 20.0, 5.0 - i, 0.65), Band::new(Shape::Bell, 900.0, i - 4.0, 1.2), Band::new(Shape::High, 9000.0, 3.0, 0.6)];
-            Sound { on: true, bands, space: 0.4, adapt: true, full: true, volume: 40.0 }.plan(1.0)
+            Sound { on: true, bands, space: 0.4, room: [1, 1, 1, 3, 3, 3, 2, 2, 0, 0][at], adapt: true, full: true, volume: 40.0 }.plan(1.0)
         };
         let mut engine = Engine::new(48_000.0, at(0));
         for (i, part) in own.chunks_mut(9600).enumerate() {

@@ -1,3 +1,4 @@
+const DISCORD_ID = '';
 const HERE = /Mac/.test(navigator.userAgent) ? 'This Mac' : 'This PC';
 
 const DAWN = {

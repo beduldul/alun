@@ -220,23 +220,37 @@ if (TA) {
   const face = () => { const t = TRACKS[S.now]; return { ...theme(), id: S.now, title: t.title, artist: t.idle ? S.live ? 'Pick a song to start' : S.loading ? '' : 'Log in to start' : t.artist, src: new URL(COVERS[t.cover].src, location.href).href, sec: t.sec, pos: t.idle ? 0 : S.pos, playing: S.playing, ad: !!S.ad, at: Date.now(), way }; };
   const list = () => asked != null && emitTo('launcher', 'float-list', { q: asked, items: launchItems(asked).map(([act, c, n, sub]) => ({ act, src: new URL(COVERS[c].src, location.href).href, n, sub })) });
   window.appear = () => { const c = document.createElement('canvas').getContext('2d'); c.fillStyle = window.awash || getComputedStyle(document.documentElement).getPropertyValue('--field'); c.fillRect(0, 0, 1, 1); invoke('ready', { color: [...c.getImageData(0, 0, 1, 1).data.slice(0, 3)] }).then(() => requestAnimationFrame(() => requestAnimationFrame(() => { window.seen?.(); if (window.relay) invoke('landed'); }))); };
-  let draped = null; const woven = () => silk.on && SET.ground === 'silk'; const drape = to => { const day = isDay(), c = nowCover(), key = woven() ? [c.src, c.h, c.star?.h, day].join() : ''; if (!to && key === draped) return; draped = key; const cv = woven() && silk.shoot(c, day ? 'day' : 'dim', 480, 300, 2), src = cv ? cv.toDataURL('image/jpeg', .9) : ''; for (const w of to ? [to] : [window.afloat && 'mini', asked != null && 'launcher'].filter(Boolean)) emitTo(w, 'float-cloth', { src, way }); };
+  let draped = null; const woven = () => silk.on && silk.kind; const drape = to => { const day = isDay(), c = nowCover(), key = woven() ? [woven(), c.src, c.h, c.star?.h, day].join() : ''; if (!to && key === draped) return; draped = key; const cv = woven() && silk.shoot(c, day ? 'day' : 'dim', 480, 300, 2, silk.kind, .4), src = cv ? cv.toDataURL('image/jpeg', .9) : ''; for (const w of to ? [to] : [window.afloat && 'mini', asked != null && 'launcher'].filter(Boolean)) emitTo(w, 'float-cloth', { src, way }); };
+  let posted = '', postT = 0;
+  window.shared0 = () => {
+    if (!DISCORD_ID || !SET.discord && !posted) return; const t = TRACKS[S.now], on = SET.discord && S.playing && !idle() && !S.ad && !clock.wait, at = on ? Date.now() - S.pos * 1000 : 0, key = on ? `${S.now},${Math.round(at / 3000)}` : ''; if (key === posted) return;
+    clearTimeout(postT); postT = setTimeout(() => { posted = key; const hd = COVERS[t.cover]?.hd; invoke('presence', { id: DISCORD_ID, song: on ? { title: t.title, artist: t.artist, album: t.album || '', cover: hd?.startsWith('https:') ? hd : null, link: t.uri ? `https://open.spotify.com/${t.uri.split(':').slice(1).join('/')}` : null, start: Math.round(at), end: Math.round(at + t.sec * 1000) } : null }).then(ok => { if (!ok && on) posted = 'later'; }).catch(() => {}); }, 1400);
+  };
+  let lined = '', lap = 0;
+  window.worded = again => {
+    if (!window.wordy) return; const t = TRACKS[S.now], here = L.id === S.now, key = [S.now, here && L.state, S.off, SET.read, S.ad, document.documentElement.style.getPropertyValue('--field'), isDay()].join(), same = !again && lined.split(',').slice(0, 5).join() === key.split(',').slice(0, 5).join();
+    if (again || key !== lined) { lined = key; if (!same) lap++; const timed = here && L.state === 'synced' && !L.guess && !S.off && !S.ad; emitTo('words', 'float-words', { ...theme(), id: `${S.now}/`, lap, title: idle() ? '' : parts(t.title)[0], artist: idle() ? '' : t.artist, lines: timed ? L.lines.map(l => l.dots ? { t: l.go } : { t: l.go, s: l.t, text: l.text, ws: l.ws, rd: SET.read && L.read?.get(l.text) || '' }) : [] }); }
+    emitTo('words', 'float-beat', { pos: S.pos - S.loff, at: Date.now(), playing: S.playing && !clock.wait });
+  };
+  const floatWords = async () => { const on = SET.words !== 'off'; try { await invoke('words', { on, locked: SET.words === 'lock', at: store.get('words-at', null) }); window.wordy = on; } catch (e) { window.wordy = false; toast(String(e)); } };
+  ACT.float = v => { if (v === SET.words || !['off', 'on', 'lock'].includes(v)) return; SET.words = v; saveSet(); render(); floatWords(); if (v === 'lock') toast('Locked. Clicks go through the lyrics now.'); };
+  ACT.words = () => ACT.float(SET.words === 'off' ? 'on' : 'off'); if (SET.words !== 'off') setTimeout(floatWords, 2500);
+  ORDERS.push(['words', 'Desktop lyrics on or off']);
   window.told = () => {
-    const f = face(), key = [f.id, f.artist, S.free, sdk.active, SND.active, S.remote, f.playing, f.mode, f.ad, woven(), f.vars.field, Math.round(f.playing ? f.pos - performance.now() / 1000 : f.pos)].join(); if (key === lastNow) return; lastNow = key;
+    const f = face(), key = [f.id, f.artist, S.free, sdk.active, SND.active, S.remote, f.playing, f.mode, f.ad, woven(), f.vars.field, S.loff, SET.bar, !!clock.wait, Math.round(f.playing ? f.pos - performance.now() / 1000 : f.pos)].join(); if (key === lastNow) return; lastNow = key;
     const inside = S.free || sdk.active && !SND.active; shared = !inside && !!(shared || SND.active || (S.remote && S.playing)); if (inside) nameFrames();
-    if (!idle() && S.free) store.set('last-song', uriOf(S.now)); if (!idle()) invoke('now', { now: { shared, title: f.title, artist: f.artist, cover: f.src.startsWith('https:') ? f.src : null, seconds: f.sec, position: Math.max(0, f.pos), playing: f.playing } });
-    if (window.afloat) emitTo('mini', 'float-state', f); if (asked != null) emitTo('launcher', 'float-state', f); if (window.afloat || asked != null) setTimeout(drape, 90);
+    if (!idle() && S.free) store.set('last-song', uriOf(S.now)); if (!idle()) invoke('now', { now: { shared, named: SET.bar && f.playing && !S.ad, title: f.title, artist: f.artist, cover: f.src.startsWith('https:') ? f.src : null, seconds: f.sec, position: Math.max(0, f.pos), playing: f.playing } });
+    window.worded(); window.shared0(); if (window.afloat) emitTo('mini', 'float-state', f); if (asked != null) emitTo('launcher', 'float-state', f); if (window.afloat || asked != null) setTimeout(drape, 90);
   };
   window.found = list;
   const floatMini = on => { S.mini = window.afloat = on; render(); return invoke('mini', { on, at: store.get('mini-at', null) }).catch(e => toast(String(e))); };
   ACT.mini = () => floatMini(!S.mini);
   const DO = {
-    hello: w => { emitTo(w, 'float-state', face()); drape(w); if (w === 'launcher') { asked = ''; list(); } },
+    hello: w => { if (w === 'words') return window.worded(true); emitTo(w, 'float-state', face()); drape(w); if (w === 'launcher') { asked = ''; list(); } },
     find: q => { asked = q; remote(q); list(); }, gone: () => { asked = null; },
     resume: () => S.playing || ACT.toggle(), pause: () => S.playing && ACT.toggle(),
     seek: s => { S.pos = clamp(+s, 0, TRACKS[S.now].sec - 1); tick(true); render(); out('seek', S.pos); }, nudge: s => nudge(+s),
-    connect: () => { invoke('show'); ACT.connect(); }, open: id => { invoke('show'); ACT.open(id); }, raise: () => invoke('show'), 'mini-at': at => store.set('mini-at', at.split(',').map(Number)),
+    connect: () => { invoke('show'); ACT.connect(); }, open: id => { invoke('show'); ACT.open(id); }, raise: () => invoke('show'), 'mini-at': at => store.set('mini-at', at.split(',').map(Number)), 'words-at': at => store.set('words-at', at.split(',').map(Number)),
   };
-  listen('float-do', ({ payload: { act } }) => { const i = act.indexOf(':'), name = i < 0 ? act : act.slice(0, i), rest = i < 0 ? [] : [act.slice(i + 1)]; if (asked?.trim()) setTimeout(jot, 0, act); DO[name] ? DO[name](...rest) : ACT[name]?.(...rest.flatMap(r => r.split(':'))); });
-  invoke('shortcut').then(k => { if (!k && !store.get('told-key')) { store.set('told-key', true); toast('Another app already uses the quick search shortcut. Press ' + (/Mac/.test(navigator.userAgent) ? '⌘K' : 'Ctrl K') + ' in Alun instead.'); } });
+  listen('float-do', ({ payload: { act } }) => { const i = act.indexOf(':'), name = i < 0 ? act : act.slice(0, i), rest = i < 0 ? [] : [act.slice(i + 1)]; if (asked?.trim()) setTimeout(jot, 0, act); const run = () => DO[name] ? DO[name](...rest) : ACT[name]?.(...rest.flatMap(r => r.split(':'))); if (!/^(month|crate|eq|rest|beds|go|newcollab)$/.test(name)) return run(); const seen = (n = 0) => document.hidden && n < 20 ? setTimeout(seen, 50, n + 1) : run(); invoke('show').finally(() => seen()); });
 }

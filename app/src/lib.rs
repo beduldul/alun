@@ -1,12 +1,16 @@
 mod api;
 mod auth;
+mod discord;
 #[cfg(debug_assertions)]
 mod probe;
 mod player;
 mod radio;
+mod reading;
 mod shell;
 mod smooth;
 mod store;
+#[cfg(windows)]
+mod taskbar;
 mod tone;
 mod update;
 
@@ -145,13 +149,15 @@ fn startup(app: AppHandle, on: Option<bool>) -> Result<bool, String> {
 #[tauri::command]
 async fn save_picture(app: AppHandle, request: tauri::ipc::Request<'_>) -> Result<(), String> {
     let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else { return Err("No picture".into()) };
-    if !bytes.starts_with(b"\x89PNG") {
-        return Err("Not a picture".into());
-    }
+    let kind = match bytes.get(..8) {
+        Some(b"\x89PNG\r\n\x1a\n") => "png",
+        Some([_, _, _, _, b'f', b't', b'y', b'p']) => "mp4",
+        _ => return Err("Not a picture".into()),
+    };
     let quiet = request.headers().get("quiet").is_some_and(|q| !q.is_empty());
     let asked = request.headers().get("name").and_then(|n| n.to_str().ok()).unwrap_or_default();
     let dir = app.path().download_dir().map_err(|e| e.to_string())?;
-    let file = free_name(&dir, &picture_name(asked));
+    let file = free_name(&dir, &picture_name(asked), kind);
     tokio::fs::write(&file, bytes).await.map_err(|e| e.to_string())?;
     if !testing() && !quiet {
         let _ = app.opener().reveal_item_in_dir(&file);
@@ -161,16 +167,16 @@ async fn save_picture(app: AppHandle, request: tauri::ipc::Request<'_>) -> Resul
 
 fn picture_name(asked: &str) -> String {
     let text: String = url::form_urlencoded::parse(format!("n={asked}").as_bytes()).next().map(|(_, v)| v.into_owned()).unwrap_or_default();
-    let stem: String = text.trim_end_matches(".png").chars().filter(|c| c.is_alphanumeric() || *c == ' ').take(80).collect();
+    let stem: String = text.trim_end_matches(".png").trim_end_matches(".mp4").chars().filter(|c| c.is_alphanumeric() || *c == ' ').take(80).collect();
     if stem.trim().is_empty() { "Alun".into() } else { stem.trim().into() }
 }
 
-fn free_name(dir: &std::path::Path, stem: &str) -> std::path::PathBuf {
-    let first = dir.join(format!("{stem}.png"));
+fn free_name(dir: &std::path::Path, stem: &str, kind: &str) -> std::path::PathBuf {
+    let first = dir.join(format!("{stem}.{kind}"));
     if !first.exists() {
         return first;
     }
-    (2..).map(|n| dir.join(format!("{stem} {n}.png"))).find(|p| !p.exists()).expect("a free file name")
+    (2..).map(|n| dir.join(format!("{stem} {n}.{kind}"))).find(|p| !p.exists()).expect("a free file name")
 }
 
 pub use player::stand_guard;
@@ -317,6 +323,7 @@ pub fn run() {
         .manage(client(service))
         .manage(update::Fresh::default())
         .manage(Waiting::default())
+        .manage(discord::Discord::default())
         .manage(radio::Radio::new("https://api.deezer.com".into()))
         .setup(|app| {
             let area = app.primary_monitor()?.map(|m| {
@@ -402,15 +409,18 @@ pub fn run() {
             player_revive,
             reconnect,
             radio::alike,
+            reading::reading,
             #[cfg(target_os = "macos")]
             tone::tone_set,
             #[cfg(target_os = "macos")]
             tone::tone_watch,
+            discord::presence,
             shell::now,
             shell::mini,
+            shell::words,
             shell::launcher,
             shell::show,
-            shell::shortcut,
+            shell::bind,
             update::update_check,
             update::update_fetch,
             update::update_install,
@@ -466,9 +476,11 @@ mod tests {
     fn pictures_get_safe_and_new_names() {
         assert_eq!(picture_name("Paper%20Moons%20by%20Oru.png"), "Paper Moons by Oru");
         assert_eq!(picture_name("..%2F..%2Fetc%2Fpasswd"), "etcpasswd");
+        assert_eq!(picture_name("Paper%20Moons.mp4"), "Paper Moons");
         assert_eq!(picture_name(""), "Alun");
         let dir = tempfile::tempdir().unwrap();
         std::fs::write(dir.path().join("Alun.png"), b"").unwrap();
-        assert_eq!(free_name(dir.path(), "Alun"), dir.path().join("Alun 2.png"));
+        assert_eq!(free_name(dir.path(), "Alun", "png"), dir.path().join("Alun 2.png"));
+        assert_eq!(free_name(dir.path(), "Alun", "mp4"), dir.path().join("Alun.mp4"));
     }
 }

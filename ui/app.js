@@ -52,7 +52,7 @@ const rec = (c, on) => `<div class="rec ${on ? 'out' : ''}"><i class="disc"><b><
 const parts = t => { const m = t.match(/^(.+?)\s*[([]((?:feat|ft|with)\b.*?)[)\]]/i) || t.match(/^(.+?) - (.+)$/); return m ? [m[1], m[2]] : [t, '']; };
 const big = (t, tag = 'h1') => { const [a, f] = parts(t); return `<${tag} class="fit" data-fit="${esc(a)}" aria-label="${esc(t)}">${esc(a)}</${tag}>${f ? `<p class="feat">${esc(f)}</p>` : ''}`; };
 const MOST_UP = 80, depth = () => Math.min(MOST_UP, Math.max(Math.ceil(innerHeight / 50), reach)); let reach = 0;
-const spotOf = x => x?.nodeType ? [...x.closest('ul').children].indexOf(x.closest('li')) : +x;
+const spotOf = x => { if (!x?.nodeType) return S.queue[+x] ? +x : -1; const li = x.closest('li'), at = [...li.parentElement.children].indexOf(li), id = li.dataset.id; return S.queue[at] === id ? at : S.queue.indexOf(id); };
 const lineOf = id => { const x = TRACKS[id]; return `<li data-id="${id}"><button data-act="${S.tab === 'queue' ? 'jump' : `play:${id}:recent`}" data-k="p-${id}">${cov(x.cover)}<span class="ti"><span class="nm">${esc(x.title)}</span><span class="sub">${esc(x.artist)}</span></span></button>${S.tab === 'queue' ? btn('unqueue', 'close', `Remove ${x.title} from the queue`, { k: `uq-${id}`, cls: 'hov' }) : ''}</li>`; };
 function panel() {
   const t = TRACKS[S.now], all = S.tab === 'queue' ? S.queue : S.recent, ids = all.slice(0, depth()), from = LISTS[S.ctx], like = S.radio && TRACKS[S.radio.seed];
@@ -113,14 +113,16 @@ const fadeAway = (el, frames, o) => el.animate([{ opacity: 1, transform: 'none' 
 
 const ruler = document.createElement('span'); ruler.className = 'ruler'; document.body.append(ruler);
 const sizes = new Map();
-function measure(txt) { if (!sizes.has(txt)) { ruler.textContent = txt; sizes.set(txt, ruler.offsetWidth / 100); } return sizes.get(txt); }
+function measure(txt, at = 100) { const key = at + txt; if (!sizes.has(key)) { ruler.style.fontSize = at + 'px'; ruler.textContent = txt; sizes.set(key, ruler.getBoundingClientRect().width / at); } return sizes.get(key); }
+const bends = () => Math.abs(measure('Alun', 40) / measure('Alun') - 1) > .008;
+function largest(lines, W, most) { let z = Math.min(most, W / Math.max(...lines.map(x => measure(x)))); if (bends()) for (let i = 0; i < 3; i++) { const at = Math.max(1, Math.round(z)); z = Math.min(most, W / Math.max(...lines.map(x => measure(x, at)))); } return z; }
 const inWords = x => x.split(' ').map(w => `<b class="w">${esc(w)}</b>`).join(' ');
 function fit() {
   document.querySelectorAll('.fit:not(.going)').forEach(el => {
     const W = el.clientWidth, top = parseFloat(getComputedStyle(el).getPropertyValue('--max')) || 120, H = el.closest('.now') ? Math.min(top, innerHeight * .17) : top, txt = el.dataset.fit, w = txt.split(' ');
     if (!W) return; const key = [txt, W, H, measure(txt)].join('|'); if (el.done === key && el.firstElementChild) return; el.done = key;
-    let best = [Math.min(H, W / measure(txt)), [txt]];
-    for (let i = 1; i < w.length; i++) { const l = [w.slice(0, i).join(' '), w.slice(i).join(' ')], z = Math.min(H * .74, W / Math.max(...l.map(measure))); if (z > best[0] * 1.12) best = [z, l]; }
+    let best = [largest([txt], W, H), [txt]];
+    for (let i = 1; i < w.length; i++) { const l = [w.slice(0, i).join(' '), w.slice(i).join(' ')], z = largest(l, W, H * .74); if (z > best[0] * 1.12) best = [z, l]; }
     el.style.fontSize = Math.floor(best[0] * .985) + 'px'; el.replaceChildren(...best[1].map(x => { const b = document.createElement('span'); b.innerHTML = inWords(x); return b; }));
   });
 }
@@ -129,7 +131,7 @@ document.fonts.addEventListener('loadingdone', e => { if (e.fontfaces?.length &&
 new ResizeObserver(fit).observe($('.main'));
 let lastTab = S.tab, lastView = '', lastNow = S.now, lastHi = 0, way = 1, lastV = null;
 let shade = '';
-const nowCover = () => COVERS[TRACKS[S.now].cover], theme = () => { const c = nowCover(); return [S.now, isDay(), c.h, c.c].join(); };
+const nowCover = () => COVERS[S.guest || TRACKS[S.now].cover], theme = () => { const c = nowCover(); return [S.now, S.guest, isDay(), c.h, c.c].join(); };
 function render() {
   if (easel) { once = true; return; }
   if (preparing) return void paintEasy();
@@ -137,7 +139,7 @@ function render() {
   if (!shade) { prep(nowCover()); shade = theme(); return paintAll(); }
   surge();
 }
-const numb = (sel, on) => { const el = $(sel); if (el.inert !== on) el.inert = on; };
+const numb = (sel, on) => { const el = $(sel); if (el.inert !== on && !curtain.down.has(el)) el.inert = on; };
 let later = false, sliding = false, paneWas = null; const settle = () => { if (waves.length) later = true; else render(); };
 const AREAS = [
   {
@@ -217,6 +219,7 @@ async function paintEasy() {
 function go(v) { S.hist = [...S.hist.slice(0, S.hi + 1), v]; S.hi++; S.sel.clear(); if (!wide()) S.panel = false; render(); }
 
 function play(id, ctx) {
+  if (!TRACKS[id]) return;
   if (id !== S.now) S.recent = [S.now, ...S.recent.filter(x => x !== S.now && x !== id)].filter(x => x !== 'none').slice(0, 50);
   const solo = ctx && !LISTS[ctx]; if (ctx) S.radio = null; if (solo) S.queue = S.queue.slice(0, S.qn);
   if (ctx) { S.own = !S.free && (solo || atHome()); S.guess = !S.free && !S.own && S.shuffle; }
@@ -289,7 +292,7 @@ const ACT = {
     if (S.guess && S.remote) return out('next'); const known = plan[0] === id && !starting && !clock.wait && !goal; bookmark(); next(); if (S.free) return out('next', id);
     if (S.now === was && !S.playing) return out(S.own ? 'pause' : 'next'); return known || !S.own && S.remote ? out('next', S.now) : begin(S.now);
   }, prev: () => { const again = S.pos > 3 || !S.recent.length, theirs = S.remote && !S.own && !S.free && S.shuffle; if (!again && theirs) { S.guess = true; pullSoon(); return out('prev'); } if (!again) bookmark(); prev(); again ? out('seek', 0) : begin(S.now); },
-  jump: x => { const i = spotOf(x); choice++; bookmark(); const [id] = S.queue.splice(i, 1); if (i < S.qn) S.qn--; play(id); begin(id); },
+  jump: x => { const i = spotOf(x), id = S.queue[i] ?? x?.closest?.('li')?.dataset.id; if (!TRACKS[id]) return; choice++; bookmark(); if (i >= 0) { S.queue.splice(i, 1); if (i < S.qn) S.qn--; } play(id); begin(id); },
   shuffle: async () => {
     const on = S.shuffle = !S.shuffle, p = LISTS[S.ctx], away = S.remote && !S.free && !S.own && !isAlun(S.device); straight = performance.now(); render();
     if (!away && !S.free && !S.radio && !S.own && p?.get && !p.tracks.length && !p.err) { S.own = true; await fill(S.ctx); S.own = p.tracks.length > 0; } if (S.shuffle !== on) return;
@@ -310,7 +313,6 @@ const ACT = {
 };
 
 let sel = 0;
-ACT.keys = () => { $('#connect').close(); $('#keys').showModal(); };
 ACT.connect = () => {
   $('#launch').close(); if (newcomer()) return HELLO.on || hello(); const d = $('#connect'); if (d.open) return;
   if (S.live) { $('#cform').hidden = true; $('#cout').hidden = false; d.classList.add('mine'); say(''); $('#cout').innerHTML = profile(); const r = $('.me').getBoundingClientRect(); d.style.setProperty('--ay', `${r.bottom + 10}px`); d.style.setProperty('--ax', `${Math.max(12, innerWidth - r.right - 4)}px`); $('.me').setAttribute('aria-expanded', 'true'); }
@@ -348,7 +350,7 @@ function beat(el) {
 const begin = id => { if (!S.remote && atHome()) S.own = true; return out('play', id, S.ctx, true); };
 const reorder = (i, to) => { if (i !== to && S.remote && !S.own && !reorder.told) { reorder.told = true; toast('Spotify keeps its own queue order. This only changes the list here.'); } S.queue.splice(to, 0, ...S.queue.splice(i, 1)); render(); };
 let dq = null;
-document.addEventListener('pointerdown', e => { const li = !e.target.closest('.hov') && e.target.closest('.mini.q li'); if (li && !e.button) dq = { li, y: e.clientY, all: [...li.parentElement.children], i: [...li.parentElement.children].indexOf(li), h: li.offsetHeight }; if (dq) dq.id = S.queue[dq.i]; });
+document.addEventListener('pointerdown', e => { const li = !e.target.closest('.hov') && e.target.closest('.mini.q li'); if (li && !e.button) dq = { li, y: e.clientY, all: [...li.parentElement.children], i: [...li.parentElement.children].indexOf(li), h: li.offsetHeight }; if (dq) dq.id = dq.li.dataset.id; });
 document.addEventListener('pointermove', e => {
   if (!dq) return; const dy = e.clientY - dq.y;
   if (!dq.on) { if (Math.abs(dy) < 6) return; dq.on = true; dq.li.classList.add('drag'); dq.li.parentElement.classList.add('sorting'); dq.li.setPointerCapture(e.pointerId); }
@@ -382,6 +384,7 @@ document.addEventListener('visibilitychange', () => document.documentElement.cla
 
 document.addEventListener('focusin', e => { e.target.byHand = document.documentElement.dataset.by === 'hand'; });
 let press = 0, pressed = ''; const tagOf = b => b ? b.dataset.k || b.dataset.act || b.id : '';
+addEventListener('keydown', e => { if (!e.key || e.isComposing || e.keyCode === 229) e.stopImmediatePropagation(); }, true);
 for (const ev of ['pointerdown', 'keydown']) document.addEventListener(ev, e => { press = performance.now(); pressed = tagOf(e.target.closest?.('button')); }, true);
 document.addEventListener('beforetoggle', e => { const p = e.target; if (!p.matches?.('.pop')) return; if (e.newState === 'open') p.from = pressed; else p.shut = performance.now(); }, true);
 const justShut = b => [...document.querySelectorAll('.pop')].some(p => p.from && p.from === tagOf(b) && !p.matches(':popover-open') && p.shut >= press - 60);
@@ -442,7 +445,6 @@ addEventListener('load', () => setInterval(() => { if (S.playing) tick(); insist
 $('#back').innerHTML = ic('back'); $('#fwd').innerHTML = ic('fwd'); $('.find').insertAdjacentHTML('afterbegin', ic('search'));
 
 $('.quicklaunch kbd').textContent = HERE === 'This Mac' ? '⌘K' : 'Ctrl K';
-if (HERE !== 'This Mac') document.querySelectorAll('#keys dt').forEach(el => { el.textContent = el.textContent.replace(/⌘ ?/g, 'Ctrl ').replace(/⇧ ?/g, 'Shift '); });
 $('#ll').addEventListener('click', e => { if (e.target.closest('button')) $('#launch').close(); }, true);
 $('#ll').addEventListener('pointermove', e => { const all = [...$('#ll').querySelectorAll('button')], i = all.indexOf(e.target.closest('button')); if (i < 0 || i === sel) return; all[sel]?.classList.remove('sel'); all[i].classList.add('sel'); sel = i; });
 $('.panel').addEventListener('scroll', e => {

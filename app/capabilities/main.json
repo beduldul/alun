@@ -5,7 +5,8 @@
   "windows": [
     "main",
     "launcher",
-    "mini"
+    "mini",
+    "words"
   ],
   "permissions": [
     "core:default",

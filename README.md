@@ -2,7 +2,7 @@
 
 A light, good-looking music app for your Spotify library. Built with Rust, for Windows and macOS.
 
-The colors, the sea and the sun or moon follow the song that's playing. If you'd rather have silk than sea, there's a second background of moving 3D cloth. There are synced lyrics that light up word by word, a quick launcher and a mini player, and the whole app is about 6 MB.
+The colors, the sea and the sun or moon follow the song that's playing. If you'd rather have something other than sea, there's silk, liquid metal, a turning record, strings, ribbons, cut paper and thick paint, and each one brings the cover back behind the lyrics in its own way. There are synced lyrics that light up word by word, a quick launcher and a mini player, and the whole app is about 6 MB.
 
 [![Watch the Alun film](docs/img/film-play.webp)](https://beduldul.github.io/alun/#film)
 
@@ -51,7 +51,7 @@ Play a single song and Alun fills the queue with songs like it. It looks them up
 
 ![The five share card designs](docs/img/share.webp)
 
-Open the lyrics and press **Share**, or right-click any song, album or playlist. Pick one of five designs, a shape for stories or posts, and the lines you want. Then save or copy the picture, or send it to Instagram, WhatsApp, X, Telegram, Threads or Facebook. Alun opens the site in your browser with the song's link filled in where the site allows it. You add the picture there, because none of these sites let another app attach it for you.
+Open the lyrics and press **Share**, or right-click any song, album or playlist. Pick one of five designs, a shape for stories or posts, and the lines you want. Choose **Video** and the same card moves for a few seconds: the silk flows and each line lights up when it's sung. It has no sound, so you add the song in the app you post it to. Then save or copy the picture, or send it to Instagram, WhatsApp, X, Telegram, Threads or Facebook. Alun opens the site in your browser with the song's link filled in where the site allows it. You add the picture there, because none of these sites let another app attach it for you.
 
 ## Listen together
 
@@ -59,15 +59,33 @@ Open the lyrics and press **Share**, or right-click any song, album or playlist.
 
 **Collaborative playlists** work too. Make one with **+** in the library or turn one of your own into one, and Alun shows who added each song. The invitation itself goes through the Spotify app.
 
+## Your month
+
+Alun keeps a listening journal on your computer and turns every month into a short look back: how long you listened, the songs that stayed, the artist you came back to and the hour you listen the most. Open it from **Your top**. The last page makes a card to share, or a playlist. Nothing in the journal leaves your computer, and Settings can clear it.
+
+## Record crate
+
+Press **Flip through them** next to Saved albums on Home. Your albums stand one behind the other like in a record shop. Scroll, drag or use the arrow keys to flip through them, and click the front one to pull it out and play it.
+
+## Lyrics anywhere
+
+**Desktop lyrics** in Settings puts the line being sung over your other apps. Drag it where you like, or lock it so clicks go through it. Japanese and Korean lyrics show how they sound in Latin letters, and that can be turned off too.
+
 ## Alun EQ
 
 Every song plays through Alun's own equalizer: deeper bass, clearer voices and more room, without getting louder than the original. Open it from the player bar, pick one of eight sounds or drag the curve, and Alun remembers it. **Settings > Sound > Standard** brings back exactly what Spotify sends.
+
+**Around you** places the band in a room, a hall or an arena. Alun works it out from any stereo song, so it isn't Dolby Atmos and doesn't need a special version of the song. It's best on headphones.
 
 On a Mac it needs macOS 14.2 or later. macOS asks once whether Alun may record system audio, because that is how an app gets to shape its own sound. Alun only hears itself and never saves or sends any audio. On Windows it works right away, except with lossless through Soloist, which plays unchanged.
 
 ## Make it yours
 
-Settings has two backgrounds, Sea and Silk, 23 fonts (26 on a Mac, with Apple's San Francisco, SF Rounded and New York), day and night, and the size of the lyrics. The font you pick is used everywhere, from song titles and lyrics to share cards.
+Settings has eight moving backgrounds, Sea, Silk, Mercury, Grooves, Strings, Ribbons, Paper and Paint. All of them take their colors from the cover, change with every song in their own way, and dress up share cards, the mini player and quick search to match.
+
+![Six of the backgrounds behind the lyrics](docs/img/backgrounds.webp)
+
+There are also 23 fonts (26 on a Mac, with Apple's San Francisco, SF Rounded and New York), day and night, and the size of the lyrics. The font you pick is used everywhere, from song titles and lyrics to share cards.
 
 Right-click a song and choose **Pin song** to keep it in the library and on Home. Wrapped and Your Top Songs playlists stay at the top of the library. Spotify doesn't tell other apps what else you've pinned, so for anything more press **+** in the library, choose **Pin from a Spotify link** and paste the link.
 
@@ -79,6 +97,8 @@ Right-click a song and choose **Pin song** to keep it in the library and on Home
 | Quick search in Alun | `⌘ K` | `Ctrl K` |
 | Play or pause | `Space` | `Space` |
 | Full screen | `F11` | `F11` |
+
+**Settings > Shortcuts** lists them all. Change any of them, and choose which ones work from other apps.
 
 On Windows, closing the window quits Alun and stops the music. On macOS it keeps playing in the menu bar, and `⌘ Q` quits. To keep listening while you do something else, minimize the window or open the mini player.
 

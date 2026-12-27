@@ -7,12 +7,13 @@ const scene = (h, n) => {
 };
 const MIX = { ids: [], hue: null, key: '' };
 function makeMixes() {
-  const liked = LISTS.liked?.tracks.filter(x => !TRACKS[x].gone) || [], tops = HOME.top || [], key = [liked.length, tops.length, S.recent.length > 9, Object.keys(BLOCK.songs).length + Object.keys(BLOCK.artists).length, SET.explicit, new Date().toDateString()].join();
+  const liked = LISTS.liked?.tracks.filter(x => !TRACKS[x].gone) || [], tops = HOME.top || [], old = forgotten(), key = [liked.length, tops.length, old.length, S.recent.length > 9, Object.keys(BLOCK.songs).length + Object.keys(BLOCK.artists).length, SET.explicit, new Date().toDateString()].join();
   if (MIX.key === key) return; MIX.key = key; MIX.ids = [];
   const at = LISTS.liked.at || {}, all = uniq([...liked, ...tops, ...S.recent]).filter(playable), t = id => TRACKS[id], day = 864e5, heard = new Set([...tops, ...S.recent]);
   const add = (id, name, note, h, l, min = 8) => { if (l.length < min) return; const cid = 'mix-' + id, c = 'cv-' + cid; COVERS[c] ||= { src: scene(h, MIX.ids.length), h, c: .11, h2: (h + 40) % 360, l: .6, ok: true }; LISTS[cid] = { ...LISTS[cid], id: cid, kind: 'Mix', name, note, by: 'Alun', cover: c, tracks: l.slice(0, 60) }; MIX.ids.push(cid); };
   const seed = new Date().toDateString().length * 7 + new Date().getDate(), spin = l => l.map((x, i) => [Math.sin((i + 1) * 91.7 * seed) % 1, x]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
   add('lost', 'Washed ashore', 'Songs you liked long ago and haven’t played lately', 210, spin(liked.filter(x => playable(x) && !heard.has(x) && at[x] && Date.now() - new Date(at[x]) > 240 * day)));
+  add('low', 'Low tide', 'Songs you used to play a lot and then forgot', 236, spin(old), 5);
   add('new', 'Fresh water', 'What you liked in the last two months', 160, liked.filter(x => playable(x) && at[x] && Date.now() - new Date(at[x]) < 60 * day));
   add('loop', 'High tide', 'Everything you keep coming back to', 30, spin(uniq([...tops.slice(0, 30), ...S.recent.slice(0, 15)]).filter(playable)));
   const by = new Map(); for (const x of all) for (const a of t(x).ars || []) by.set(a.id, [...(by.get(a.id) || []), x]);
@@ -21,6 +22,15 @@ function makeMixes() {
   [...tens].filter(([d, l]) => l.length >= 8 && d < 2020).sort((a, b) => b[1].length - a[1].length).slice(0, 2).forEach(([d, l], i) => add('d' + d, d < 2000 ? `The ${d % 100}s` : `The ${d}s`, `Songs in your library from ${d} to ${d + 9}`, 60 + i * 290, spin(l)));
   add('short', 'Skipping stones', 'Songs under two and a half minutes', 95, spin(all.filter(x => t(x).sec < 150 && !t(x).ep)));
   add('long', 'Deep water', 'Songs over five and a half minutes', 255, spin(all.filter(x => t(x).sec > 330 && !t(x).ep)), 6);
+}
+function forgotten() {
+  const near = new Set([...(HOME.top || []), ...S.recent, ...(TOPS.short_term?.tracks || [])]), mid = new Set(TOPS.medium_term?.tracks.slice(0, 25)), late = Date.now() - 21 * 864e5;
+  const mine = Object.values(journal().songs).filter(s => s.n > 2 && s.last < late).sort((a, b) => b.n - a.n).map(s => known(s)), theirs = TOPS.long_term && TOPS.medium_term ? TOPS.long_term.tracks.filter(id => !mid.has(id)) : [];
+  return uniq([...mine, ...theirs]).filter(id => playable(id) && !near.has(id)).slice(0, 60);
+}
+async function lookBack() {
+  const get = r => Promise.all([api(`/me/top/tracks?limit=50&time_range=${r}`), api(`/me/top/artists?limit=20&time_range=${r}`)]).then(([t, a]) => { TOPS[r] ||= { tracks: uniq(t.items.map(x => track(x))), artists: uniq(a.items.map(artistOf)) }; });
+  try { for (const r of ['long_term', 'medium_term']) if (!TOPS[r] && S.live) { await get(r); await nap(400); } if (S.live && ['home', 'mixes'].includes(view().v)) settle(); } catch {}
 }
 const mixRow = () => { makeMixes(); return MIX.ids.length ? `<section><div class="hd"><h2>Made from your library</h2><button class="morebtn" data-act="go:mixes" data-k="mix-all">Show all</button></div><ul class="row">${MIX.ids.slice(0, 7).map(card).join('')}</ul></section>` : ''; };
 
@@ -58,7 +68,7 @@ const tiles = () => `<section><h2>Browse</h2><ul class="tiles">${SHELVES.map(([n
 
 async function deepen() {
   for (let i = 0; i < 6 && S.live && LISTS.liked && !LISTS.liked.done && LISTS.liked.tracks.length < 350; i++) { await fill('liked', false, true); await new Promise(r => setTimeout(r, 700)); }
-  if (['home', 'mixes'].includes(view().v)) settle();
+  if (['home', 'mixes'].includes(view().v)) settle(); lookBack();
 }
 PAGES.mixes = mixPage;
 Object.assign(ACT, {

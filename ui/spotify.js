@@ -235,7 +235,7 @@ async function follow() {
   clearTimeout(polling); if (!S.live || !net.session() || S.free) return;
   let wait = 4000;
   if (window.speaker?.active && performance.now() - heardAt < 20000) wait = 12000;
-  else if ((!document.hidden || window.afloat) && performance.now() > hush) try {
+  else if ((!document.hidden || window.afloat || window.wordy) && performance.now() > hush) try {
     const sent = performance.now(), p = await api('/me/player?additional_types=track,episode');
     if (performance.now() > hush && !clock.held && !(window.speaker?.active && !isAlun(p?.device?.name))) { if (adopt(p, (performance.now() - sent) / 2000) === 'again') wait = goal && performance.now() - goal.from > 6000 ? 1500 : 500; comeHome(); }
   } catch (e) { if (!net.session()) { S.remote = false; return toast(e.message); } wait = 15000; }

@@ -1,4 +1,4 @@
-const isDay = () => S.mode === 'day' || (S.mode === 'auto' && (COVERS[TRACKS[S.now].cover].l ?? .5) > .6);
+const isDay = () => S.mode === 'day' || (S.mode === 'auto' && (nowCover().l ?? .5) > .6);
 
 function palette(c, day) {
   const flat = { l: day ? .85 : .3, c: c.c, h: c.h }, base = c.base || flat, star = c.star || flat, side = c.side || { ...flat, h: c.h2 };
@@ -10,6 +10,10 @@ function palette(c, day) {
     sky: o(dim - .05, base, .7, .06), field: o(dim, base, .85, .085), glow: o(.37, side, .9, .13), mist: o(.32, star, .8, .11), sea1: o(.31, star, .85, .11), sea2: o(.35, star, .95, .125), deep: o(.275, side, .85, .105),
     ink: o(.975, star, .1, .01), soft: o(.83, star, .35, .035), acc: o(.86, star, 1, .13), tone: o(.86, side, 1, .11),
   };
+}
+{
+  const cord = long => { const top = [], low = []; for (let x = 0; x <= long; x += 2) { const t = x % 12 / 12, y = 6 + (x % 24 < 12 ? -14 : 14) * t * (1 - t), r = 1.5 * Math.hypot(1, (1 - 2 * t) * 14 / 12); top.push(`${x} ${(y - r).toFixed(2)}`); low.unshift(`${x} ${(y + r).toFixed(2)}`); } return `path("M${[...top, ...low].join('L')}Z")`; };
+  const cords = document.createElement('style'); cords.textContent = `[data-look=alun] i.wave{clip-path:${cord(1200)}}.hway i::before{clip-path:${cord(3600)}}`; document.head.append(cords);
 }
 const hill = (w, y, a, b) => `M0 ${y}q${w / 4} ${-a} ${w / 2} 0t${w / 2} 0V${b}H0z`;
 const GLADE = [756, 924], SWELLS = [[[.32, 1, 0], [-.55, .64, 1.3], [.85, 1.45, 4.1], [-1.2, .83, 2.2], [.2, 1.9, .6]], [[-.4, 1.12, 2.7], [.62, .58, 5.1], [-.9, 1.31, .4], [1.1, .77, 3.6], [-.24, 2.1, 1.9]]];
@@ -32,13 +36,13 @@ async function ripples(swells) {
 }
 let shimmered; const shimmer = () => shimmered ||= new Promise(r => setTimeout(r, 900)).then(async () => { const all = [await ripples(SWELLS[0]), await ripples(SWELLS[1])]; await Promise.all(all.map(load)); all.forEach((u, i) => document.documentElement.style.setProperty('--r' + i, `url("${u}")`)); document.documentElement.classList.add('shimmers'); });
 let sea = $('.sea');
-const CARRIERS = ['.seas', '.player', '.main', '.panel', '.side', '.top', '.stage', '.lyrics', '.minip', '.selbar'];
+const CARRIERS = ['.seas', '.player', '.main', '.panel', '.side', '.top', '.stage', '.lyrics', '.recap', '.crate', '.minip', '.selbar'];
 const MOODS = {
   day: p => ({ hover: '#ffffff8c', fieldbox: '#ffffff80', pop: `color-mix(in oklab,${p.field} 45%,#fff)`, glass: '#ffffff9e', line: '#ffffffd9', shade: 'oklch(.4 .05 250/.22)' }),
-  night: p => ({ hover: '#ffffff1c', fieldbox: '#ffffff17', pop: `color-mix(in oklab,${p.field} 90%,#fff)`, glass: `color-mix(in oklab,${p.sea2} 62%,transparent)`, line: '#ffffff30', shade: '#0000006b' }),
+  night: p => ({ hover: '#ffffff1c', fieldbox: '#ffffff17', pop: `color-mix(in oklab,${p.plate} 90%,#fff)`, glass: `color-mix(in oklab,${p.sea2} 62%,transparent)`, line: '#ffffff30', shade: '#0000006b' }),
 };
 function coatOf(c) {
-  const day = isDay(), p = palette(c, day); return Object.assign(p, MOODS[day ? 'day' : 'night'](p), { bg: p.field, onacc: p.field });
+  const day = isDay(), p = palette(c, day); p.plate = (c.base?.c ?? c.c) < .03 ? `color-mix(in oklab,${p.field} 68%,${p.sea2})` : p.field; return Object.assign(p, MOODS[day ? 'day' : 'night'](p), { bg: p.field, onacc: p.field });
 }
 function dye(el, coat) { const was = el.coat || {}; for (const n in coat) if (was[n] !== coat[n]) el.style.setProperty('--' + n, coat[n]); el.coat = coat; }
 const moodOf = () => { document.documentElement.dataset.mode = sea.dataset.mode = isDay() ? 'day' : 'night'; };
@@ -112,11 +116,11 @@ const castOff = runs => {
   const held = runs.filter(Boolean), early = a => /both|backwards/.test(a.effect.getTiming().fill), late = (a, ms) => { if (a.playState !== 'idle') a.startTime = document.timeline.currentTime + ms; };
   held.forEach(a => a.pause()); whenCalm(() => { held.forEach(a => early(a) && late(a, 4000)); whenCalm(() => held.forEach(a => late(a, early(a) ? 17 : 0))); });
 };
-let readying = null;
+let readying = null, risen = '';
 function primed(q) { const el = $(q); el.classList.add('primed'); return el; }
 async function prime(to, sing, over) {
   const app = $('.app');
-  if (to === 'close') { for (const l of [['.top', '.side'], ['.panel'], ['.main']]) { if (over()) return; if (l.every(q => $(q).classList.contains('primed'))) continue; l.forEach(primed); await nextFrame(); } return; }
+  if (to === 'close') { for (const l of [['.top', '.side'], ['.panel'], ['.main']]) { if (over()) return; if (l.every(q => $(q).classList.contains('primed'))) continue; l.forEach(primed); await nextFrame(); if (shade !== risen) await nextFrame(); } return; }
   if (sing) { S.sing = true; app.classList.add('sing'); } app.classList.add('laid'); paint('.stage', alunStage()); await nextFrame(); if (over()) return; fit(); if (S.sing) syncLyrics(true); await nextFrame(); if (over()) return;
   primed('.stage'); await nextFrame(); if (over()) return; if (S.sing) primed('.lyrics'); app.classList.add('near'); if (!silk.on) brew(sea, $('.seas').coat); await nextFrame();
 }
@@ -132,7 +136,7 @@ function glide(fn, sing) {
 function sweep(fn) {
   const app = $('.app'), was = !!S.stage, sung = !!S.sing, parts = [...PANES, '.stage', '.lyrics'].map($), had = parts.map(seen), rec = was && $('.now .rec').getBoundingClientRect(), from = was && spot($('.now .cov')), slip = () => getComputedStyle($('.now .disc')).transform, tuck = was && slip(), said = was && sayings(), nextUp = was && $('.coming'), nextAt = nextUp && nextUp.getBoundingClientRect();
   const runs = []; clearTimeout(ebbT); ebb = was; app.classList.remove('idle'); app.classList.toggle('hush', was && sung); fn();
-  const on = !!S.stage; ebb = was && !on; app.classList.toggle('ebbing', ebb); app.classList.toggle('rising', on && !was); if (on !== was) app.classList.remove('hush');
+  const on = !!S.stage; ebb = was && !on; app.classList.toggle('ebbing', ebb); app.classList.toggle('rising', on && !was); if (on && !was) risen = shade; if (on !== was) app.classList.remove('hush');
   if (on && was) {
     if (nextUp && !nextUp.isConnected && nextAt.width) { const g = leaveBehind(nextUp, $('.now'), nextAt); fadeAway(g, { transform: 'translate3d(14px,0,0)' }, { duration: 220 }); }
     const now = $('.now .rec').getBoundingClientRect(); runs.push(move($('.now .rec'), [{ transformOrigin: '0 0', transform: `translate(${rec.left - now.left}px,${rec.top - now.top}px) scale(${rec.width / now.width})` }, { transformOrigin: '0 0', transform: 'none' }], { duration: 550, easing: DRIFT, fill: 'both' }),
@@ -146,7 +150,7 @@ function sweep(fn) {
 }
 
 const DEEP = ['sky', 'mist', 'glow', 'deep'], WORN = ['field', 'sea1', 'sea2', 'ink', 'soft', 'acc', 'tone', 'hover', 'fieldbox', 'pop', 'glass', 'line', 'shade', 'bg', 'onacc'];
-const BLOCKS = '.top>*,.nav button,.side h2,.libtools>*,.lib li,.lead .fit>span,.lead .feat,.lead .by,.lead .acts,.big-rec,.peek,.quick li,.view section>h2,.view>h1,.view>p,.recent li,.names li,.row li,.tracks li,.pick li,.best,.copy,.morebtn,.skel li,.hero .fit>span,.hero p,.hero .acts>*,.hero .rec,.tabs,.scroll h3,.np,.mini li,.player,.now .words>*,.now .rec,.coming,.tools,.lx>*,.lold>*,.src,.view>.sec,.view section h2,.side .chips,.libfind,.selbar,.view>*>.sec,.eqtop>*,.eqdot,.eqzones li,.view .chips .chip,.view .prefs li,.view .prefs h2';
+const BLOCKS = '.top>*,.nav button,.side h2,.libtools>*,.lib li,.lead .fit>span,.lead .feat,.lead .by,.lead .acts,.big-rec,.peek,.quick li,.view section>h2,.view>h1,.view>p,.recent li,.names li,.row li,.tracks li,.pick li,.best,.copy,.morebtn,.skel li,.hero .fit>span,.hero p,.hero .acts>*,.hero .rec,.tabs,.scroll h3,.np,.mini li,.player,.now .words>*,.now .rec,.coming,.tools,.lx>*,.lold>*,.src,.view>.sec,.view section h2,.side .chips,.libfind,.selbar,.view>*>.sec,.eqtop>*,.eqdot,.eqzones li,.view .chips .chip,.view .prefs li,.view .prefs h2,.crate>header>*,.crname,.crcard>:not(.acts),.crcard .acts>*,.recap>header,.rnow .rp:not(li,div),.rnow li,.rnow .rtide,.rnow .rhours,.rnow .acts>*';
 const waves = []; let gen = 0;
 const SLOTS = 8, drySheet = document.createElement('style');
 drySheet.textContent = Array.from({ length: SLOTS }, (_, n) => `[data-dry^="${n}"]{${WORN.map(v => `--${v}:var(--${v}-${n})!important`).join(';')}}.sea[data-dry^="${n}"]{${DEEP.map(v => `--${v}:var(--${v}-${n})!important`).join(';')}}`).join('') + ':where([data-dry]),button:where([data-dry]){color:var(--ink)}'; document.head.append(drySheet);
@@ -167,7 +171,7 @@ function dampen(els) {
   for (const [el, b] of els) { if (known.has(el) || !b.height || b.bottom < -20 || b.top > innerHeight + 20) continue; const at = b.top + Math.min(b.height, 60) / 2, x = b.left + b.width / 2; for (const v of waves) if ([...v.ready].some(c => c.contains(el)) && (at - v.front(x)) * v.way < 0) { mark(el, v.id, true); v.dry.push([at, el, x]); } }
 }
 function cloak(el, w, coat) {
-  const els = w.front ? spots(el) : [], deep = el.matches('.seas'), was = el.coat || {}; w.ready.add(el);
+  const hid = curtain.down.has(el); if (hid && S.guest) return; const deep = el.matches('.seas'), was = el.coat || {}, els = w.front && !hid && WORN.some(n => was[n] !== coat[n]) ? spots(el) : []; w.ready.add(el);
   for (const n of deep ? [...DEEP, ...WORN] : WORN) if (was[n]) el.style.setProperty(`--${n}-${w.id}`, was[n]); dampen(els); dye(el, coat);
 }
 const shadeOf = s => { const [, kind, body] = s.match(/^(\w+)\((.*)\)$/) || [, '', '0 0 0 0'], [a, b, c, d = 1] = body.match(/-?[\d.]+(?:e-?\d+)?/g).map(Number); return kind === 'oklch' ? [a, b * Math.cos(c * Math.PI / 180), b * Math.sin(c * Math.PI / 180), d] : kind.startsWith('rgb') ? [a / 255, b / 255, c / 255, d] : [a, b, c, d]; };
@@ -260,7 +264,7 @@ function dive(el, fn) {
   f.lastChild.animate([{ opacity: 0 }, { opacity: 1 }], o); f.animate([{ transform: `translate3d(${a.left - b.left}px,${a.top - b.top}px,0) scale(${k})`, transformOrigin: '0 0' }, { transform: 'none', transformOrigin: '0 0' }], o).finished.catch(() => {}).finally(end);
 }
 
-const shortcuts = () => { const mac = /Mac/.test(navigator.userAgent), k = window.nativeNet ? [[mac ? '⌥ Space' : 'Alt Shift Space', 'Find a song from any app']] : []; return [...k, [mac ? '⌘ K' : 'Ctrl K', 'Quick search'], ['Space', 'Play or pause'], ['L', 'Lyrics'], ['F', 'Full view'], ['N', 'Day or night']]; };
+const shortcuts = () => { const mac = /Mac/.test(navigator.userAgent), any = window.nativeNet && KEYS.shown('launcher', 'all'); return [...(any ? [[any, 'Find a song from any app']] : []), [mac ? '⌘ K' : 'Ctrl K', 'Quick search'], ['Space', 'Play or pause'], ...[['sing', 'Lyrics'], ['stage', 'Full view'], ['mode', 'Day or night']].filter(([id]) => KEYS.shown(id)).map(([id, n]) => [KEYS.shown(id), n])]; };
 function welcome() {
   if (S.loading) return `<section class="lead"><div class="words">${big(S.offline ? 'You’re offline' : 'Loading your library')}<p class="by">${S.offline ? 'Your library loads as soon as you’re back.' : 'This takes a few seconds.'}</p></div><div class="big-rec">${rec('dawn', true)}</div></section><ul class="quick skelq">${'<li></li>'.repeat(8)}</ul>${skeleton}`;
   return `<section class="lead"><div class="words">${big('Log in and press play')}<p class="by">Your Spotify playlists, albums and artists, with colors that follow every song.</p>
@@ -279,12 +283,13 @@ function alunHome() {
   <button class="peek" data-act="sing" data-k="peek" aria-label="Open lyrics"></button>`;
   return `${hero}
   <ul class="quick">${quickOnes().map(id => `<li data-id="${id}"><button data-act="open:${id}" data-k="q-${id}">${cov(LISTS[id].cover)}<span class="nm">${esc(LISTS[id].name)}</span></button></li>`).join('')}</ul>
+  ${monthNote()}
   ${tuneShelf()}
   ${a.length ? `<section><h2>Recently played</h2><ul class="recent">${a.map(card).join('')}</ul></section>` : ''}
   ${mixRow()}
   ${HOME.top?.length ? `<section><div class="hd"><h2>Songs you play most</h2><button class="morebtn" data-act="go:top" data-k="top-all">Show all</button></div><ul class="pick">${HOME.top.slice(0, 9).map(x => pick(x, 'top-short_term')).join('')}</ul></section>` : ''}
   ${b.length ? `<section><h2>Artists you play most</h2><ul class="names">${b.map(id => `<li data-id="${id}"><button data-act="open:${id}" data-k="c-${id}" data-ghost="${id}">${esc(LISTS[id].name)}</button></li>`).join('')}</ul></section>` : ''}
-  ${c.length ? `<section><h2>Saved albums</h2><ul class="row sleeves">${c.map(id => `<li class="card" data-id="${id}"><button class="open" data-act="open:${id}" data-k="c-${id}"><span class="rec"><i class="disc"><b></b></i>${cov(LISTS[id].cover, 'big')}</span><span class="nm">${esc(LISTS[id].name)}</span><span class="sub">${esc(LISTS[id].by)}</span></button></li>`).join('')}</ul></section>` : ''}`;
+  ${c.length ? `<section><div class="hd"><h2>Saved albums</h2><button class="morebtn" data-act="crate" data-k="crate-go">Flip through them</button></div><ul class="row sleeves">${c.map(id => `<li class="card" data-id="${id}"><button class="open" data-act="open:${id}" data-k="c-${id}"><span class="rec"><i class="disc"><b></b></i>${cov(LISTS[id].cover, 'big')}</span><span class="nm">${esc(LISTS[id].name)}</span><span class="sub">${esc(LISTS[id].by)}</span></button></li>`).join('')}</ul></section>` : ''}`;
 }
 
 function alunStage() {
@@ -367,9 +372,9 @@ Object.assign(ACT, {
 });
 const nudge = d => { S.pos = Math.max(0, Math.min(TRACKS[S.now].sec - 1, S.pos + d)); tick(); syncLyrics(true); clearTimeout(nudge.t); nudge.t = setTimeout(() => out('seek', S.pos), 350); };
 function alunKey(e) {
-  const k = e.key.toLowerCase(), box = e.target.closest('input,textarea'); if (e.metaKey || e.ctrlKey || e.altKey || box && (box.type !== 'range' || k.startsWith('arrow')) || $('#keys').open) return false;
-  const go = { l: ACT.sing, f: ACT.stage, n: ACT.mode, '?': () => $('#keys').showModal(), s: ACT.shuffle, r: ACT.repeat, m: ACT.mute, q: ACT.panel, b: ACT.moment, o: ACT.loop, w: ACT.sounds, '/': ACT['focus-search'], arrowleft: () => e.shiftKey ? ACT.prev() : nudge(-5), arrowright: () => e.shiftKey ? ACT.next() : nudge(5) }[k];
-  if (!go) return false; e.preventDefault(); if (!e.repeat || k.startsWith('arrow')) go(); return true;
+  const k = e.key.toLowerCase(), box = e.target.closest('input,textarea'); if (box && (box.type !== 'range' || k.startsWith('arrow')) || $('#keys').open) return false;
+  if (k === '?') { e.preventDefault(); ACT.keys(); return true; } const go = KEYS.hit(e);
+  if (!go) return false; e.preventDefault(); if (!e.repeat || /^(ahead|behind|louder|softer|next|prev)$/.test(go)) KEYS.run(go); return true;
 }
 
 const LIT = '.lib li,.tracks li,.mini li', cursor = { x: -1, y: -1 };

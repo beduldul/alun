@@ -70,14 +70,14 @@ function lyricsOf(id) {
   if (L.cache.has(id)) return L.cache.get(id);
   if (!L.jobs.has(id)) L.jobs.set(id, (async () => {
     const t = TRACKS[id]; if (t.idle || t.ep) return { state: 'none', lines: [] };
-    try { const got = await fetchLyrics(t, () => id === S.now || id === S.queue[0]); got.credit = got.guess ? 'Lyrics from LRCLIB. The timing is an estimate. Click the line you hear to line it up.' : 'Lyrics from LRCLIB'; L.cache.set(id, got); if (L.cache.size > 80) L.cache.delete(L.cache.keys().next().value); return got; }
+    try { const got = await fetchLyrics(t, () => id === S.now || id === S.queue[0]); got.read = await READING.of(got.lines.map(l => l.text)).catch(() => null); got.credit = got.guess ? 'Lyrics from LRCLIB. The timing is an estimate. Click the line you hear to line it up.' : 'Lyrics from LRCLIB'; L.cache.set(id, got); if (L.cache.size > 80) L.cache.delete(L.cache.keys().next().value); return got; }
     catch { return { state: 'error', lines: [] }; } finally { L.jobs.delete(id); }
   })());
   return L.jobs.get(id);
 }
 async function loadLyrics() {
   const t = TRACKS[S.now], id = S.now; if (L.id === id) return; const kept = store.get('timing', {})[id] || 0; if (kept !== S.loff) { S.loff = kept; setTimeout(render); }
-  clearTimeout(L.timer); clearTimeout(L.again); Object.assign(L, { id, state: 'loading', lines: [], i: -1, free: 0, guess: false }); build();
+  clearTimeout(L.timer); clearTimeout(L.again); Object.assign(L, { id, state: 'loading', lines: [], i: -1, free: 0, guess: false, read: null }); build();
   if (!L.cache.has(id)) { await nap(L.fast ? 260 : 0); L.fast = true; clearTimeout(L.calm); L.calm = setTimeout(() => { L.fast = false; }, 2500); if (L.id !== id) return; }
   const got = await lyricsOf(id); if (L.id !== id) return;
   Object.assign(L, { guess: false }, got, { i: -1 }); if (L.guess) { L.base = got.lines; L.lines = retime(L.base, store.get('taps', {})[id] || [], t.sec); } if (got.state === 'synced') shape(t.sec);
@@ -104,8 +104,9 @@ function spread(text, sing) {
   return w.map(x => { const d = (x.length + 1.5) / all * sing, o = { text: x, s: at, d: Math.max(.18, d) }; at += d; return o; });
 }
 
-const wordsOf = l => l.ws?.map(x => x.text) ?? l.text.split(/\s+/), leanText = l => `<span class="ws">${wordsOf(l).map(x => `<span class="w">${esc(x)}</span>`).join(' ')}</span>`;
-const lineText = l => { const w = wordsOf(l); return `<span class="blur" aria-hidden="true">${w.map(x => `<span class="w">${esc(x)}</span>`).join(' ')}</span><span class="ws">${w.map(x => `<span class="w"><u>${esc(x)}</u>${l.ws ? `<i aria-hidden="true"><b>${esc(x)}</b></i>` : ''}</span>`).join(' ')}</span>`; };
+const said = l => { const t = SET.read && L.read?.get(l.text); return t ? `<span class="rd">${esc(t)}</span>` : ''; };
+const wordsOf = l => l.ws?.map(x => x.text) ?? l.text.split(/\s+/), leanText = l => `<span class="ws">${wordsOf(l).map(x => `<span class="w">${esc(x)}</span>`).join(' ')}${said(l)}</span>`;
+const lineText = l => { const w = wordsOf(l); return `<span class="blur" aria-hidden="true">${w.map(x => `<span class="w">${esc(x)}</span>`).join(' ')}${said(l)}</span><span class="ws">${w.map(x => `<span class="w"><u>${esc(x)}</u>${l.ws ? `<i aria-hidden="true"><b>${esc(x)}</b></i>` : ''}</span>`).join(' ')}${said(l)}</span>`; };
 const hushed = () => /none|instrumental|error/.test(L.state) && !idle();
 
 function build() {
@@ -119,7 +120,7 @@ function build() {
   box.innerHTML = say != null ? `<p class="lnone">${say}</p>${L.state === 'error' ? '<button class="main-play" data-act="relyric">Try again</button>' : ''}`
     : L.lines.map((l, i) => l.dots ? `<div class="ln dots" data-i="${i}" style="--t:${(l.end - l.t).toFixed(2)}s"><i></i><i></i><i></i></div>` : `<button class="ln" data-i="${i}" data-act="line:${i}" tabindex="-1">${leanText(l)}</button>`).join('') + `<p class="ln credit">${L.credit || ''}</p>`;
   if (L.state === 'synced') { L.rows = [...box.children].map(el => ({ el, sharp: null, blur: null, y: null, a: null, c: null, on: false, run: null, notes: null, shown: true })); gauge(); L.i = -1; syncLyrics(true); }
-  box.offsetWidth; box.classList.remove('set'); soak();
+  window.worded?.(true); box.offsetWidth; box.classList.remove('set'); soak();
   if (show && L.state !== 'loading') move(box, [{ opacity: 0, transform: `translate3d(0,${way * 40}px,0)` }, { opacity: 1, transform: 'none' }], { duration: 620, delay: 120, fill: 'backwards' });
 }
 function wake(r, l) { if (r.sharp || !l || l.dots) return; r.el.innerHTML = lineText(l); r.sharp = r.el.querySelector('.ws'); r.blur = r.el.querySelector('.blur'); r.c = null; }
@@ -185,7 +186,7 @@ const WIPE = [{ transform: 'translate3d(-100%,0,0)' }, { transform: 'none' }], P
 function tune(i, p) {
   const l = L.lines[i], r = L.rows[i]; if (!l?.ws || !r?.shown || r.notes || still() || !S.stage || !S.sing) return;
   r.el.classList.add('near'); r.notes = [];
-  wake(r, l); [...r.sharp.children].forEach((w, n) => {
+  wake(r, l); r.sharp.querySelectorAll('.w').forEach((w, n) => {
     const { s, d } = l.ws[n], ink = w.lastElementChild, o = { delay: s * 1000, duration: d * 1000, fill: 'both' };
     r.notes.push(ink.animate(WIPE, o), ink.firstElementChild.animate(POUR, o));
   });

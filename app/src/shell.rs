@@ -2,7 +2,7 @@ use crate::smooth;
 use serde::Deserialize;
 use std::{cell::RefCell, sync::Mutex, time::Duration};
 use tauri::{
-    AppHandle, Emitter, Manager, PhysicalPosition, State, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
+    AppHandle, Emitter, Manager, PhysicalPosition, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
     menu::{Menu, MenuItem, PredefinedMenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
 };
@@ -10,11 +10,10 @@ use tauri::{
 use tauri::image::Image;
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 
-const SHORTCUT: &str = if cfg!(windows) { "Alt+Shift+Space" } else { "Alt+Space" };
+const WORDS: (f64, f64) = (980.0, 148.0);
 
 #[derive(Default)]
 pub struct Shell {
-    shortcut: Mutex<bool>,
     items: Mutex<Option<(MenuItem<tauri::Wry>, MenuItem<tauri::Wry>)>>,
 }
 
@@ -27,6 +26,7 @@ pub struct Now {
     position: f64,
     playing: bool,
     shared: bool,
+    named: bool,
 }
 
 pub fn act(app: &AppHandle, act: &str) {
@@ -46,7 +46,7 @@ fn floating(app: &AppHandle, name: &str, width: f64, height: f64) -> tauri::Resu
         return Ok(w);
     }
     #[allow(unused_mut)]
-    let mut b = WebviewWindowBuilder::new(app, name, WebviewUrl::App("float.html".into()))
+    let mut b = WebviewWindowBuilder::new(app, name, WebviewUrl::App(if name == "words" { "words.html" } else { "float.html" }.into()))
         .title("Alun")
         .inner_size(width, height)
         .resizable(false)
@@ -122,29 +122,95 @@ pub async fn mini(app: AppHandle, on: bool, at: Option<(i32, i32)>) -> Result<()
 }
 
 #[tauri::command]
+pub async fn words(app: AppHandle, on: bool, locked: bool, at: Option<(i32, i32)>) -> Result<(), String> {
+    let run = || -> tauri::Result<()> {
+        if !on {
+            return app.get_webview_window("words").map_or(Ok(()), |w| w.close());
+        }
+        let known = app.get_webview_window("words");
+        let fresh = known.is_none();
+        let w = floating(&app, "words", WORDS.0, WORDS.1)?;
+        w.set_ignore_cursor_events(locked)?;
+        if !fresh {
+            return Ok(());
+        }
+        let kept = match at {
+            Some((x, y)) => app.monitor_from_point(x as f64 + 200.0, y as f64 + 60.0)?.map(|_| (x, y)),
+            None => None,
+        };
+        let place = kept.or(app.primary_monitor()?.map(|m| {
+            let (area, s) = (m.work_area(), m.scale_factor());
+            let (width, height) = ((WORDS.0 * s) as i32, ((WORDS.1 + 18.0) * s) as i32);
+            (area.position.x + (area.size.width as i32 - width) / 2, area.position.y + area.size.height as i32 - height)
+        }));
+        if let Some((x, y)) = place {
+            w.set_position(PhysicalPosition::new(x, y))?;
+        }
+        let front = app.get_webview_window("main").filter(|m| m.is_focused().unwrap_or(false));
+        w.show()?;
+        front.map_or(Ok(()), |m| m.set_focus())
+    };
+    run().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
 pub fn show(app: AppHandle) {
     show_main(&app);
 }
 
 #[tauri::command]
-pub fn shortcut(shell: State<'_, Shell>) -> Option<&'static str> {
-    shell.shortcut.lock().unwrap().then_some(if cfg!(windows) { "Alt Shift Space" } else { "⌥Space" })
+pub fn bind(app: AppHandle, keys: Vec<(String, String)>) -> Vec<String> {
+    let all = app.global_shortcut();
+    let _ = all.unregister_all();
+    let set = |(id, key): (String, String)| {
+        let name = id.clone();
+        let heard = all.on_shortcut(key.as_str(), move |app, _, e| {
+            if e.state != ShortcutState::Pressed {
+                return;
+            }
+            match name.as_str() {
+                "launcher" => drop(toggle_launcher(app)),
+                "raise" => show_main(app),
+                id => act(app, id),
+            }
+        });
+        heard.is_err().then_some(id)
+    };
+    keys.into_iter().filter_map(set).collect()
 }
 
 #[tauri::command]
 pub fn now(app: AppHandle, now: Now) {
     let _ = app.clone().run_on_main_thread(move || {
         if let Some((title, toggle)) = &*app.state::<Shell>().items.lock().unwrap() {
-            let _ = title.set_text(clip(&format!("{}, {}", now.title, now.artist)));
+            let _ = title.set_text(clip(&format!("{}, {}", now.title, now.artist), 42));
             let _ = toggle.set_text(if now.playing { "Pause" } else { "Play" });
         }
+        #[cfg(target_os = "macos")]
+        name_bar(&app, now.named.then(|| clip(&now.title, 30)));
+        #[cfg(windows)]
+        crate::taskbar::set(now.playing);
         if now.shared { media::set(&now) } else { media::clear() }
     });
 }
 
-fn clip(text: &str) -> String {
-    let short: String = text.chars().take(42).collect();
+fn clip(text: &str, most: usize) -> String {
+    let short: String = text.chars().take(most).collect();
     if short.len() < text.len() { format!("{}…", short.trim_end()) } else { short }
+}
+
+#[cfg(target_os = "macos")]
+fn name_bar(app: &AppHandle, name: Option<String>) {
+    thread_local! {
+        static LAST: RefCell<Option<String>> = const { RefCell::new(None) };
+    }
+    if LAST.with_borrow(|last| *last == name) {
+        return;
+    }
+    if let Some(tray) = app.tray_by_id("alun") {
+        let _ = tray.set_title(Some(name.as_deref().unwrap_or_default()));
+    }
+    LAST.set(name);
 }
 
 pub fn setup(app: &AppHandle) -> tauri::Result<()> {
@@ -164,6 +230,7 @@ pub fn setup(app: &AppHandle) -> tauri::Result<()> {
             &line()?,
             &item("launcher", "Quick search")?,
             &item("mini", "Mini player")?,
+            &item("words", "Desktop lyrics")?,
             &item("show", "Show Alun")?,
             &line()?,
             &item("quit", "Quit Alun")?,
@@ -193,16 +260,8 @@ pub fn setup(app: &AppHandle) -> tauri::Result<()> {
             }
         })
         .build(app)?;
-
-    let ok = app
-        .global_shortcut()
-        .on_shortcut(SHORTCUT, |app, _, e| {
-            if e.state == ShortcutState::Pressed {
-                let _ = toggle_launcher(app);
-            }
-        })
-        .is_ok();
-    *app.state::<Shell>().shortcut.lock().unwrap() = ok;
+    #[cfg(windows)]
+    crate::taskbar::attach(app);
     media::attach(app);
     Ok(())
 }
@@ -287,7 +346,7 @@ mod tests {
 
     #[test]
     fn shortens_long_titles() {
-        assert_eq!(clip("Amber, Juno"), "Amber, Juno");
-        assert_eq!(clip(&"é".repeat(60)), format!("{}…", "é".repeat(42)));
+        assert_eq!(clip("Amber, Juno", 42), "Amber, Juno");
+        assert_eq!(clip(&"é".repeat(60), 42), format!("{}…", "é".repeat(42)));
     }
 }
