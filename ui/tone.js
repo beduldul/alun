@@ -176,7 +176,7 @@ const tuning = (() => {
   const lay = ACT.ground; ACT.ground = v => { lay(v); pressed(); };
   function greet() {
     if (queued || !S.live || idle() && !S.playing && S.loading) return; const tone = TB && !TUNE.met && !(onMac && TUNE.on && (asked || store.get('tone-asked', 0) > 1)), cloth3 = !store.get('met-silk') && (TB || store.get('try-silk')); if (!tone && !cloth3) return;
-    queued = setTimeout(() => { queued = 0; if (busy()) return; if (tone && onMac) { if (TUNE.on) { asked = true; store.set('tone-asked', store.get('tone-asked', 0) + 1); return $('#meettone').showModal(); } TUNE.met = true; keep(); } else if (tone) { TUNE.met = true; keep(); toast('Alun EQ is on', 'Open', () => { if (view().v !== 'eq') ACT.eq(); }); return; } if (cloth3) { store.set('met-silk', true); meetSilk(); } }, LATER);
+    queued = setTimeout(() => { queued = 0; if (busy()) return; if (tone && onMac) { if (TUNE.on) { asked = true; store.set('tone-asked', store.get('tone-asked', 0) + 1); return $('#meettone').showModal(); } TUNE.met = true; keep(); } if (cloth3) { store.set('met-silk', true); return meetSilk(); } if (tone && !onMac) { TUNE.met = true; keep(); toast('Alun EQ is on', 'Open', () => { if (view().v !== 'eq') ACT.eq(); }); } }, LATER);
   }
   document.addEventListener('close', () => greet(), true);
   Object.assign(ACT, { silkmet: () => $('#meetsilk').close(), silkmore: () => { $('#meetsilk').close(); ACT.settings(); } });
