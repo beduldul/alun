@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.4
+
+- Mercury and Paper show up on Windows. They stayed black there
+- Mercury, Paper, Strings and Ribbons follow the music in one smooth motion. They used to jump on every beat
+- If a computer can’t draw a background, Alun goes back to the sea instead of staying black
+
 ## 0.7.3
 
 - Full screen works everywhere on Windows. F11 did nothing while the Spotify player inside Alun or a small window had the focus, and holding the key a little too long switched it straight back
