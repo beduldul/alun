@@ -6,7 +6,7 @@ The colors, the sea and the sun or moon follow the song that's playing. If you'd
 
 [![Watch the Alun film](docs/img/film-play.webp)](https://beduldul.github.io/alun/#film)
 
-[Watch the film](https://beduldul.github.io/alun/#film). It lasts a minute and has sound.
+[Watch the film](https://beduldul.github.io/alun/#film). It lasts 80 seconds and has sound.
 
 ![Alun playing a song](docs/img/home.webp)
 
