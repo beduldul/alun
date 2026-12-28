@@ -1,9 +1,12 @@
-use serde::Serialize;
+use crate::names;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::{collections::HashSet, time::Duration};
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Song {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub id: Option<String>,
     pub title: String,
     pub artist: String,
 }
@@ -52,7 +55,7 @@ impl Radio {
         let mut seen = HashSet::from([plain(title)]);
         found
             .iter()
-            .filter_map(|s| Some(Song { title: s["title"].as_str()?.into(), artist: s["artist"]["name"].as_str()?.into() }))
+            .filter_map(|s| Some(Song { id: None, title: s["title"].as_str()?.into(), artist: s["artist"]["name"].as_str()?.into() }))
             .filter(|s| seen.insert(plain(&s.title)))
             .collect()
     }
@@ -60,6 +63,46 @@ impl Radio {
 
 fn plain(text: &str) -> String {
     text.chars().filter(|c| c.is_alphanumeric()).flat_map(char::to_lowercase).collect()
+}
+
+const ODD: [&str; 9] = ["karaoke", "instrumental", "tribute", "sped up", "slowed", "nightcore", "8d", "cover version", "made famous"];
+
+fn odd(title: &str) -> bool {
+    let low = title.to_ascii_lowercase();
+    let part = |c: char| c.is_ascii_alphanumeric() || c == '_';
+    ODD.iter().any(|word| low.match_indices(word).any(|(at, _)| !low[..at].ends_with(part) && !low[at + word.len()..].starts_with(part)))
+}
+
+pub fn order(title: &str, artist: &str, list: Vec<Song>) -> Vec<Song> {
+    let own = names::plain(artist);
+    let mut had = HashSet::from([names::key(title, artist)]);
+    let plain_seed = !odd(title);
+    let mut rest: Vec<(String, Song)> = list
+        .into_iter()
+        .filter(|s| {
+            let key = names::key(&s.title, &s.artist);
+            !(plain_seed && odd(&s.title)) && had.insert(key)
+        })
+        .map(|s| (names::plain(&s.artist), s))
+        .collect();
+    let mut out: Vec<Song> = Vec::with_capacity(rest.len());
+    let mut last = own.clone();
+    while !rest.is_empty() {
+        let mine = out.len() % 4 == 2;
+        let next = rest.iter().position(|(a, _)| *a != last && (*a == own) == mine).or_else(|| rest.iter().position(|(a, _)| *a != last && *a != own));
+        if next.is_none() && out.len() > 5 {
+            break;
+        }
+        let (by, song) = rest.remove(next.unwrap_or(0));
+        last = if song.artist.is_empty() { own.clone() } else { by };
+        out.push(song);
+    }
+    out
+}
+
+#[tauri::command(async)]
+pub fn line_up(title: String, artist: String, list: Vec<Song>) -> Vec<Song> {
+    order(&title, &artist, list)
 }
 
 #[tauri::command]
@@ -89,7 +132,7 @@ mod tests {
         answer(&server, "/artist/7/radio", json!(radio)).await;
         let found = Radio::new(server.uri()).like("Kota", "Dere").await;
         assert_eq!(found.len(), 14);
-        assert_eq!(found[0], Song { title: "Song 0".into(), artist: "Friend".into() });
+        assert_eq!(found[0], Song { id: None, title: "Song 0".into(), artist: "Friend".into() });
     }
 
     #[tokio::test]
@@ -102,6 +145,15 @@ mod tests {
         answer(&server, "/artist/4/top", json!([song("Two", "Lune", 4)])).await;
         let found = Radio::new(server.uri()).like("Zero", "Oru").await;
         assert_eq!(found.iter().map(|s| s.title.as_str()).collect::<Vec<_>>(), ["One", "Two"]);
+    }
+
+    #[test]
+    fn the_queue_mixes_artists_and_leaves_odd_versions_out() {
+        let list = [("One", "Lune"), ("Two", "Lune"), ("Kota (Live)", "Dere"), ("Three", "Dere"), ("Four (Karaoke)", "Oru"), ("Five", "Oru"), ("one", "LUNE"), ("Six", "Oru")];
+        let list = list.map(|(t, a)| Song { id: None, title: t.into(), artist: a.into() }).to_vec();
+        let out = order("Kota", "Dere", list);
+        assert_eq!(out.iter().map(|s| s.title.as_str()).collect::<Vec<_>>(), ["One", "Five", "Three", "Two", "Six"]);
+        assert!(odd("Kota [8D audio]") && !odd("Tributes") && !odd("Unslowed"));
     }
 
     #[tokio::test]

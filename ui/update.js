@@ -17,7 +17,6 @@
   flood.innerHTML = `<div class="rise"><div class="buoy"><i></i></div>${swells('f1', 'f2')}<b></b><div class="f3">${swells('')}</div><div class="f4">${swells('')}</div>${Array.from({ length: 14 }, (_, i) => `<u style="left:${(i * 37 + 9) % 97}%;--s:${5 + i * 5 % 13}px;--d:${-(i * 1.7 % 6).toFixed(1)}s;--t:${(4.4 + i * .9 % 3.6).toFixed(1)}s"></u>`).join('')}</div><div class="say"><h1></h1><p></p></div>`;
   document.body.append(news, flood);
 
-  const lines = text => (text || '').split('\n').map(l => l.match(/^\s*[-*]\s+(.+)/)?.[1]).filter(Boolean).map(l => l.replace(/[*`]/g, '')).slice(0, 8);
   const head = (v, title) => `<div class="cove" aria-hidden="true"><div class="buoy"><i></i></div><strong>${esc(v)}</strong>${swells('f1', 'f2')}</div><div class="tell"><h2>${title}</h2>`;
   const notes = list => list.length ? `<ul tabindex="0">${list.map(l => `<li>${esc(l)}</li>`).join('')}</ul>` : '';
 
@@ -27,7 +26,7 @@
     pill.querySelector('b').textContent = up.ready ? 'Update ready' : 'Update';
     pill.style.setProperty('--fill', up.ready ? 1.6 : .12 + up.part / 100 * .7); pill.classList.toggle('ready', up.ready);
     const note = up.error || (f.stuck ? 'Move Alun to your Applications folder, open it from there, and update again.' : 'Alun closes and opens again by itself. Your music pauses for a moment.');
-    const html = `${head(f.version, up.ready || f.stuck || up.error ? 'A new Alun is ready' : 'A new Alun is on its way')}${notes(lines(f.notes))}<p>${note}</p>
+    const html = `${head(f.version, up.ready || f.stuck || up.error ? 'A new Alun is ready' : 'A new Alun is on its way')}${notes(f.notes)}<p>${note}</p>
       <div class="dacts"><button class="quiet" data-act="updatelater">Later</button>${f.stuck || up.error.includes('GitHub') ? '<button class="main-play" data-act="updatepage">Open GitHub</button>' : `<button class="main-play" data-act="updatego">${up.error ? 'Try again' : 'Update now'}</button>`}</div></div>`;
     if (news.dataset.for !== html) { news.dataset.for = html; news.innerHTML = html; if (news.classList.contains('on')) coat(); }
   }
@@ -101,7 +100,7 @@
       const lift = rise(.66); await pause(520); flood.classList.add('deep'); await lift;
       if (!up.ready) await fetchIt();
       tell('Updating Alun', `Version ${v}`); flood.classList.add('full'); await rise(1);
-      store.set('updated', { version: v, notes: lines(up.found.notes), hues: skin, cloth });
+      store.set('updated', { version: v, notes: up.found.notes, hues: skin, cloth });
       tell('Opening the new Alun', `Version ${v}`); await pause(1400);
       flood.classList.add('brim'); if (HERE !== 'This Mac' || await TA?.window.getCurrentWindow().isFullscreen()) { flood.classList.add('dusk'); await pause(460); } await updater.install();
     } catch (e) {

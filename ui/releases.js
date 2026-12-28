@@ -6,16 +6,13 @@ const seenAll = () => { if (NEWS.list) store.set(byMe('seen'), NEWS.list.map(a =
 const lean = a => ({ id: a.id, name: a.name, album_type: a.album_type, release_date: a.release_date, total_tracks: a.total_tracks, images: a.images, artists: a.artists.map(x => ({ id: x.id, name: x.name })) });
 
 async function loadNews(force) {
-  if (!S.live || NEWS.busy) return; const kept = store.get(newsKey(), null);
+  if (!S.live || NEWS.busy) { if (NEWS.busy && view().v === 'new') invoke?.('news_hurry'); return; } const kept = store.get(newsKey(), null);
   if (!NEWS.list && kept) { NEWS.list = kept.list; NEWS.at = kept.at; } if (!force && Date.now() - NEWS.at < DAILY) return;
-  NEWS.busy = true; const who = uniq([...SIDE.filter(id => LISTS[id]?.kind === 'Artist'), ...(HOME.rows[1][2] || [])]).slice(0, 30), ours = new Set(who), found = new Map((NEWS.list || []).filter(a => a.artists.some(x => ours.has(x.id))).map(a => [a.id, a])), hurry = () => force || !NEWS.list?.length || view().v === 'new'; let bad = 0;
+  NEWS.busy = true; const who = uniq([...SIDE.filter(id => LISTS[id]?.kind === 'Artist'), ...(HOME.rows[1][2] || [])]).slice(0, 30);
   if (view().v === 'new') render();
-  const ask = async (id, groups, limit) => { const r = await api(`/artists/${id}/albums?` + new URLSearchParams({ include_groups: groups, limit })); r.items.filter(Boolean).forEach(a => found.set(a.id, lean(a))); return r; };
-  const work = async lane => { for (let id; bad < 3 && (id = who.shift());) { try { const r = await ask(id, 'album,single', 10); if (r.next && r.items.every(a => a?.album_type !== 'single')) await ask(id, 'single', 5); } catch (e) { if (e.status === 0 || e.status === 429 || e.status === 401) bad = 9; else bad++; } await new Promise(r => setTimeout(r, hurry() ? 120 : 1500 + lane * 400)); } };
-  await Promise.all([0, 1, 2].map(work));
-  const seen = new Set(), l = [...found.values()].filter(a => Date.now() - new Date(a.release_date) < 200 * 864e5).sort((a, b) => b.release_date.localeCompare(a.release_date)).filter(a => { const k = (a.name + a.artists[0]?.name).toLowerCase(); return !seen.has(k) && seen.add(k); }).slice(0, 80);
+  const { list: l, bad } = await Promise.resolve(invoke?.('new_albums', { who, kept: NEWS.list || [], hurry: !!force || !NEWS.list?.length || view().v === 'new' })).catch(() => null) || { list: [], bad: true };
   const again = bad ? Date.now() - DAILY + 30 * 6e4 : Date.now(); if (l.length || !bad) { const first = store.get(byMe('seen'), null) == null; NEWS.list = l; NEWS.at = again; store.set(newsKey(), { at: NEWS.at, list: l }); if (first) seenAll(); } else { NEWS.list ||= []; NEWS.at = again; }
-  NEWS.busy = false; NEWS.bad = bad > 0; if (view().v === 'new') { seenAll(); render(); } else settle();
+  NEWS.busy = false; NEWS.bad = bad; if (view().v === 'new') { seenAll(); render(); } else settle();
 }
 PAGES.new = () => {
   if (!S.live) return S.loading ? `<h1>New releases</h1>${skeleton}` : gate('New releases', 'Log in to see what the artists you follow have put out.');

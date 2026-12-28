@@ -1,16 +1,18 @@
 use crate::{
     auth::{Pkce, REDIRECT},
+    names,
     store::{Saved, Store},
 };
 use serde::Serialize;
 use serde_json::Value;
-use std::time::{Duration, Instant, SystemTime};
+use std::{collections::HashMap, time::{Duration, Instant, SystemTime}};
 use tokio::sync::{Mutex, MutexGuard};
 
 #[derive(Debug, Serialize)]
 pub struct Reply {
     pub status: u16,
     pub body: Value,
+    #[serde(skip)]
     pub wait: u64,
 }
 
@@ -51,6 +53,7 @@ pub struct Spotify {
     pub accounts: String,
     session: Mutex<Option<Session>>,
     store: Store,
+    tired: std::sync::Mutex<HashMap<String, SystemTime>>,
 }
 
 pub struct Held<'a> {
@@ -78,7 +81,7 @@ enum Renew {
 
 impl Spotify {
     pub fn new(api: String, accounts: String, store: Store) -> Self {
-        Self { line: std::sync::Mutex::new(Line::new()), api, accounts, session: Mutex::new(None), store }
+        Self { line: std::sync::Mutex::new(Line::new()), api, accounts, session: Mutex::new(None), store, tired: Default::default() }
     }
 
     fn http(&self) -> reqwest::Client {
@@ -126,11 +129,13 @@ impl Spotify {
         let saved = Saved { refresh: refresh.into(), client_id: client_id.into(), scope: v["scope"].as_str().unwrap_or_default().into() };
         self.store.save(&saved)?;
         *self.session.lock().await = Some(Session { access: access.into(), until: until(&v), saved: saved.clone() });
+        self.tired.lock().unwrap().clear();
         Ok(saved)
     }
 
     pub async fn logout(&self) {
         *self.session.lock().await = None;
+        self.tired.lock().unwrap().clear();
         self.store.clear();
     }
 
@@ -166,6 +171,23 @@ impl Spotify {
     }
 
     pub async fn request(&self, method: &str, path: &str, body: Option<Value>) -> Reply {
+        let kind = (method == "GET").then(|| bucket(path));
+        if kind.as_ref().is_some_and(|k| self.tired.lock().unwrap().get(k).is_some_and(|until| *until > SystemTime::now())) {
+            return Reply::only(429);
+        }
+        let mut reply = self.send(method, path, body.clone()).await;
+        if method == "PUT" && (reply.status == 0 || reply.status >= 500) {
+            tokio::time::sleep(Duration::from_millis(350)).await;
+            reply = self.send(method, path, body).await;
+        }
+        if let Some(kind) = kind.filter(|_| reply.wait > 5) {
+            self.tired.lock().unwrap().insert(kind, SystemTime::now() + Duration::from_secs(reply.wait.min(3600)));
+        }
+        slim(&mut reply.body);
+        reply
+    }
+
+    async fn send(&self, method: &str, path: &str, body: Option<Value>) -> Reply {
         let Ok(method) = method.parse::<reqwest::Method>() else { return Reply::only(400) };
         if !allowed(&method, path) {
             return Reply::only(400);
@@ -232,6 +254,60 @@ impl Spotify {
     }
 }
 
+fn bucket(path: &str) -> String {
+    let route = path.split('?').next().unwrap_or_default();
+    let one = |part: &str| part.len() == 22 && part.bytes().all(|b| b.is_ascii_alphanumeric());
+    route.split('/').map(|part| if one(part) { "one" } else { part }).collect::<Vec<_>>().join("/")
+}
+
+const UNUSED: [&str; 21] = ["audio_preview_url", "available_markets", "disc_number", "explicit_content", "external_ids", "external_urls", "followers", "genres", "href", "html_description", "is_externally_hosted", "is_local", "is_playable", "language", "languages", "media_type", "popularity", "preview_url", "primary_color", "restrictions", "video_thumbnail"];
+
+fn slim(v: &mut Value) {
+    match v {
+        Value::Array(l) => l.iter_mut().for_each(slim),
+        Value::Object(o) => {
+            o.retain(|k, _| !UNUSED.contains(&k.as_str()));
+            if matches!(o.get("type").and_then(Value::as_str), Some("playlist" | "show")) && let Some(said) = o.get("description").and_then(Value::as_str).and_then(unmarked) {
+                o.remove("description");
+                o.insert("said".into(), said.into());
+            }
+            o.values_mut().for_each(slim);
+        }
+        _ => {}
+    }
+}
+
+fn unmarked(html: &str) -> Option<String> {
+    if html.contains(['<', '\0', '\r']) {
+        return None;
+    }
+    let mut parts = html.split('&');
+    let mut out = parts.next()?.to_string();
+    for part in parts {
+        if !part.starts_with(|c: char| c.is_ascii_alphanumeric() || c == '#') {
+            out.push('&');
+            out += part;
+            continue;
+        }
+        let (name, rest) = part.split_once(';')?;
+        let code = |text: &str, base| u32::from_str_radix(text, base).ok().filter(|n| matches!(n, 0x20..=0x7e) || *n >= 0xa0).and_then(char::from_u32);
+        out.push(match name {
+            "amp" => '&',
+            "lt" => '<',
+            "gt" => '>',
+            "quot" => '"',
+            "apos" => '\'',
+            "nbsp" => '\u{a0}',
+            _ => match name.strip_prefix('#')? {
+                hex if hex.starts_with(['x', 'X']) => code(&hex[1..], 16)?,
+                number => code(number, 10)?,
+            },
+        });
+        out += rest;
+    }
+    Some(names::trim(&out).to_string())
+}
+
 fn until(v: &Value) -> SystemTime {
     SystemTime::now() + Duration::from_secs(v["expires_in"].as_u64().unwrap_or(3600))
 }
@@ -293,6 +369,53 @@ mod tests {
         assert_eq!(s.request("PUT", "/me", None).await.status, 204);
         let slow = s.request("GET", "/slow", None).await;
         assert_eq!((slow.status, slow.wait), (429, 600));
+    }
+    #[tokio::test]
+    async fn a_lost_play_command_is_sent_again() {
+        let server = MockServer::start().await;
+        renews(&server, 1).await;
+        Mock::given(method("PUT")).and(path("/me/player/play")).and(body_json(json!({"position_ms": 4}))).respond_with(ResponseTemplate::new(502)).up_to_n_times(1).mount(&server).await;
+        Mock::given(method("PUT")).and(path("/me/player/play")).and(body_json(json!({"position_ms": 4}))).respond_with(ResponseTemplate::new(204)).expect(1).mount(&server).await;
+        Mock::given(method("POST")).and(path("/me/player/next")).respond_with(ResponseTemplate::new(502)).expect(1).mount(&server).await;
+        let s = spotify(&server.uri());
+        assert_eq!(s.request("PUT", "/me/player/play", Some(json!({"position_ms": 4}))).await.status, 204);
+        assert_eq!(s.request("POST", "/me/player/next", None).await.status, 502);
+    }
+    #[tokio::test]
+    async fn a_tired_shelf_rests_alone() {
+        let server = MockServer::start().await;
+        renews(&server, 1).await;
+        let one = "0123456789abcdefghijkl";
+        Mock::given(path(format!("/artists/{one}/albums"))).respond_with(ResponseTemplate::new(429).insert_header("retry-after", "600")).expect(1).mount(&server).await;
+        Mock::given(path(format!("/artists/{one}"))).respond_with(ResponseTemplate::new(200)).expect(1).mount(&server).await;
+        let s = spotify(&server.uri());
+        assert_eq!(s.request("GET", &format!("/artists/{one}/albums?limit=10"), None).await.status, 429);
+        assert_eq!(s.request("GET", "/artists/zyxwvutsrqponmlkjihgfe/albums", None).await.status, 429);
+        assert_eq!(s.request("GET", &format!("/artists/{one}"), None).await.status, 200);
+        s.logout().await;
+        server.reset().await;
+        renews(&server, 1).await;
+        s.store.save(&saved()).unwrap();
+        Mock::given(path(format!("/artists/{one}/albums"))).respond_with(ResponseTemplate::new(200)).expect(1).mount(&server).await;
+        assert_eq!(s.request("GET", &format!("/artists/{one}/albums"), None).await.status, 200);
+    }
+    #[test]
+    fn answers_travel_light() {
+        let mut v = json!({"items": [
+            {"type": "playlist", "name": "a", "description": "Rock &amp; roll &#x27;24 &lt;3", "href": "h", "external_urls": {"spotify": "u"}},
+            {"type": "playlist", "description": "see <a href=\"x\">this</a>"},
+            {"type": "show", "description": "R&B"},
+            {"type": "episode", "description": "a &amp; b"},
+            {"type": "track", "popularity": 3, "album": {"available_markets": ["ID"], "id": "x"}}
+        ]});
+        slim(&mut v);
+        assert_eq!(v, json!({"items": [
+            {"type": "playlist", "name": "a", "said": "Rock & roll '24 <3"},
+            {"type": "playlist", "description": "see <a href=\"x\">this</a>"},
+            {"type": "show", "description": "R&B"},
+            {"type": "episode", "description": "a &amp; b"},
+            {"type": "track", "album": {"id": "x"}}
+        ]}));
     }
     #[tokio::test]
     async fn refused_refresh_clears_session() {

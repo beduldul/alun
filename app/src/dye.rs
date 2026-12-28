@@ -1,3 +1,4 @@
+use serde::Serialize;
 use tauri::ipc::{InvokeBody, Request, Response};
 
 type Lab = [f64; 3];
@@ -75,6 +76,42 @@ fn sort_out(pixels: &[u8]) -> Vec<Swatch> {
     out
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+pub struct Shade {
+    l: f64,
+    c: f64,
+    h: f64,
+    w: f64,
+}
+
+#[derive(Debug, PartialEq, Serialize)]
+pub struct Dress {
+    l: f64,
+    base: Shade,
+    star: Shade,
+    side: Shade,
+    h: f64,
+    c: f64,
+    h2: f64,
+}
+
+fn life(s: &Swatch) -> f64 {
+    let lit = if s[0] < 0.2 { 0.35 } else if s[0] > 0.95 { 0.5 } else { 1.0 };
+    if s[3] < 0.012 { 0.0 } else { s[1] * s[3].powf(0.4) * lit }
+}
+
+fn choose(l: &[Swatch]) -> Dress {
+    let best = |all: &[Swatch]| all.iter().copied().reduce(|a, s| if life(&s) > life(&a) { s } else { a });
+    let shade = |[l, c, h, w]: Swatch| Shade { l, c, h, w };
+    let turn = |a: f64, b: f64| ((a - b + 540.0) % 360.0 - 180.0).abs();
+    let (base, star) = (l[0], best(l).unwrap_or(l[0]));
+    let gray = star[1] < 0.032 || life(&star) < 0.011;
+    let others: Vec<Swatch> = l.iter().copied().filter(|s| *s != star && s[1] > 0.035 && s[3] > 0.02 && turn(s[2], star[2]) > 26.0).collect();
+    let side = if gray { base } else { best(&others).unwrap_or(star) };
+    let c = if gray { star[1].min(0.012) } else { star[1].clamp(0.03, 0.12) };
+    Dress { l: l.iter().map(|s| s[0] * s[3]).sum(), base: shade(base), star: shade(if gray { base } else { star }), side: shade(side), h: star[2], c, h2: side[2] }
+}
+
 fn nth(l: &[f32], at: f64) -> f64 {
     let mut l = l.to_vec();
     let k = (l.len() as f64 * at) as usize;
@@ -127,8 +164,8 @@ fn body<'a>(request: &'a Request<'_>) -> Result<&'a [u8], String> {
 }
 
 #[tauri::command(async)]
-pub fn swatches(request: Request<'_>) -> Result<Vec<Swatch>, String> {
-    Ok(sort_out(body(&request)?))
+pub fn swatches(request: Request<'_>) -> Result<Dress, String> {
+    Ok(choose(&sort_out(body(&request)?)))
 }
 
 #[tauri::command(async)]
@@ -157,6 +194,14 @@ mod tests {
         assert_eq!(l.len(), 2);
         assert!(l[0][3] > 0.6 && (l[0][2] - 265.0).abs() < 12.0, "{l:?}");
         assert!((l.iter().map(|s| s[3]).sum::<f64>() - 1.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn the_liveliest_color_leads_and_gray_stays_gray() {
+        let dress = choose(&sort_out(&picture(36, |x, y| if x < 0.6 { [0.1, 0.1, 0.12] } else if y < 0.5 { [0.9, 0.2, 0.1] } else { [0.1, 0.4, 0.9] })));
+        assert!(dress.base.l < 0.3 && dress.star.c > 0.1 && dress.c == 0.12 && (dress.h2 - dress.h).abs() > 26.0, "{dress:?}");
+        let gray = choose(&sort_out(&picture(36, |x, _| [x; 3])));
+        assert!(gray.c <= 0.012 && gray.star == gray.base && gray.side == gray.base);
     }
 
     #[test]

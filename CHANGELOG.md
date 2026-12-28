@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.7
+
+- Much more of Alun runs in Rust, and it looks and works exactly as before: finding and timing lyrics, writing out how Japanese and Korean lyrics sound, choosing the colors of a cover, picking songs for the endless queue, finding similar songs, new releases and missing albums, keeping your listening journal, Blend, finding duplicates, and putting a shared video together
+- Lyrics open more evenly the first time over the Sea background. The moon and the light on the water are painted by Rust now, away from everything that moves on screen
+- Turning on the sea sounds no longer holds up the screen
+- Songs whose lyrics turn out to be empty say so right away. Alun used to show an error and try five more times
+- Alun asks for compressed answers from the internet, which saves data on a slow connection, and keeps only the parts it needs
+
 ## 0.7.6
 
 - Every artist shows their albums, singles and guest songs again. The page said “Nothing here.” whenever Spotify didn’t answer. Alun now finds them another way, and offers to try again if that fails too

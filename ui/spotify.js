@@ -40,9 +40,8 @@ const webNet = {
   },
 };
 const net = window.nativeNet || webNet;
-const tired = {}, bucket = path => path.split('?')[0].replace(/\/[A-Za-z0-9]{22}(?=\/|$)/g, '/one');
 async function api(path) {
-  const kind = bucket(path), resting = tired[kind] > Date.now(), { status, body, wait } = resting ? { status: 429 } : await net.request('GET', path); if (wait > 5) tired[kind] = Date.now() + Math.min(wait, 3600) * 1000;
+  const { status, body } = await net.request('GET', path);
   if (status >= 200 && status < 300) return status === 204 ? null : body;
   throw Object.assign(Error(status === 0 ? 'You’re offline. Alun will catch up when you’re back.' : status === 401 ? 'Your Spotify session ended. Log in again.' : status === 404 ? 'Spotify doesn’t share this one.'
     : status === 403 ? path.startsWith('/playlists/') ? 'Spotify doesn’t share this playlist’s songs. You can still play it.' : WHO.own ? 'Spotify refused this account. Add its email under User Management in your Spotify dashboard, and check that the app’s owner has Premium.' : 'Spotify only lets a few people use Alun’s own login, and this account isn’t one of them yet. Use your own Client ID instead.'
@@ -50,31 +49,13 @@ async function api(path) {
 }
 
 const calmly = e => e.status == null ? 'Something went wrong. Try again in a minute.' : e.message;
-function toLab(r, g, b) {
-  const f = v => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; r = f(r); g = f(g); b = f(b);
-  const l = Math.cbrt(.4122 * r + .5363 * g + .0514 * b), m = Math.cbrt(.2119 * r + .6807 * g + .1074 * b), s = Math.cbrt(.0883 * r + .2817 * g + .63 * b);
-  return [.2105 * l + .7936 * m - .0041 * s, 1.978 * l - 2.4286 * m + .4506 * s, .0259 * l + .7828 * m - .8087 * s];
-}
-const gap = (a, b) => Math.hypot((a[0] - b[0]) * .7, a[1] - b[1], a[2] - b[2]);
 const crafted = (name, body, headers) => window.__TAURI__?.core ? window.__TAURI__.core.invoke(name, body, { headers }).catch(e => { console.warn(name, e); return null; }) : null;
-function swatches(d, n) {
-  const dots = Array.from({ length: n * n }, (_, i) => { const x = i % n, y = i / n | 0; return [...toLab(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]), Math.min(x, y, n - 1 - x, n - 1 - y) < 3 ? 1.5 : 1]; });
-  const mid = l => { const w = l.reduce((t, p) => t + p[3], 0); return [0, 1, 2].map(k => l.reduce((t, p) => t + p[k] * p[3], 0) / w).concat(w); };
-  let seeds = [mid(dots)]; while (seeds.length < 8) seeds.push(dots.reduce((far, p) => { const at = Math.min(...seeds.map(s => gap(s, p))); return at > far[0] ? [at, p] : far; }, [-1])[1]);
-  for (let turn = 0; turn < 7; turn++) { const piles = seeds.map(() => []); for (const p of dots) { let k = 0, best = 9; seeds.forEach((s, i) => { const at = gap(s, p); if (at < best) { best = at; k = i; } }); piles[k].push(p); } seeds = piles.filter(l => l.length).map(mid); }
-  const out = []; for (const s of seeds.sort((a, b) => b[3] - a[3])) { const near = out.find(o => gap(o, s) < .055); if (near) Object.assign(near, mid([near, s])); else out.push(s); }
-  const all = out.reduce((t, s) => t + s[3], 0);
-  return out.map(([l, a, b, w]) => ({ l, c: Math.hypot(a, b), h: (Math.atan2(b, a) * 180 / Math.PI + 360) % 360, w: w / all })).sort((a, b) => b.w - a.w);
-}
-const turnTo = (a, b) => Math.abs(((a - b + 540) % 360) - 180);
 async function colour(c) {
   const img = new Image(); img.crossOrigin = 'anonymous'; img.src = c.tiny;
   try {
     await img.decode(); const n = 36, x = Object.assign(document.createElement('canvas'), { width: n, height: n }).getContext('2d', { willReadFrequently: true });
-    x.drawImage(img, 0, 0, n, n); const dots = x.getImageData(0, 0, n, n).data, l = (await crafted('swatches', new Uint8Array(dots.buffer)))?.map(([l, c, h, w]) => ({ l, c, h, w })) || swatches(dots, n); c.l = l.reduce((t, s) => t + s.l * s.w, 0);
-    const life = s => s.w < .012 ? 0 : s.c * s.w ** .4 * (s.l < .2 ? .35 : s.l > .95 ? .5 : 1), base = l[0], star = l.reduce((a, s) => life(s) > life(a) ? s : a), plain = star.c < .032 || life(star) < .011;
-    const side = plain ? base : l.filter(s => s !== star && s.c > .035 && s.w > .02 && turnTo(s.h, star.h) > 26).sort((a, b) => life(b) - life(a))[0] || star;
-    Object.assign(c, { base, star: plain ? base : star, side, h: star.h, c: plain ? Math.min(.012, star.c) : Math.min(.12, Math.max(.03, star.c)), h2: side.h });
+    x.drawImage(img, 0, 0, n, n);
+    Object.assign(c, await crafted('swatches', new Uint8Array(x.getImageData(0, 0, n, n).data.buffer)));
   } catch {  }
 }
 
@@ -106,20 +87,16 @@ const albumOf = a => list0({ id: a.id, kind: 'Album', name: a.name, by: (a.artis
   if (off) { const r = await api(`/albums/${a.id}/tracks?limit=50&offset=${off}`), p = LISTS[a.id]; return { ids: r.items.map(t => track(t, { id: a.id, name: p.name }) || blank(t.name)), n: r.items.length, next: r.next, total: r.total }; }
   const f = await api('/albums/' + a.id); albumOf(f); LISTS[a.id].copy = [...new Set([...(f.copyrights || []).map(c => c.text), f.label])].filter(Boolean).slice(0, 2); if (f.artists?.[0] && view().id === a.id) loadDisco(f.artists[0].id, 'album');
   return { ids: f.tracks.items.map(t => track(t, f) || blank(t.name)), n: f.tracks.items.length, next: f.tracks.next, total: f.tracks.total }; } });
-const showOf = s => list0({ id: s.id, kind: 'Podcast', name: s.name, by: s.publisher || 'Podcast', note: plain(s.description).slice(0, 280), cover: cover(s.id, s.images), total: s.total_episodes, get: async off => {
+const showOf = s => list0({ id: s.id, kind: 'Podcast', name: s.name, by: s.publisher || 'Podcast', note: (s.said ?? plain(s.description)).slice(0, 280), cover: cover(s.id, s.images), total: s.total_episodes, get: async off => {
   let f = s; if (!s.images) { f = await api('/shows/' + s.id); showOf(f); } const r = await api(`/shows/${s.id}/episodes?limit=50&offset=${off}`);
   return { ids: r.items.map(e => e ? episode(e, f) : blank('Episode')), n: r.items.length, next: r.next, total: r.total }; } });
 let ME = null;
 const playlistOf = p => { const chief = p.owner?.id === ME.id, own = chief || p.collaborative;
-  return list0({ boss: chief, collab: !!p.collaborative, snap: p.snapshot_id, id: p.id, kind: 'Playlist', name: p.name || 'Untitled', by: p.owner?.display_name || 'Spotify', note: plain(p.description), pub: !!p.public, cover: cover(p.id, p.images), own, total: (p.items || p.tracks)?.total, get: async off => {
+  return list0({ boss: chief, collab: !!p.collaborative, snap: p.snapshot_id, id: p.id, kind: 'Playlist', name: p.name || 'Untitled', by: p.owner?.display_name || 'Spotify', note: p.said ?? plain(p.description), pub: !!p.public, cover: cover(p.id, p.images), own, total: (p.items || p.tracks)?.total, get: async off => {
     const r = await api(`/playlists/${p.id}/items?limit=50&offset=${off}&additional_types=track,episode`), at = {}, from = {}, ids = r.items.map(i => { const x = i.item || i.track, id = track(x) || blank(x?.name || 'Unavailable song'); if (i.added_at) at[id] = i.added_at; if (p.collaborative) from[id] = i.added_by?.id === p.owner?.id && !chief ? p.owner.display_name || added(i.added_by) : added(i.added_by); return id; });
     return { ids, at, from, n: r.items.length, next: r.next, total: r.total }; } }); };
 const SHELF = 24, unstash = key => store.get(byMe('disco'), {})[key], stash = (key, d) => { const all = store.get(byMe('disco'), {}); all[key] = { at: Date.now(), done: d.done, list: d.ids.slice(0, 10).map(id => lean(d.raw[id])) }; store.set(byMe('disco'), Object.fromEntries(Object.entries(all).sort((a, b) => b[1].at - a[1].at).slice(0, SHELF))); };
-async function lookFor(aid, g) {
-  const name = LISTS[aid]?.name, guest = g === 'appears_on', kind = guest ? 'track' : 'album', by = a => a.artists.some(x => x.id === aid); if (!name) return [];
-  const pages = await Promise.all([0, 10, 20].map(offset => api('/search?' + new URLSearchParams({ q: `artist:"${name}"`, type: kind, limit: 10, offset })).then(r => r[kind + 's'].items.filter(Boolean)).catch(() => [])));
-  return pages.flat().filter(guest ? t => by(t) && !by(t.album) : a => by(a) && a.album_type === g).map(x => guest ? x.album : x).sort((a, b) => (b.release_date || '').localeCompare(a.release_date || ''));
-}
+const lookFor = async (aid, g) => LISTS[aid]?.name ? invoke('find_albums', { id: aid, name: LISTS[aid].name, group: g }).catch(() => []) : [];
 async function loadDisco(aid, g, more) {
   if (!S.live || !aid) return; const key = aid + g, d = DISCO[key] ||= { ids: [], off: 0, raw: {} }, add = l => { for (const a of l) d.raw[a.id] = a; d.ids = uniq([...d.ids, ...l.map(albumOf)]); };
   if (d.failed && (more || performance.now() > d.failed)) { d.done = false; d.failed = 0; } if (d.busy || d.done || (d.off && !more)) return; d.busy = true;
@@ -140,9 +117,9 @@ async function loadTop(r) {
 async function loadSpotify() {
   say('Loading your library…');
   const soft = p => api(p).catch(e => { if (!net.session() || e.status === 0) throw e; return null; });
-  const me = ME = await api('/me');
+  const me = ME = await api('/me'), tide = openTide();
   const [saved, lists, albums, artists, tops, recent, queue, follows, shows] = await Promise.all(['/me/tracks?limit=50', '/me/playlists?limit=50', '/me/albums?limit=50', '/me/top/artists?limit=20&time_range=short_term', '/me/top/tracks?limit=50&time_range=short_term', '/me/player/recently-played?limit=50', '/me/player/queue', '/me/following?type=artist&limit=50', '/me/shows?limit=50'].map(soft));
-  if (!saved && !lists && !recent) throw Error('Couldn’t load your library. Try again in a minute.');
+  if (!saved && !lists && !recent) throw Error('Couldn’t load your library. Try again in a minute.'); await tide;
   for (const o of [TRACKS, LISTS, TOPS, DISCO]) for (const k in o) delete o[k];
   for (const k in COVERS) delete COVERS[k];
   const flat = (bg, d) => 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" fill="${bg}"/>${d}</svg>`);
@@ -174,7 +151,8 @@ const ctxOf = c => c?.uri ? c.uri.endsWith(':collection') ? 'liked' : c.uri.spli
 
 async function know(ids) {
   ids = uniq(ids).filter(id => !S.asked.has(id) && TRACKS[id]?.uri); if (!ids.length || !S.live) return; ids.forEach(id => S.asked.add(id));
-  let dirty = false; for (const c of chunk(ids, 40)) try { (await api('/me/library/contains?' + new URLSearchParams({ uris: c.map(uriOf).join(',') })))?.forEach((yes, i) => { if (yes) { S.liked.add(c[i]); dirty = true; } }); } catch { c.forEach(id => S.asked.delete(id)); }
+  const got = await invoke('library_has', { uris: ids.map(uriOf) }).catch(() => []); let dirty = false;
+  ids.forEach((id, i) => { if (got[i] == null) S.asked.delete(id); else if (got[i]) { S.liked.add(id); dirty = true; } });
   if (dirty) settle();
 }
 
@@ -307,7 +285,7 @@ async function pullQueue(tries = 3) {
   } catch {}
 }
 async function command(method, path, body) {
-  let r = await net.request(method, path, body); if ((r.status === 0 || r.status >= 500) && method === 'PUT') { await new Promise(ok => setTimeout(ok, 350)); r = await net.request(method, path, body); } if (r.status >= 200 && r.status < 300) return r.body; const why = r.body?.error?.reason;
+  const r = await net.request(method, path, body); if (r.status >= 200 && r.status < 300) return r.body; const why = r.body?.error?.reason;
   throw Object.assign(Error(why || r.status), { status: r.status, why });
 }
 const uriOf = id => TRACKS[id]?.uri || `spotify:track:${id}`;

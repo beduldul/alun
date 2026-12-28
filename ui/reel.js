@@ -26,15 +26,9 @@ const REEL = (() => {
     return { W, H, long, paint, cloth, end(keep) { if (keep) cloth.fit(keep); else cloth.end(); [still, press, turning].forEach(wipe); } };
   }
 
-  const num = (v, n = 4) => { const o = new Uint8Array(n); for (let i = n; i--;) { o[i] = v & 255; v = Math.floor(v / 256); } return o; }, name = s => Uint8Array.from(s, c => c.charCodeAt(0));
-  const join = parts => { const flat = parts.flat(9).map(p => typeof p === 'number' ? num(p) : typeof p === 'string' ? name(p) : p), o = new Uint8Array(flat.reduce((a, p) => a + p.length, 0)); let at = 0; for (const p of flat) { o.set(p, at); at += p.length; } return o; };
-  const atom = (kind, ...parts) => { const body = join(parts); return join([body.length + 8, kind, body]); }, runs = l => { const o = []; for (const v of l) o.at(-1)?.[1] === v ? o.at(-1)[0]++ : o.push([1, v]); return o; };
-  function pack(frames, config, W, H, fps) {
-    const each = 256, scale = fps * each, many = frames.length, long = many * each, late = frames.map((f, i) => Math.round(f.at * scale / 1e6) - i * each), shift = Math.max(0, ...late.map(v => -v)), order = late.map(v => v + shift), one = [0x10000, 0, 0, 0, 0x10000, 0, 0, 0, 0x40000000], keys = frames.flatMap((f, i) => f.key ? [i + 1] : []), size = frames.reduce((a, f) => a + f.data.length, 0);
-    const picture = atom('avc1', new Uint8Array(6), num(1, 2), new Uint8Array(16), num(W, 2), num(H, 2), 0x480000, 0x480000, 0, num(1, 2), new Uint8Array(32), num(24, 2), num(65535, 2), atom('avcC', config), atom('colr', 'nclx', num(1, 2), num(1, 2), num(1, 2), num(0, 1)));
-    const head = at => atom('moov', atom('mvhd', 0, 0, 0, scale, long, 0x10000, num(0x100, 2), new Uint8Array(10), one, new Uint8Array(24), 2), atom('trak', atom('tkhd', 3, 0, 0, 1, 0, long, new Uint8Array(16), one, W * 65536, H * 65536), atom('edts', atom('elst', 0, 1, long, shift, 0x10000)), atom('mdia', atom('mdhd', 0, 0, 0, scale, long, num(0x55c4, 2), num(0, 2)), atom('hdlr', 0, 0, 'vide', new Uint8Array(12), 'Alun\0'), atom('minf', atom('vmhd', 1, new Uint8Array(8)), atom('dinf', atom('dref', 0, 1, atom('url ', 1))),
-      atom('stbl', atom('stsd', 0, 1, picture), atom('stts', 0, 1, many, each), order.some(Boolean) ? atom('ctts', 0, runs(order).length, runs(order)) : [], atom('stss', 0, keys.length, keys), atom('stsc', 0, 1, 1, many, 1), atom('stsz', 0, 0, many, frames.map(f => f.data.length)), atom('stco', 0, 1, at))))));
-    const start = atom('ftyp', 'isom', 512, 'isomiso2avc1mp41'); return new Blob([start, head(start.length + head(0).length + 8), num(size + 8), name('mdat'), ...frames.map(f => f.data)], { type: 'video/mp4' });
+  async function pack(frames, config, W, H) {
+    const about = new TextEncoder().encode(JSON.stringify({ size: [W, H], fps: FPS, config: config.length, frames: frames.map(f => [f.data.length, f.at, f.key]) })), parts = [new Uint8Array(new Uint32Array([about.length]).buffer), about, config, ...frames.map(f => f.data)], all = new Uint8Array(parts.reduce((a, p) => a + p.length, 0)); let at = 0;
+    for (const p of parts) { all.set(p, at); at += p.length; } return new Blob([await invoke('film', all)], { type: 'video/mp4' });
   }
   const setup = (codec, W, H) => ({ codec, width: W, height: H, bitrate: 11e6 * W * H / 2073600, framerate: FPS, latencyMode: 'quality', avc: { format: 'avc' } });
   let known = null; const able = () => known ??= (async () => { if (!window.VideoEncoder || !window.VideoFrame) return null; for (const c of CODECS) if (await VideoEncoder.isConfigSupported(setup(c, 1080, 1920)).then(r => r.supported, () => false)) return c; return null; })();
@@ -47,7 +41,7 @@ const REEL = (() => {
         if (!going()) return null; if (broke) throw broke; reel.paint(x, i / FPS); const f = new VideoFrame(cv, { timestamp: Math.round(i * 1e6 / FPS), duration: Math.round(1e6 / FPS) }); enc.encode(f, { keyFrame: i % 120 === 0 }); f.close(); tell((i + 1) / many, cv);
         do await new Promise(ok => setTimeout(ok)); while (enc.encodeQueueSize > 4 && !broke && going());
       }
-      await enc.flush(); if (broke || !config || frames.length !== many) throw broke || Error('no video'); return pack(frames, config, W, H, FPS);
+      await enc.flush(); if (broke || !config || frames.length !== many) throw broke || Error('no video'); return await pack(frames, config, W, H);
     } finally { if (enc.state !== 'closed') enc.close(); wipe(cv); }
   }
   return { open, film, able, timing };

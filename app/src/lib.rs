@@ -2,13 +2,21 @@ mod api;
 mod auth;
 mod discord;
 mod dye;
+mod journal;
+mod latin;
 #[cfg(target_os = "macos")]
 mod loom;
+mod lyrics;
+mod names;
+mod paint;
+mod pair;
 #[cfg(debug_assertions)]
 mod probe;
 mod player;
 mod radio;
 mod reading;
+mod reel;
+mod seek;
 mod shell;
 mod smooth;
 mod store;
@@ -119,6 +127,14 @@ fn reconnect(spotify: State<'_, Spotify>) {
 #[tauri::command]
 fn player_revive(player: State<'_, Arc<Player>>) {
     player.revive();
+}
+
+fn lyric_shelf() -> String {
+    #[cfg(debug_assertions)]
+    if let Ok(url) = std::env::var("ALUN_LYRICS") {
+        return url;
+    }
+    "https://lrclib.net/api".into()
 }
 
 fn client(service: String) -> Spotify {
@@ -337,6 +353,8 @@ pub fn run() {
         .manage(Waiting::default())
         .manage(discord::Discord::default())
         .manage(radio::Radio::new("https://api.deezer.com".into()))
+        .manage(lyrics::Lyrics::new(lyric_shelf()))
+        .manage(seek::Hurry::default())
         .setup(|app| {
             let area = app.primary_monitor()?.map(|m| {
                 let (work, scale) = (m.work_area(), m.scale_factor());
@@ -390,6 +408,7 @@ pub fn run() {
             if let Some(d) = std::env::var_os("ALUN_DATA") {
                 dir = d.into();
             }
+            app.manage(journal::Journal::new(if testing() { dir.join("journal") } else { dir.with_file_name("journal") }));
             let player = Player::new(dir, Arc::new(move |name, value| drop(handle.emit(name, value))));
             app.manage(player.clone());
             #[cfg(target_os = "macos")]
@@ -424,8 +443,26 @@ pub fn run() {
             reconnect,
             dye::swatches,
             dye::carve,
+            paint::glade,
+            paint::moon,
+            paint::noise,
+            reel::film,
             radio::alike,
-            reading::reading,
+            radio::line_up,
+            pair::weld,
+            pair::doubles,
+            lyrics::lyrics,
+            lyrics::lyrics_drop,
+            lyrics::lyrics_lines,
+            journal::journal_open,
+            journal::journal_hear,
+            journal::journal_clear,
+            seek::find_song,
+            seek::near_songs,
+            seek::find_albums,
+            seek::library_has,
+            seek::new_albums,
+            seek::news_hurry,
             #[cfg(target_os = "macos")]
             loom::loom_open,
             #[cfg(target_os = "macos")]
@@ -462,6 +499,7 @@ pub fn run() {
         .run(|app, event| match event {
             RunEvent::Exit => {
                 must_end();
+                app.state::<journal::Journal>().write();
                 settle(app.state::<Arc<Player>>().inner().clone());
             }
             #[cfg(target_os = "macos")]

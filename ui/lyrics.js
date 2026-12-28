@@ -1,76 +1,20 @@
 const L = { id: null, state: 'none', lines: [], rows: [], i: -1, y: 0, timer: 0, free: 0, guess: false, cache: new Map(), jobs: new Map() };
 const nap = ms => new Promise(r => setTimeout(r, ms));
 
-function parseLrc(s) {
-  const o = [];
-  for (const row of s.split('\n')) {
-    const tags = [...row.matchAll(/\[(\d+):(\d+(?:\.\d+)?)\]/g)]; if (!tags.length) continue;
-    const text = row.replace(/\[[^\]]*\]/g, '').replace(/<\d+:[\d.]+>/g, '').trim();
-    for (const m of tags) o.push({ t: +m[1] * 60 + +m[2], text });
-  }
-  return o.sort((a, b) => a.t - b.t);
-}
-
-const bare = v => { v = v.trim(); if (v[0] === "'") return v.slice(1, -1).replace(/''/g, "'"); if (v[0] !== '"') return v; try { return JSON.parse(v); } catch { return v.slice(1, -1); } };
-function parseWords(s) {
-  const o = []; let on = false, line = null, word = null;
-  for (const row of s.split('\n')) {
-    if (/^[a-z]/.test(row)) { on = row.startsWith('lines:'); continue; }
-    const m = on && row.match(/^( *)(- )?(text|start_ms|end_ms): ?(.*)$/); if (!m) continue;
-    const [, pad, dash, key, v] = m;
-    if (dash) { if (pad) line?.words.push(word = { text: bare(v) }); else { o.push(line = { text: bare(v).trim(), words: [] }); word = null; } }
-    else if (key !== 'text') { const at = pad.length > 2 ? word : line; if (at) at[key === 'start_ms' ? 't' : 'end'] = v / 1000; }
-  }
-  for (const l of o) {
-    const w = []; let glue = false;
-    for (const x of l.words) { const text = x.text.trim(), last = w.at(-1); if (!text || !(x.t >= (last?.t ?? 0))) { glue = false; continue; } if (last) last.end = Math.min(last.end ?? x.t, x.t); if (glue && !/^\s/.test(x.text) && !/[\u3000-\u9fff\uac00-\ud7ff]/.test(text)) { last.text += text; last.end = x.end; } else w.push({ ...x, text }); glue = !/\s$/.test(x.text); }
-    l.words = w; if (w.length) w.at(-1).end = Math.max(w.at(-1).t + .2, l.end ?? w.at(-1).t + .5);
-  }
-  return o.filter(l => l.t >= 0).sort((a, b) => a.t - b.t);
-}
-
 const plainly = s => s.normalize('NFKD').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
-async function askLyrics(path, q, wanted) {
-  for (let n = 0; ; n++) {
-    if (!wanted()) throw Error('skipped');
-    const r = await fetch(`https://lrclib.net/api/${path}?${new URLSearchParams(q)}`, { signal: AbortSignal.timeout(15000) }); if (r.ok) return r.json(); if (r.status === 404) return null;
-    if (n > 4 || (r.status !== 429 && r.status < 500)) throw Error(r.status);
-    await nap(((+r.headers.get('retry-after') || 1) + n * .7) * 1000);
-  }
-}
+let sheetNo = 0;
 async function fetchLyrics(t, wanted) {
-  const name = parts(t.title)[0], core = name.replace(/\s*[([].*?[)\]]/g, '').trim() || name, artist = t.a0 || t.artist.split(', ')[0], all = t.artist.split(', ').map(plainly).filter(Boolean), key = plainly(core);
-  const kin = x => { const by = plainly(`${x.artistName}${x.trackName}`), n = plainly(x.trackName || ''); return all.some(a => by.includes(a)) && (n.includes(key) || (n && key.includes(n))); };
-  const off = x => Math.abs((x.duration || t.sec) - t.sec), rank = x => { const d = off(x); return x.hasWordSync && x.lyricsfile && d <= 2.5 ? d * .01 : x.syncedLyrics && d <= 3 ? 1 + d : x.instrumental && d <= 3 ? 9 : x.syncedLyrics && d <= 45 ? 10 + d * .1 : x.plainLyrics ? 20 + d * .1 : x.syncedLyrics ? 40 + d * .1 : 99; };
-  const found = [], add = x => found.push(...[x].flat().filter(Boolean)), best = () => found.sort((a, b) => rank(a) - rank(b))[0];
-  const got = await askLyrics('get', { track_name: t.title, artist_name: artist, album_name: t.album, duration: Math.round(t.sec) }, wanted); add(got);
-  if (!got?.hasWordSync) add((await askLyrics('search', { track_name: core, artist_name: artist }, wanted) ?? []));
-  if (!found.length || rank(best()) > 5) { const more = await askLyrics('search', { q: `${core} ${artist}` }, wanted); add(Array.isArray(more) ? more.filter(kin) : []); }
-  const x = best(), r = x ? rank(x) : 99; if (!x || r === 99) return { state: 'none', lines: [] };
-  if (r === 9) return { state: 'instrumental', lines: [] };
-  if (r < 1) { const lines = parseWords(x.lyricsfile); if (lines.length) return { state: 'synced', lines }; }
-  if (x.syncedLyrics && off(x) <= 3) return { state: 'synced', lines: parseLrc(x.syncedLyrics) };
-  const lines = x.syncedLyrics ? parseLrc(x.syncedLyrics).filter(l => l.text) : pace(x.plainLyrics, t.sec);
-  return lines.length ? { state: 'synced', guess: true, lines } : { state: 'none', lines: [] };
+  if (!TA) return { state: 'none', lines: [] };
+  const job = ++sheetNo, watch = setInterval(() => { if (!wanted()) { clearInterval(watch); invoke('lyrics_drop', { job }); } }, 200);
+  try { const got = await invoke('lyrics', { job, song: { title: t.title, artist: t.artist, lead: t.a0 || t.artist.split(', ')[0], album: t.album, sec: t.sec } }); got.read &&= new Map(Object.entries(got.read)); return got; } finally { clearInterval(watch); }
 }
-
-function pace(s, sec) {
-  const rows = s.split('\n').map(x => x.trim()), o = []; let gap = false, sum = 0;
-  for (const text of rows) { if (!text || /^[[(][^\])]*[\])]$/.test(text) && /verse|chorus|bridge|intro|outro|hook|refrain/i.test(text)) { gap = o.length > 0; continue; } const lead = gap ? 80 : 0, long = 30 + Math.min(60, text.length); gap = false; sum += lead + long; o.push({ text, lead, long }); }
-  let at = Math.min(24, sec * .07); const k = Math.min(.3, (sec - Math.min(14, sec * .08) - at) / sum);
-  return o.map(({ text, lead, long }) => { const t = at + lead * k; at = t + long * k; return { t, text }; });
-}
-function retime(base, taps, sec) {
-  if (!taps.length) return base.map(l => ({ ...l }));
-  const b = base.map(l => l.t), [i0, t0] = taps[0], [iz, tz] = taps.at(-1), room = Math.max(2, sec - 3 - tz), need = b.at(-1) - b[iz], k = need > room ? room / need : 1;
-  return base.map((l, i) => { if (i <= i0) return { ...l, t: Math.max(0, b[i0] ? Math.max(t0 - (b[i0] - b[i]), t0 * b[i] / b[i0] * .5) : t0) }; if (i >= iz) return { ...l, t: tz + (b[i] - b[iz]) * k }; const n = taps.findIndex(x => x[0] > i), [ia, ta] = taps[n - 1], [ib, tb] = taps[n]; return { ...l, t: ta + (tb - ta) * (b[i] - b[ia]) / (b[ib] - b[ia] || 1) }; });
-}
+const aligned = (base, taps, sec) => invoke('lyrics_lines', { base, taps, sec });
 
 function lyricsOf(id) {
   if (L.cache.has(id)) return L.cache.get(id);
   if (!L.jobs.has(id)) L.jobs.set(id, (async () => {
     const t = TRACKS[id]; if (t.idle || t.ep) return { state: 'none', lines: [] };
-    try { const got = await fetchLyrics(t, () => id === S.now || id === S.queue[0]); got.read = await READING.of(got.lines.map(l => l.text)).catch(() => null); got.credit = got.guess ? 'Lyrics from LRCLIB. The timing is an estimate. Click the line you hear to line it up.' : 'Lyrics from LRCLIB'; L.cache.set(id, got); if (L.cache.size > 80) L.cache.delete(L.cache.keys().next().value); return got; }
+    try { const got = await fetchLyrics(t, () => id === S.now || id === S.queue[0]); got.credit = got.guess ? 'Lyrics from LRCLIB. The timing is an estimate. Click the line you hear to line it up.' : 'Lyrics from LRCLIB'; L.cache.set(id, got); if (L.cache.size > 80) L.cache.delete(L.cache.keys().next().value); return got; }
     catch { return { state: 'error', lines: [] }; } finally { L.jobs.delete(id); }
   })());
   return L.jobs.get(id);
@@ -80,28 +24,11 @@ async function loadLyrics() {
   clearTimeout(L.timer); clearTimeout(L.again); Object.assign(L, { id, state: 'loading', lines: [], i: -1, free: 0, guess: false, read: null }); build();
   if (!L.cache.has(id)) { await nap(L.fast ? 260 : 0); L.fast = true; clearTimeout(L.calm); L.calm = setTimeout(() => { L.fast = false; }, 2500); if (L.id !== id) return; }
   const got = await lyricsOf(id); if (L.id !== id) return;
-  Object.assign(L, { guess: false }, got, { i: -1 }); if (L.guess) { L.base = got.lines; L.lines = retime(L.base, store.get('taps', {})[id] || [], t.sec); } if (got.state === 'synced') shape(t.sec);
+  const taps = got.guess && store.get('taps', {})[id], lines = taps?.length && await aligned(got.lines, taps, t.sec).catch(() => null); if (L.id !== id) return;
+  Object.assign(L, { guess: false }, got, { i: -1, base: got.lines, lines: lines || got.shown || got.lines });
   build(); peek();
   if (got.state === 'error') { L.tries = (L.tries || 0) + 1; if (L.tries < 5) L.again = setTimeout(() => { if (L.id === id && L.state === 'error') ACT.relyric(true); }, 6000 * L.tries); return; }
   L.tries = 0; L.again = setTimeout(() => { const n = S.queue[0]; if (L.id === id && TRACKS[n] && !L.cache.has(n)) lyricsOf(n); }, 2500);
-}
-
-function shape(sec) {
-  const raw = L.lines.filter((l, i, a) => l.text || i === 0 || a[i - 1].text), o = [];
-  raw.forEach((l, i) => {
-    const end = raw[i + 1]?.t ?? sec, gap = Math.max(.1, end - l.t), before = o.at(-1);
-    if (L.guess) return o.push({ t: l.t, go: l.t, end, text: l.text });
-    if (!l.text) { if (gap > 3.5) o.push({ t: l.t, go: l.t, end, dots: true }); return; }
-    if (!o.length && l.t > 4) o.push({ t: 0, go: 0, end: l.t, dots: true });
-    const timed = l.words?.length, sing = timed ? l.words.at(-1).end - l.t : Math.min(gap * .94, .7 + l.text.length * .105), last = o.at(-1), free = last ? l.t - (last.dots ? 0 : last.t + last.sing) : 0;
-    o.push({ t: l.t, go: l.t - Math.min(.26, Math.max(.06, free)), end, sing, text: l.text, ws: timed ? l.words.map(w => ({ text: w.text, s: w.t - l.t, d: Math.max(.12, w.end - w.t) })) : spread(l.text, sing) });
-    if (gap - sing > 7) { o.at(-1).end = l.t + sing + .6; o.push({ t: l.t + sing + .6, go: l.t + sing + .6, end, dots: true }); }
-  });
-  L.lines = o;
-}
-function spread(text, sing) {
-  const w = text.split(/\s+/), all = w.reduce((a, x) => a + x.length + 1.5, 0); let at = 0;
-  return w.map(x => { const d = (x.length + 1.5) / all * sing, o = { text: x, s: at, d: Math.max(.18, d) }; at += d; return o; });
 }
 
 const said = l => { const t = SET.read && L.read?.get(l.text); return t ? `<span class="rd">${esc(t)}</span>` : ''; };
@@ -211,9 +138,9 @@ function peek() {
   move(s, [{ opacity: 0, transform: 'translate3d(0,14px,0)' }, { opacity: 1, transform: 'none' }], { duration: 640, delay: 170, easing: 'cubic-bezier(.2,.7,.2,1)', fill: 'backwards' });
 }
 
-function lineUp(i) {
+async function lineUp(i) {
   const all = store.get('taps', {}), t = now(), mine = [...(all[L.id] || []).filter(([j, s]) => (j < i && s < t) || (j > i && s > t)), [i, t]].sort((a, b) => a[0] - b[0]); delete all[L.id]; all[L.id] = mine;
-  store.set('taps', Object.fromEntries(Object.entries(all).slice(-200))); L.lines = retime(L.base, mine, TRACKS[L.id].sec); shape(TRACKS[L.id].sec); L.i = i; light(false); syncLyrics(); toast('Lined up. The lyrics follow from here.');
+  store.set('taps', Object.fromEntries(Object.entries(all).slice(-200))); const { id } = L, lines = await aligned(L.base, mine, TRACKS[id].sec).catch(() => null); if (!lines || L.id !== id) return; L.lines = lines; L.i = i; light(false); syncLyrics(); toast('Lined up. The lyrics follow from here.');
 }
 const unbrowse = calmly => { const had = L.free; clearTimeout(backT); L.free = 0; $('.lyrics').classList.remove('browse'); $('.lx').style.transform = ''; if (had && calmly) move($('.lx'), [{ transform: `translate3d(0,${had}px,0)` }, { transform: 'none' }], { duration: 720, easing: 'cubic-bezier(.3,1.02,.4,1)' }); if (had) light(false); };
 

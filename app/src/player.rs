@@ -98,7 +98,8 @@ impl Player {
         if let Some(path) = self.archive.strip_prefix("file://") {
             tokio::fs::copy(path, &pack).await.map_err(io)?;
         } else {
-            let reply = tokio::time::timeout(PATIENCE, reqwest::get(&self.archive)).await.map_err(|_| lost)?.and_then(|r| r.error_for_status()).map_err(|_| lost)?;
+            let plain = reqwest::Client::builder().no_gzip().build().map_err(|_| lost)?;
+            let reply = tokio::time::timeout(PATIENCE, plain.get(&self.archive).send()).await.map_err(|_| lost)?.and_then(|r| r.error_for_status()).map_err(|_| lost)?;
             let total = reply.content_length().unwrap_or(0);
             let (mut file, mut got, mut told) = (tokio::fs::File::create(&pack).await.map_err(io)?, 0u64, 0);
             let mut parts = reply.bytes_stream();

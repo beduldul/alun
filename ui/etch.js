@@ -1,19 +1,12 @@
 const ETCH = 176;
 const carved = [];
-function chisel(d, f, ground) {
-  const lab = Array.from({ length: ETCH * ETCH }, (_, i) => toLab(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]));
-  const against = g => { const o = Float32Array.from(lab, p => gap(g, p)), peak = Float32Array.from(o).sort()[Math.floor(o.length * .985)] || 1; let sum = 0; for (let i = 0; i < o.length; i++) sum += o[i] = peak < .05 ? 0 : Math.min(1, Math.max(0, o[i] / peak - .07) * 1.12); return [o, sum / o.length]; };
-  const rim = lab.filter((_, i) => { const a = i % ETCH, b = i / ETCH | 0; return Math.min(a, b, ETCH - 1 - a, ETCH - 1 - b) < 6; }), edge = [0, 1, 2].map(k => rim.map(p => p[k]).sort((a, b) => a - b)[rim.length >> 1]);
-  let [deep, full] = against(ground); if (full > .4) { const [other, less] = against(edge); if (less < full) deep = other; }
-  const fine = Float32Array.from(lab, (p, i) => gap(p, toLab(f[i * 4], f[i * 4 + 1], f[i * 4 + 2]))), crest = Float32Array.from(fine).sort()[Math.floor(fine.length * .93)] || 1; for (let i = 0; i < deep.length; i++) deep[i] *= .22 + .78 * Math.min(1, fine[i] / crest); return deep;
-}
 async function carve(c) {
   const img = new Image(); img.crossOrigin = 'anonymous'; img.src = c.src;
   try {
     await Promise.all([img.decode(), c.job]); const sheet = n => Object.assign(document.createElement('canvas'), { width: n, height: n }), x = sheet(ETCH).getContext('2d', { willReadFrequently: true }), wide = sheet(9), y = wide.getContext('2d'), z = sheet(ETCH).getContext('2d', { willReadFrequently: true });
     x.drawImage(img, 0, 0, ETCH, ETCH); y.imageSmoothingQuality = z.imageSmoothingQuality = 'high'; y.drawImage(x.canvas, 0, 0, 9, 9); z.drawImage(wide, 0, 0, ETCH, ETCH);
     const [d, f] = [x, z].map(p => p.getImageData(0, 0, ETCH, ETCH).data), base = c.base || { l: .5, c: 0, h: 0 }, turn = base.h * Math.PI / 180, ground = [base.l, base.c * Math.cos(turn), base.c * Math.sin(turn)], both = new Uint8Array(d.length * 2); both.set(d); both.set(f, d.length);
-    const made = await crafted('carve', both, { ground: ground.join() }); c.deep = made ? new Float32Array(made) : chisel(d, f, ground); c.ink = x.canvas; carved.push(c); if (carved.length > 6) { const old = carved.shift(); old.deep = old.ink = old.carving = null; } return true;
+    const made = await crafted('carve', both, { ground: ground.join() }); if (!made) throw Error(); c.deep = new Float32Array(made); c.ink = x.canvas; carved.push(c); if (carved.length > 6) { const old = carved.shift(); old.deep = old.ink = old.carving = null; } return true;
   } catch { c.carving = null; return false; }
 }
 const relief = (deep, u, v) => {

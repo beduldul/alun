@@ -34,16 +34,8 @@ async function taste() {
   const [a, b] = await Promise.all(['short_term', 'medium_term'].map(r => api('/me/top/tracks?limit=50&time_range=' + r))), l = [a, b].map(r => r.items.map(t => track(t))), out = [];
   for (let i = 0; i < 50; i++) out.push(l[0][i], l[1][i]); let ids = uniq(out).filter(id => !TRACKS[id].gone && !TRACKS[id].ep); if (ids.length < 20) ids = uniq([...ids, ...LISTS.liked.tracks, ...S.recent]).filter(id => TRACKS[id].uri && !TRACKS[id].gone && !TRACKS[id].ep); return ids.slice(0, HALF);
 }
-function kinship(x, y) {
-  const crowd = l => { const m = new Map(); l.forEach(id => people(TRACKS[id]).forEach((a, i) => m.set(a.name, (m.get(a.name) || 0) + (i ? .5 : 1)))); return m; }, size = m => Math.hypot(...m.values());
-  const age = l => { const m = new Map(), k = l.filter(id => TRACKS[id].yr); k.forEach(id => { const n = Math.floor(TRACKS[id].yr / 5); m.set(n, (m.get(n) || 0) + 1 / k.length); }); return m; };
-  const a = crowd(x), b = crowd(y), who = [...a].reduce((s, [n, v]) => s + v * (b.get(n) || 0), 0) / (size(a) * size(b) || 1), p = age(x), q = age(y), era = [...p].reduce((s, [n, v]) => s + Math.min(v, q.get(n) || 0), 0), keys = new Set(y.map(keyOf)), both = x.filter(id => keys.has(keyOf(id)));
-  return { both, match: Math.max(3, Math.min(100, Math.round(100 * (1 - (1 - who) ** 2 * (1 - both.length / Math.min(x.length, y.length)) ** 2 * (1 - .35 * era))))) };
-}
-function weld(x, y) {
-  const { both, match } = kinship(x, y), known = new Set(both.map(keyOf)), [p, q] = [x, y].map(l => l.filter(id => !known.has(keyOf(id)))), top = both.slice(0, 30), n = Math.min(p.length, q.length, Math.floor((HALF - top.length) / 2)), out = [...top];
-  for (let i = 0; i < n; i++) out.push(p[i], q[i]); return { ids: out, both: top.length, match };
-}
+const brief = id => { const t = TRACKS[id]; return { id, title: t.title, lead: t.a0 || '', who: people(t).map(a => a.name), year: t.yr || null }; };
+const weld = (x, y) => invoke('weld', { x: x.map(brief), y: y.map(brief) });
 const written = (a, b, w) => ({ name: `${a} + ${b}`, description: `Alun Blend. ${a} and ${b}, ${w.match}% match, ${w.both} ${w.both === 1 ? 'song' : 'songs'} in common.` });
 async function publish(o, ids) {
   const { id } = await command('POST', '/me/playlists', { ...o, public: true }); await command('POST', `/playlists/${id}/items`, { uris: ids.map(uriOf) });
@@ -57,7 +49,7 @@ function meetFriend(id) {
   const p = LISTS[id], a = calling(p.by);
   sure(`Blend with ${a}?`, 'Alun makes a playlist on your Spotify account from the songs the two of you play most. Anyone with its link can open it.', 'Blend', () => alone(async () => {
     toast('Mixing your songs…'); const [mineNow] = await Promise.all([taste(), fill(id, true)]), theirs = p.tracks.filter(x => !TRACKS[x].gone && !TRACKS[x].ep); if (p.err || theirs.length < 5) return toast('That invite has no songs Alun can read. Ask for a new link.'); if (mineNow.length < 5) return toast('Play or like a few more songs first');
-    const w = weld(theirs, mineNow), nid = await publish(written(a, calling(S.me), w), w.ids); store.set(byMe('blends'), [{ id: nid, from: id, a }, ...store.get(byMe('blends'), [])].slice(0, 30)); ACT.open(nid); toast(`Send the link back so ${a} gets it too`, 'Copy link', () => copy(linkOf('playlist', nid)));
+    const w = await weld(theirs, mineNow), nid = await publish(written(a, calling(S.me), w), w.ids); store.set(byMe('blends'), [{ id: nid, from: id, a }, ...store.get(byMe('blends'), [])].slice(0, 30)); ACT.open(nid); toast(`Send the link back so ${a} gets it too`, 'Copy link', () => copy(linkOf('playlist', nid)));
   }));
 }
 async function welcomeLink(id) {
@@ -68,7 +60,7 @@ async function freshen() {
   const day = new Date().toDateString(), own = invites(), made = store.get(byMe('blends'), []).filter(b => LISTS[b.id] && boss(LISTS[b.id])); if (!S.live || !own.length && !made.length || store.get(byMe('blend-day')) === day) return; const l = await taste(); if (l.length < 5) return;
   const swap = async (id, ids) => { await command('PUT', `/playlists/${id}/items`, { uris: ids.map(uriOf) }); const p = LISTS[id]; Object.assign(p, { tracks: [...ids], total: ids.length, done: true, off: ids.length }); if (view().id === id) flip('.view .tracks li', render); };
   for (const id of own) await swap(id, l);
-  for (const b of made) try { const r = await api(`/playlists/${b.from}/items?limit=50`), theirs = r.items.map(i => track(i.item || i.track)).filter(x => x && !TRACKS[x].ep), w = weld(theirs, l), o = written(b.a, calling(S.me), w); if (theirs.length < 5) continue; await swap(b.id, w.ids); await command('PUT', '/playlists/' + b.id, { description: o.description }); LISTS[b.id].note = o.description; } catch (e) { if (!e.status) throw e; }
+  for (const b of made) try { const r = await api(`/playlists/${b.from}/items?limit=50`), theirs = r.items.map(i => track(i.item || i.track)).filter(x => x && !TRACKS[x].ep), w = await weld(theirs, l), o = written(b.a, calling(S.me), w); if (theirs.length < 5) continue; await swap(b.id, w.ids); await command('PUT', '/playlists/' + b.id, { description: o.description }); LISTS[b.id].note = o.description; } catch (e) { if (!e.status) throw e; }
   store.set(byMe('blend-day'), day); settle();
 }
 

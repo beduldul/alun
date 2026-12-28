@@ -68,32 +68,18 @@ async function topUp() {
 
 const alikeTo = (title, artist) => window.alike ? window.alike(title, artist) : typeof TA !== 'undefined' && TA ? invoke('alike', { title, artist }) : Promise.resolve([]);
 const coreOf = title => plainly(parts(title)[0].replace(/\s*[([].*?[)\]]/g, '')) || plainly(title);
-const songKey = (title, artist) => `${coreOf(title)}|${plainly(artist || '')}`, keyOf = id => songKey(TRACKS[id].title, TRACKS[id].a0);
+const songKey = (title, artist) => `${coreOf(title)}|${plainly(artist || '')}`, stamps = new WeakMap(), stampOf = t => { if (!stamps.has(t)) stamps.set(t, songKey(t.title, t.a0)); return stamps.get(t); }, keyOf = id => stampOf(TRACKS[id]);
 const found = new Map();
 async function locate(x) {
   if (x.id) return x.id; const key = songKey(x.title, x.artist); if (found.has(key)) return found.get(key);
-  const known = Object.values(TRACKS).find(t => !t.idle && !t.ep && !t.gone && t.uri && songKey(t.title, t.a0) === key); if (known) return known.id;
-  const hits = (await api('/search?' + new URLSearchParams({ q: `track:"${parts(x.title)[0].replace(/"/g, '')}" artist:"${x.artist.replace(/"/g, '')}"`, type: 'track', limit: 5 }))).tracks.items.filter(Boolean);
-  const hit = hits.find(t => coreOf(t.name) === coreOf(x.title) && t.artists.some(a => plainly(a.name) === plainly(x.artist))), id = hit ? track(hit) : null; found.set(key, id); return id;
+  const known = Object.values(TRACKS).find(t => !t.idle && !t.ep && !t.gone && t.uri && stampOf(t) === key); if (known) return known.id;
+  const hit = await invoke('find_song', { title: x.title, artist: x.artist }), id = hit ? track(hit) : null; found.set(key, id); return id;
 }
 async function closeBy(id) {
-  const t = TRACKS[id], me = t.ars?.[0], ids = new Set((t.ars || []).map(a => a.id)); if (!me) return [];
-  const songsBy = async name => uniq((await api('/search?' + new URLSearchParams({ q: `artist:"${name}"`, type: 'track', limit: 10 }))).tracks.items.filter(Boolean).map(x => track(x)));
-  const near = await songsBy(me.name).catch(() => []), friends = new Map(); for (const x of near) for (const a of TRACKS[x].ars || []) if (!ids.has(a.id)) friends.set(a.id, a.name);
-  const more = (await Promise.all([...friends.values()].slice(0, 4).map(n => songsBy(n).catch(() => [])))).flat();
-  return uniq([...near, ...more]).filter(x => x !== id).map(x => ({ id: x, title: TRACKS[x].title, artist: TRACKS[x].a0 }));
+  const singers = TRACKS[id].ars || []; if (!singers.length) return [];
+  return uniq((await invoke('near_songs', { id, singers })).map(x => track(x))).filter(x => x !== id).map(x => ({ id: x, title: TRACKS[x].title, artist: TRACKS[x].a0 || '' }));
 }
-const ODD = /\b(karaoke|instrumental|tribute|sped up|slowed|nightcore|8d|cover version|made famous)\b/i;
-function blend(list, id) {
-  const t = TRACKS[id], own = plainly(t.a0 || ''), rest = [], out = [], had = new Set([keyOf(id)]); let turn = 0;
-  for (const x of list) { const key = songKey(x.title, x.artist); if (had.has(key) || (ODD.test(x.title) && !ODD.test(t.title))) continue; had.add(key); rest.push(x); }
-  while (rest.length) {
-    const last = plainly(out.at(-1)?.artist || t.a0 || ''), mine = turn % 4 === 2; let i = rest.findIndex(x => { const a = plainly(x.artist); return a !== last && (a === own) === mine; }); if (i < 0) i = rest.findIndex(x => plainly(x.artist) !== last && plainly(x.artist) !== own); if (i < 0) { if (out.length > 5) break; i = 0; }
-    out.push(...rest.splice(i, 1)); turn++;
-  }
-  return out;
-}
-async function poolFor(id) { const t = TRACKS[id], far = await alikeTo(parts(t.title)[0], t.a0 || '').catch(() => []), list = far?.length > 5 ? far : [...(far || []), ...shuffled(await closeBy(id).catch(() => []))]; return blend(list, id); }
+async function poolFor(id) { const t = TRACKS[id], far = await alikeTo(parts(t.title)[0], t.a0 || '').catch(() => []), list = far?.length > 5 ? far : [...(far || []), ...shuffled(await closeBy(id).catch(() => []))]; return TA && list.length ? invoke('line_up', { title: t.title, artist: t.a0 || '', list }) : list; }
 async function gather(pool, want, fits, still = () => true) {
   const got = []; while (pool.length && got.length < want && still()) { const l = await Promise.all(pool.splice(0, Math.min(4, want - got.length + 1)).map(x => locate(x).catch(() => null))); for (const id of l) if (id && playable(id) && !got.includes(id) && fits(id)) got.push(id); }
   return got;
@@ -142,8 +128,7 @@ Object.assign(ACT, {
   savemix: id => { const p = LISTS[id]; edit(null, [...p.tracks], p.name); },
   clone: async id => { const p = LISTS[id]; await fill(id, true); if (p.err) return toast(p.err); if (!p.tracks.length) return toast('There’s nothing to copy'); edit(null, p.tracks.filter(x => !TRACKS[x].gone), `${p.name} copy`.slice(0, 100)); },
   dedupe: async id => {
-    const p = LISTS[id]; toast('Looking for duplicates…'); await fill(id, true); const seen = new Set(), first = new Map(), again = [], twins = [], key = x => (TRACKS[x].title + '|' + TRACKS[x].a0).toLowerCase();
-    p.tracks.forEach((x, i) => { if (TRACKS[x].gone) return; if (first.has(x)) return void again.push(x); first.set(x, i); seen.has(key(x)) ? twins.push(x) : seen.add(key(x)); });
+    const p = LISTS[id]; toast('Looking for duplicates…'); await fill(id, true); const { again, twins } = await invoke('doubles', { songs: p.tracks.filter(x => !TRACKS[x].gone).map(x => ({ id: x, title: TRACKS[x].title, artist: TRACKS[x].a0 || '' })) });
     const n = again.length + twins.length; if (!n) return toast('No duplicates here');
     sure(`Remove ${many(n, 'duplicate')}?`, 'Alun keeps the first copy of each song in this playlist.', 'Remove', async () => {
       const was = [[...p.tracks], p.total], repeats = uniq(again), keep = new Set(), left = p.tracks.filter(x => !twins.includes(x) && (keep.has(x) ? false : keep.add(x)));

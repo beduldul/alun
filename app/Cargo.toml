@@ -1,6 +1,6 @@
 [package]
 name = "alun"
-version = "0.7.6"
+version = "0.7.7"
 edition = "2024"
 description = "A light, good-looking music app for your Spotify library"
 publish = false
@@ -19,13 +19,17 @@ tauri-plugin-single-instance = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tokio = { version = "1", features = ["net", "io-util", "process", "time", "sync", "fs", "macros", "rt"] }
-reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "http2", "json", "stream"] }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "http2", "json", "stream", "gzip"] }
 tokio-tungstenite = "0.26"
 futures-util = "0.3"
 sha2 = "0.10"
 base64 = "0.22"
 rand = "0.9"
 url = "2"
+icu_normalizer = "2"
+icu_properties = "2"
+png = "0.18"
+indexmap = { version = "2", features = ["serde"] }
 tauri-plugin-updater = "2"
 tauri-plugin-autostart = "2"
 

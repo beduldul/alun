@@ -38,7 +38,7 @@ jobs:
         working-directory: app
         run: |
           cargo build
-          ALUN_TEST=tests/smoke.js ALUN_DATA="$RUNNER_TEMP/alun" ./target/debug/alun > smoke.txt 2>&1 &
+          ALUN_TEST=tests/smoke.js ALUN_LYRICS=http://127.0.0.1:9 ALUN_DATA="$RUNNER_TEMP/alun" ./target/debug/alun > smoke.txt 2>&1 &
           for i in $(seq 180); do grep -q "DONE" smoke.txt && break; sleep 1; done
           sleep 1
           if [ "$RUNNER_OS" = Windows ]; then

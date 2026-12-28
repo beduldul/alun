@@ -1,24 +1,22 @@
-const TIDE = { log: null, key: '', at: performance.now(), was: false, cur: null, dirty: 0 };
+const TIDE = { log: null, key: '', at: performance.now(), was: false, cur: null, open: '' };
 const dayOf = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 function journal() {
   const k = byMe('tide'); if (TIDE.key !== k) { TIDE.key = k; TIDE.log = store.get(k, { days: {}, songs: {} }); } return TIDE.log;
 }
-function saveTide() {
-  if (!TIDE.dirty) return; TIDE.dirty = 0; const l = TIDE.log, songs = Object.entries(l.songs); if (songs.length > 1500) l.songs = Object.fromEntries(songs.sort((a, b) => b[1].last - a[1].last).slice(0, 1200));
-  const days = Object.keys(l.days).sort(); while (days.length > 400) delete l.days[days.shift()]; sealMonths(l);
-  if (!store.set(TIDE.key, l)) { l.songs = Object.fromEntries(Object.entries(l.songs).slice(0, 400)); store.set(TIDE.key, l); }
+async function openTide() {
+  const who = byMe('tide'); if (!TA || TIDE.open === who) return; const old = store.get(who, null); if (old) monthOf(dayOf().slice(0, 7), old);
+  const book = await invoke('journal_open', { who, old: old && JSON.stringify(old) }).catch(() => null); if (!book) return; TIDE.open = TIDE.key = who; TIDE.log = book.log; if (book.kept) localStorage.removeItem('alun-' + who);
 }
 setInterval(() => {
   const t = performance.now(), gone = Math.min(90, (t - TIDE.at) / 1000), on = S.live && S.playing && !S.ad && !idle(); TIDE.at = t;
   if (on && TIDE.was) {
-    const l = journal(), k = dayOf(), d = l.days[k] ||= { s: 0, h: Array(24).fill(0) }, id = S.now; d.s += gone; d.h[new Date().getHours()] += gone;
+    const l = journal(), k = dayOf(), d = l.days[k] ||= { s: 0, h: Array(24).fill(0) }, id = S.now, hour = new Date().getHours(); d.s += gone; d.h[hour] += gone;
     if (TIDE.cur?.id !== id) TIDE.cur = { id, s: 0 }; TIDE.cur.s += gone; const m = monthOf(k.slice(0, 7), l), x = m.songs[id] ||= [0, 0]; x[1] += gone;
-    if (TIDE.cur.s >= 30 && !TIDE.cur.done) { TIDE.cur.done = true; (l.songs[id] ||= { n: 0, ...slim(id) }).n++; l.songs[id].last = Date.now(); x[0]++; }
-    if (++TIDE.dirty > 5) saveTide();
-  } else if (TIDE.dirty) saveTide();
+    const now = TIDE.cur.s >= 30 && !TIDE.cur.done ? Date.now() : 0, song = now ? slim(id) : null; if (now) { TIDE.cur.done = true; (l.songs[id] ||= { n: 0, ...song }).n++; l.songs[id].last = now; x[0]++; }
+    invoke?.('journal_hear', { heard: { who: TIDE.key, day: k, hour, gone, id, song, at: now } }).catch(() => {});
+  }
   TIDE.was = on;
 }, 4000);
-addEventListener('pagehide', saveTide); document.addEventListener('visibilitychange', () => document.hidden && saveTide());
 
 const span = s => { const m = Math.round(s / 60); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} hr${m % 60 ? ` ${m % 60} min` : ''}`; };
 function days30() { const l = journal().days, o = []; for (let i = 29; i >= 0; i--) { const d = new Date(); d.setDate(d.getDate() - i); o.push([d, l[dayOf(d)]?.s || 0]); } return o; }

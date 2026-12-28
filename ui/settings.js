@@ -52,7 +52,7 @@ Object.assign(ACT, {
   explicit: () => { SET.explicit = !SET.explicit; saveSet(); if (!SET.explicit) thin(playable); render(); if (S.playing && barred(S.now)) ACT.next(); },
   keepon: () => { SET.more = !SET.more; saveSet(); if (!SET.more) S.radio = null; render(); if (SET.more) topUp(); },
   startup: async () => { try { startsUp = await invoke('startup', { on: !startsUp }); } catch { toast('Couldn’t change that setting'); } render(); },
-  cleartide: () => sure('Clear your listening journal?', 'Your tide and play counts go back to zero. Your Spotify account doesn’t change.', 'Clear', () => { TIDE.log = { days: {}, songs: {} }; TIDE.dirty = 1; saveTide(); render(); toast('Journal cleared'); }),
+  cleartide: () => sure('Clear your listening journal?', 'Your tide and play counts go back to zero. Your Spotify account doesn’t change.', 'Clear', () => { TIDE.log = { days: {}, songs: {} }; localStorage.removeItem('alun-' + byMe('tide')); invoke?.('journal_clear', { who: byMe('tide') }).catch(() => {}); render(); toast('Journal cleared'); }),
   setcheck: async () => { toast('Checking…'); await ACT.checkup(); const w = $('.ver span').textContent; if (!/available/.test(w)) toast(w); },
   sleepin: m => { S.sleep = m === 'song' ? 'song' : Date.now() + m * 6e4; render(); toast(m === 'song' ? 'Music stops after this song' : `Music stops in ${m} minutes`); },
 });

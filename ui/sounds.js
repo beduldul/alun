@@ -8,9 +8,10 @@
   let ctx = null, master = null, on = {}, sleepy = 0;
 
   const noise = brown => {
-    const n = ctx.sampleRate * 7, b = ctx.createBuffer(2, n, ctx.sampleRate);
-    for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); let v = 0; for (let i = 0; i < n; i++) { const w = Math.random() * 2 - 1; v = (v + .02 * w) / 1.02; d[i] = brown ? v * 3.5 : w * .5; } const f = ctx.sampleRate / 4 | 0; for (let i = 0; i < f; i++) { const k = i / f; d[i] = d[i] * Math.sqrt(k) + d[n - f + i] * Math.sqrt(1 - k); } }
-    const s = ctx.createBufferSource(); s.buffer = b; s.loop = true; s.loopEnd = 6.75; s.start(0, Math.random() * 5); return s;
+    const s = ctx.createBufferSource(), rate = ctx.sampleRate, stop = s.stop.bind(s); let over = false; s.loop = true; s.loopEnd = 6.75; s.stop = () => { over = true; if (s.buffer) stop(); };
+    invoke('noise', { rate, brown }).then(raw => {
+      if (over) return; const sound = new Float32Array(raw), n = sound.length / 2, b = ctx.createBuffer(2, n, rate); for (const c of [0, 1]) b.copyToChannel(sound.subarray(c * n, (c + 1) * n), c); s.buffer = b; s.start(0, Math.random() * 5);
+    }).catch(() => {}); return s;
   };
   const filter = (type, frequency, Q = .7) => { const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = frequency; f.Q.value = Q; return f; };
   const gain = v => { const g = ctx.createGain(); g.gain.value = v; return g; };

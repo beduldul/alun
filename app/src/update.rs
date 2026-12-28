@@ -77,6 +77,15 @@ async fn unless_stalled<T>(beat: &Mutex<Instant>, patience: Duration, work: impl
     }
 }
 
+fn points(notes: &str) -> Vec<String> {
+    let point = |line: &str| {
+        let rest = line.trim_start().strip_prefix(['-', '*'])?;
+        let text = rest.starts_with(char::is_whitespace).then(|| rest.trim().replace(['*', '`'], ""))?;
+        (!text.is_empty()).then_some(text)
+    };
+    notes.lines().filter_map(point).take(8).collect()
+}
+
 #[tauri::command]
 pub async fn update_check(app: AppHandle, fresh: State<'_, Fresh>) -> Result<Option<Value>, String> {
     if cfg!(debug_assertions) && std::env::var_os("ALUN_UPDATE").is_none() {
@@ -86,7 +95,7 @@ pub async fn update_check(app: AppHandle, fresh: State<'_, Fresh>) -> Result<Opt
     let updater = app.updater().map_err(|_| failed)?;
     let Some(update) = tokio::time::timeout(PATIENCE, updater.check()).await.map_err(|_| failed)?.map_err(|_| failed)? else { return Ok(None) };
     let exe = std::env::current_exe().unwrap_or_default();
-    let reply = json!({ "version": update.version, "notes": update.body, "stuck": stuck(&exe.to_string_lossy()) });
+    let reply = json!({ "version": update.version, "notes": points(update.body.as_deref().unwrap_or_default()), "stuck": stuck(&exe.to_string_lossy()) });
     let mut found = fresh.found.lock().unwrap();
     if found.as_ref().is_none_or(|f| f.version != update.version) {
         *fresh.bytes.lock().unwrap() = None;
@@ -214,6 +223,11 @@ mod tests {
         let start = Instant::now();
         assert_eq!(unless_stalled(&beat, patience, std::future::pending::<u8>()).await, None);
         assert!(start.elapsed() < Duration::from_secs(1));
+    }
+
+    #[test]
+    fn notes_become_short_points() {
+        assert_eq!(points("## New\n- Faster **now**\r\n  * `One` more\n-no\n- \nplain"), ["Faster now", "One more"]);
     }
 
     #[test]

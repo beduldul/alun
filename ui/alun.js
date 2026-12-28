@@ -16,25 +16,8 @@ function palette(c, day) {
   const cords = document.createElement('style'); cords.textContent = `[data-look=alun] i.wave{clip-path:${cord(1200)}}.hway i::before{clip-path:${cord(3600)}}`; document.head.append(cords);
 }
 const hill = (w, y, a, b) => `M0 ${y}q${w / 4} ${-a} ${w / 2} 0t${w / 2} 0V${b}H0z`;
-const GLADE = [756, 924], SWELLS = [[[.32, 1, 0], [-.55, .64, 1.3], [.85, 1.45, 4.1], [-1.2, .83, 2.2], [.2, 1.9, .6]], [[-.4, 1.12, 2.7], [.62, .58, 5.1], [-.9, 1.31, .4], [1.1, .77, 3.6], [-.24, 2.1, 1.9]]];
-async function ripples(swells) {
-  const [w, h] = GLADE, cv = document.createElement('canvas'), g = cv.getContext('2d'), rows = 6; cv.width = w; cv.height = h; let free = performance.now();
-  for (let from = 0; from < h; from += rows) {
-    const im = g.createImageData(w, rows);
-    for (let y = from; y < Math.min(h, from + rows); y++) {
-      const t = y / h, tall = Math.PI * 2 * 660 / 15 * Math.log(1 + 15 * t / 4.5), broad = Math.PI * 2 / (62 + 182 * t), wide = 38 + 224 * t ** .75, ends = Math.min(1, y / 36) * Math.min(1, (1 - t) * 1.7);
-      for (let x = 0; x < w; x++) {
-        const X = (x - w / 2) * broad, away = (x - w / 2) / wide; let n = 0;
-        for (const [a, b, c] of swells) n += Math.sin(a * X + b * tall + c + .9 * Math.sin(X * .45 + tall * .21 + c * 2));
-        const v = Math.max(0, Math.min(1, (n / 2.3 + .7 - away * away * 1.15 - t * .3) / .42));
-        im.data.set([255, 255, 255, 255 * v * v * (3 - 2 * v) * ends], ((y - from) * w + x) * 4);
-      }
-    }
-    g.putImageData(im, 0, from); if (performance.now() - free > 4) { await new Promise(r => setTimeout(r, 6)); free = performance.now(); }
-  }
-  const blob = await new Promise(r => cv.toBlob(r)); cv.width = cv.height = 0; return URL.createObjectURL(blob);
-}
-let shimmered; const shimmer = () => shimmered ||= new Promise(r => setTimeout(r, 900)).then(async () => { const all = [await ripples(SWELLS[0]), await ripples(SWELLS[1])]; await Promise.all(all.map(load)); all.forEach((u, i) => document.documentElement.style.setProperty('--r' + i, `url("${u}")`)); document.documentElement.classList.add('shimmers'); });
+const ripples = async i => URL.createObjectURL(new Blob([await invoke('glade', { which: i })], { type: 'image/png' }));
+let shimmered; const shimmer = () => shimmered ||= new Promise(r => setTimeout(r, 900)).then(async () => { const all = await Promise.all([0, 1].map(ripples)); await Promise.all(all.map(load)); all.forEach((u, i) => document.documentElement.style.setProperty('--r' + i, `url("${u}")`)); document.documentElement.classList.add('shimmers'); }).catch(() => { shimmered = null; });
 let sea = $('.sea');
 const CARRIERS = ['.seas', '.player', '.main', '.panel', '.side', '.top', '.stage', '.lyrics', '.recap', '.crate', '.minip', '.selbar'];
 const MOODS = {

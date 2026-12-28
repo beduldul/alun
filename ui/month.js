@@ -2,13 +2,6 @@ const monthOf = (key, l = journal()) => {
   if (!l.months) { l.months = {}; for (const [id, s] of Object.entries(l.songs)) if (s.last) { const d = new Date(s.last), k = dayOf(d).slice(0, 7); (l.months[k] ||= { songs: {} }).songs[id] = [s.n, 0]; } }
   return l.months[key] ||= { songs: {} };
 };
-function sealMonths(l) {
-  const now = dayOf().slice(0, 7), all = Object.keys(l.months || {}).sort(); while (all.length > 24) delete l.months[all.shift()];
-  for (const k of all) {
-    const m = l.months[k], best = Object.entries(m.songs).filter(([, x]) => x[0]).sort((a, b) => b[1][0] - a[1][0] || b[1][1] - a[1][1]); if (k === now) { if (best.length > 900) m.songs = Object.fromEntries(best.slice(0, 700)); continue; }
-    if (m.top) continue; m.songs = Object.fromEntries(best.slice(0, 80)); m.top = best.slice(0, 50).map(([id]) => l.songs[id]).filter(Boolean).map(({ n, last, ...s }) => s); m.kinds = best.length;
-  }
-}
 const MONTH = (() => {
   const LONG = 7000, SOFT = 'cubic-bezier(.2,.75,.2,1)', box = $('.recap');
   const called = k => { const d = new Date(+k.slice(0, 4), k.slice(5) - 1, 1); return d.toLocaleDateString('en-US', { month: 'long', ...(d.getFullYear() !== new Date().getFullYear() && { year: 'numeric' }) }); };
