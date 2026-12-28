@@ -11,11 +11,12 @@ use tokio::sync::{Mutex, MutexGuard};
 pub struct Reply {
     pub status: u16,
     pub body: Value,
+    pub wait: u64,
 }
 
 impl Reply {
     fn only(status: u16) -> Self {
-        Self { status, body: Value::Null }
+        Self { status, body: Value::Null, wait: 0 }
     }
 }
 
@@ -200,13 +201,14 @@ impl Spotify {
                 rejected = Some(token);
                 continue;
             }
-            if status == 429 && waits < 2 {
-                let wait = reply.headers().get("retry-after").and_then(|h| h.to_str().ok()?.parse().ok()).unwrap_or(1);
-                if wait <= 5 {
-                    waits += 1;
-                    tokio::time::sleep(Duration::from_secs(wait)).await;
-                    continue;
-                }
+            let wait = match status {
+                429 => reply.headers().get("retry-after").and_then(|h| h.to_str().ok()?.parse().ok()).unwrap_or(1),
+                _ => 0,
+            };
+            if status == 429 && waits < 2 && wait <= 5 {
+                waits += 1;
+                tokio::time::sleep(Duration::from_secs(wait)).await;
+                continue;
             }
             if status >= 500 && method == reqwest::Method::GET && waits < 1 {
                 waits += 1;
@@ -225,7 +227,7 @@ impl Spotify {
                 }
                 Err(_) => Value::Null,
             };
-            return Reply { status, body };
+            return Reply { status, body, wait };
         }
     }
 }
@@ -289,7 +291,8 @@ mod tests {
         Mock::given(path("/slow")).respond_with(ResponseTemplate::new(429).insert_header("retry-after", "600")).expect(1).mount(&server).await;
         let s = spotify(&server.uri());
         assert_eq!(s.request("PUT", "/me", None).await.status, 204);
-        assert_eq!(s.request("GET", "/slow", None).await.status, 429);
+        let slow = s.request("GET", "/slow", None).await;
+        assert_eq!((slow.status, slow.wait), (429, 600));
     }
     #[tokio::test]
     async fn refused_refresh_clears_session() {

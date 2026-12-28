@@ -56,6 +56,13 @@ impl Ring {
     }
 }
 
+pub fn pulse(bars: &[f32; BARS], usual: &mut f64) -> [f64; 2] {
+    let mean = |l: &[f32]| l.iter().map(|&v| v as f64).sum::<f64>() / l.len() as f64;
+    let low = mean(&bars[..8]);
+    *usual += (low - *usual) * 0.05;
+    [((low - *usual) * 5.0).clamp(0.0, 1.0), (mean(&bars[26..44]) * 1.5).clamp(0.0, 1.0)]
+}
+
 fn turn(re: &mut [f64], im: &mut [f64]) {
     let n = re.len();
     let mut j = 0;
@@ -108,5 +115,20 @@ mod tests {
         }
         ring.clear();
         assert!(ring.bars(48_000.0).iter().all(|b| *b == 0.0));
+    }
+
+    #[test]
+    fn a_kick_is_a_pulse_and_a_steady_hum_is_not() {
+        let mut usual = 0.0;
+        let mut bars = [0.0; BARS];
+        assert_eq!(pulse(&bars, &mut usual), [0.0, 0.0]);
+        bars[..8].fill(0.5);
+        assert!(pulse(&bars, &mut usual)[0] > 0.9);
+        for _ in 0..200 {
+            pulse(&bars, &mut usual);
+        }
+        assert!(pulse(&bars, &mut usual)[0] < 0.01);
+        bars[26..44].fill(0.4);
+        assert!((pulse(&bars, &mut usual)[1] - 0.6).abs() < 1e-6);
     }
 }

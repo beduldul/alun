@@ -1,6 +1,9 @@
 mod api;
 mod auth;
 mod discord;
+mod dye;
+#[cfg(target_os = "macos")]
+mod loom;
 #[cfg(debug_assertions)]
 mod probe;
 mod player;
@@ -187,7 +190,7 @@ static WIDE: AtomicBool = AtomicBool::new(false);
 fn appear(app: &AppHandle, color: Option<[u8; 3]>) {
     let Some(w) = app.get_webview_window("main").filter(|_| !SHOWN.swap(true, Ordering::Relaxed)) else { return };
     if let Some([r, g, b]) = color {
-        let _ = w.set_background_color(Some(Color(r, g, b, 255)));
+        let _ = w.as_ref().window_ref().set_background_color(Some(Color(r, g, b, 255)));
     }
     if WIDE.load(Ordering::Relaxed) {
         let _ = w.maximize();
@@ -308,8 +311,17 @@ pub fn run() {
         .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, None))
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .on_window_event(|w, e| {
+            #[cfg(target_os = "macos")]
+            if let Some(looms) = w.try_state::<loom::Looms>() {
+                match e {
+                    WindowEvent::Destroyed => looms.forget(w.label()),
+                    WindowEvent::Moved(_) | WindowEvent::Focused(true) => looms.follow(w),
+                    _ => {}
+                }
+            }
             if let ("main", WindowEvent::Resized(_)) = (w.label(), e) {
                 roomy(w);
+                smooth::rest(w);
             }
             if let ("main", WindowEvent::CloseRequested { api, .. }) = (w.label(), e) {
                 if !cfg!(target_os = "macos") {
@@ -381,6 +393,8 @@ pub fn run() {
             let player = Player::new(dir, Arc::new(move |name, value| drop(handle.emit(name, value))));
             app.manage(player.clone());
             #[cfg(target_os = "macos")]
+            app.manage(loom::Looms::default());
+            #[cfg(target_os = "macos")]
             app.manage(tone::Tone::start(app.handle()));
             shell::setup(app.handle())?;
             let late = app.handle().clone();
@@ -408,8 +422,22 @@ pub fn run() {
             player_send,
             player_revive,
             reconnect,
+            dye::swatches,
+            dye::carve,
             radio::alike,
             reading::reading,
+            #[cfg(target_os = "macos")]
+            loom::loom_open,
+            #[cfg(target_os = "macos")]
+            loom::loom_tell,
+            #[cfg(target_os = "macos")]
+            loom::loom_scene,
+            #[cfg(target_os = "macos")]
+            loom::loom_mark,
+            #[cfg(target_os = "macos")]
+            loom::loom_close,
+            #[cfg(target_os = "macos")]
+            loom::loom_info,
             #[cfg(target_os = "macos")]
             tone::tone_set,
             #[cfg(target_os = "macos")]

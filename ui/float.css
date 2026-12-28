@@ -1,9 +1,9 @@
-html,body{background:none!important;height:100%;overflow:hidden;user-select:none}
+html,body{background:none!important;height:100%;overflow:hidden;user-select:none}html{position:static!important;margin:0!important}
 [data-look=alun][data-mode=day]{--hover:#ffffff8c;--pop:color-mix(in oklab,var(--field) 45%,#fff)}[data-look=alun][data-mode=night]{--hover:#ffffff1c;--pop:color-mix(in oklab,var(--field) 90%,#fff)}
 html{transition:--field .8s,--glow .8s,--ink .8s,--acc .8s,--sea2 .8s}
 #card{position:relative;background:linear-gradient(var(--pop),var(--pop)),var(--field);color:var(--ink);font:500 15px/1.4 var(--font);box-shadow:0 0 0 .5px #0003,0 9px 20px -7px #0007;overflow:hidden}
 #card::before{content:"";position:absolute;inset:0;background:radial-gradient(90% 120% at 100% 0,var(--glow),transparent 62%);opacity:.5;pointer-events:none}#card>:not(.x,.time){position:relative}
-#card>.cloth{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:inherit;pointer-events:none}.silk #card::before{display:none}
+#card>.cloth{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:inherit;pointer-events:none}.silk #card::before{display:none}.glass #card{background:none}#card>.veil{background:radial-gradient(90% 120% at 100% 0,color-mix(in srgb,var(--glow) 50%,transparent),transparent 62%),linear-gradient(var(--pop),var(--pop)),var(--field)}
 #card button{color:inherit;font:inherit}#card svg{width:22px;height:22px;fill:currentColor}
 .launcher #card{margin:22px 40px 0;border-radius:20px;padding:10px;transform-origin:50% 0}
 .launcher .open#card{animation:drop .42s cubic-bezier(.2,1.25,.35,1)}@keyframes drop{from{opacity:0;transform:translateY(-16px) scale(.95)}}

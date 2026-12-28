@@ -102,7 +102,7 @@ function list(id) {
   if (art) {
     const g = p.grp || 'album', d = disco(id, g), saved = LISTS.liked.tracks.filter(t => people(TRACKS[t]).some(a => a.id === id));
     body = `<section><h2>Popular</h2>${body}${ids.length > 5 ? `<button class="morebtn" data-act="wider:${id}" data-k="wider">${p.wide ? 'Show less' : 'Show more'}</button>` : ''}</section>
-    <section><h2>Discography</h2><div class="chips sec" role="group" aria-label="Release type">${Object.entries(GROUPS).map(([k, v]) => chip(`group:${id}:${k}`, v, g === k)).join('')}</div>${d?.ids.length ? `<ul class="row wrap">${d.ids.map(card).join('')}</ul>${d.done ? '' : `<button class="morebtn" data-act="disco:${id}:${g}" data-k="dmore">Show more</button>`}` : `<p class="empty">${d?.done ? 'Nothing here.' : 'Loading…'}</p>`}</section>
+    <section><h2>Discography</h2><div class="chips sec" role="group" aria-label="Release type">${Object.entries(GROUPS).map(([k, v]) => chip(`group:${id}:${k}`, v, g === k)).join('')}</div>${d?.ids.length ? `<ul class="row wrap">${d.ids.map(card).join('')}</ul>${d.done ? '' : `<button class="morebtn" data-act="disco:${id}:${g}" data-k="dmore">Show more</button>`}` : !d?.busy && d?.failed ? `<p class="empty">Spotify isn’t answering right now.</p><button class="main-play" data-act="disco:${id}:${g}" data-k="dagain">Try again</button>` : `<p class="empty">${d?.done ? 'Nothing here.' : 'Loading…'}</p>`}</section>
     ${saved.length ? `<section><h2>Songs you like</h2><ul class="pick">${saved.slice(0, 9).map(x => pick(x, 'liked')).join('')}</ul></section>` : ''}`;
   }
   if (album) {
@@ -121,7 +121,7 @@ function topPage() {
   if (!S.live) return S.loading ? `<h1>Your top</h1>${skeleton}` : gate('Your top', 'Log in to see the songs and artists you play most.');
   const t = topOf(S.range); if (t) LISTS['top-' + S.range] = { id: 'top-' + S.range, kind: 'Top', name: 'Your top songs', by: 'Spotify', cover: 'dawn', tracks: t.tracks };
   return `<h1>Your top</h1>${tidePage()}<div class="chips sec" role="group" aria-label="Period">${Object.entries(RANGES).map(([k, v]) => chip('range:' + k, v, S.range === k)).join('')}</div>
-  ${!t ? skeleton : `${t.artists.length ? `<section><h2>Artists</h2><ul class="row">${t.artists.map(card).join('')}</ul></section>` : ''}<section><h2>Songs</h2>${t.tracks.length ? rowsOf(t.tracks, 'top-' + S.range) : '<p class="empty">Spotify has nothing for this period yet.</p>'}</section>`}`;
+  ${!t ? skeleton : `${t.artists.length ? `<section><h2>Artists</h2><ul class="row">${t.artists.map(card).join('')}</ul></section>` : ''}<section><h2>Songs</h2>${t.tracks.length ? rowsOf(t.tracks, 'top-' + S.range) : `<p class="empty">${t.bad ? 'Spotify isn’t answering right now.' : 'Spotify has nothing for this period yet.'}</p>`}</section>`}`;
 }
 
 const TABS = { all: 'All', tracks: 'Songs', artists: 'Artists', albums: 'Albums', playlists: 'Playlists', shows: 'Podcasts' };

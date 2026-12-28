@@ -32,6 +32,30 @@ pub fn unlock(window: &tauri::WebviewWindow) {
 #[cfg(not(target_os = "macos"))]
 pub fn unlock(_: &tauri::WebviewWindow) {}
 
+#[cfg(windows)]
+pub fn rest(window: &tauri::Window) {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use tauri::{Emitter, Manager};
+    use webview2_com::Microsoft::Web::WebView2::Win32::{COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW, COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL, ICoreWebView2_19};
+    use windows::core::Interface;
+
+    static RESTING: AtomicBool = AtomicBool::new(false);
+    let down = window.is_minimized().unwrap_or(false);
+    if RESTING.swap(down, Ordering::Relaxed) == down {
+        return;
+    }
+    let _ = window.emit_to(window.label(), "rest", down);
+    let Some(w) = window.get_webview_window(window.label()) else { return };
+    let _ = w.with_webview(move |view| unsafe {
+        if let Ok(core) = view.controller().CoreWebView2().and_then(|c| c.cast::<ICoreWebView2_19>()) {
+            let _ = core.SetMemoryUsageTargetLevel(if down { COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW } else { COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL });
+        }
+    });
+}
+
+#[cfg(not(windows))]
+pub fn rest(_: &tauri::Window) {}
+
 type Builder<'a> = tauri::WebviewWindowBuilder<'a, tauri::Wry, tauri::AppHandle>;
 
 #[cfg(windows)]

@@ -26,7 +26,7 @@ const tuning = (() => {
     onMac ? TB.core.invoke('tone_set', { wish: { sound: s, playing, proven: TUNE.proven } }).catch(() => {}) : cast({ sound: s });
   }
   const soon = () => { due ||= requestAnimationFrame(tell); clearTimeout(saving); saving = setTimeout(keep, 300); };
-  const watch = on => { if (!TB) return; onMac ? TB.core.invoke('tone_watch', { on }).catch(() => {}) : cast({ watch: on }); };
+  const watch = (on, pulse) => { if (!TB) return; onMac ? TB.core.invoke('tone_watch', { on, pulse }).catch(() => {}) : cast({ watch: on }); };
 
   function says() {
     if (!TUNE.on) return ['Songs play exactly as Spotify sends them.'];
@@ -77,17 +77,17 @@ const tuning = (() => {
     x2.save(); x2.clip(); for (let k = 1; k < 6; k++) { trace((i, px) => Y(wave[i]) + k * 17 + k * k * 2.6 + (2.5 + swell2[i] * 15) * Math.sin(px * (.017 - k * .0016) + clock * (.85 - k * .1) + k * 1.7)); x2.strokeStyle = paintOf(shine, (day ? .5 : .3) * (1 - k / 6)); x2.lineWidth = 1.7; x2.stroke(); } x2.restore();
     trace(i => Y(wave[i])); x2.strokeStyle = paintOf(blend(shine, [255, 255, 255], .45), .96); x2.lineWidth = 2.6; x2.stroke();
   }
-  const looms = [];
+  const looms = [], TURN = 8192, ROUND = Float32Array.from({ length: TURN }, (_, i) => Math.cos((i + .5) / TURN * Math.PI * 2)), SPIN = TURN / Math.PI / 2, cosOf = a => ROUND[(a * SPIN) & (TURN - 1)], MELT = Float32Array.from({ length: 4097 }, (_, i) => 252 * (i / 4096) ** 1.3);
   function cloth(turn = 0) {
     const { sea2, deep, acc, shine } = ink, day = isDay(), body = blend(sea2, acc, day ? .45 : .62), dim = day ? blend(body, deep, .38) : body.map(v => v * .24), w = 300, h = Math.max(8, Math.round(w * HH / W * .8));
     const loom = looms[turn] ||= { at: document.createElement('canvas') }, loomed = loom.at, lx2 = loom.ctx ||= loomed.getContext('2d'); if (loomed.width !== w || loomed.height !== h) { loomed.width = w; loomed.height = h; loom.threads = lx2.createImageData(w, h); }
     const threads = loom.threads, px = threads.data, end = HH * .97, tall = end / h;
     for (let x = 0; x < w; x++) {
-      const at = x / (w - 1) * N, k = Math.min(N - 1, at | 0), t = at - k, top = Y(wave[k] + (wave[k + 1] - wave[k]) * t), loud = swell2[k] + (swell2[k + 1] - swell2[k]) * t, real = x / (w - 1) * W, base = real * .058 + 2.1 * Math.sin(real * .0083 + clock * .2) + 1.1 * Math.sin(real * .0191 - clock * .13 + 2) + loud * 1.3, fan = 2.3 * Math.sin(real * .0047 + 1.1) + .9, from = Math.max(0, ((top - 6) / tall) | 0);
+      const at = x / (w - 1) * N, k = Math.min(N - 1, at | 0), t = at - k, top = Y(wave[k] + (wave[k + 1] - wave[k]) * t), loud = swell2[k] + (swell2[k + 1] - swell2[k]) * t, real = x / (w - 1) * W, base = real * .058 + 2.1 * Math.sin(real * .0083 + clock * .2) + 1.1 * Math.sin(real * .0191 - clock * .13 + 2) + loud * 1.3, fan = 2.3 * Math.sin(real * .0047 + 1.1) + .9, sway = real * .0052 - clock * .42 - Math.PI / 2, from = Math.max(0, ((top - 6) / tall) | 0);
       for (let y = 0; y < from; y++) px[(y * w + x) * 4 + 3] = 0;
       for (let y = from; y < h; y++) {
-        const u = Math.min(1, Math.max(0, (y * tall - top) / (end - top))), a = base + fan * u + .7 * Math.sin(u * 2.6 + real * .0052 - clock * .42), slope = Math.cos(a) + .42 * Math.cos(a * .5 + 1.3 + u * .8), deepest = .3 + .7 * Math.sqrt(u), lit = Math.min(1, Math.max(0, .56 + .36 * slope * deepest + loud * .16 * (1 - u))), hot = Math.max(0, slope - .7 + loud * .22) * deepest, sheen = Math.min(.9, hot * hot * (day ? 2 : 2.3)), o = (y * w + x) * 4;
-        for (let n = 0; n < 3; n++) { const v = dim[n] + (body[n] - dim[n]) * lit; px[o + n] = v + (shine[n] - v) * sheen; } const fade = 1 - u; px[o + 3] = 252 * Math.min(1, fade * 2.6) ** 1.3;
+        const u = Math.min(1, Math.max(0, (y * tall - top) / (end - top))), a = base + fan * u + .7 * cosOf(u * 2.6 + sway), slope = cosOf(a) + .42 * cosOf(a * .5 + 1.3 + u * .8), deepest = .3 + .7 * Math.sqrt(u), lit = Math.min(1, Math.max(0, .56 + .36 * slope * deepest + loud * .16 * (1 - u))), hot = Math.max(0, slope - .7 + loud * .22) * deepest, sheen = Math.min(.9, hot * hot * (day ? 2 : 2.3)), o = (y * w + x) * 4;
+        for (let n = 0; n < 3; n++) { const v = dim[n] + (body[n] - dim[n]) * lit; px[o + n] = v + (shine[n] - v) * sheen; } const fade = 1 - u; px[o + 3] = MELT[Math.min(1, fade * 2.6) * 4096 | 0];
       }
     }
     lx2.putImageData(threads, 0, 0);
@@ -160,9 +160,9 @@ const tuning = (() => {
     tonemeet: () => { TUNE.on = TUNE.met = true; $('#meettone').open && $('#meettone').close(); keep(); turned(); }, toneskip: () => { TUNE.on = false; TUNE.met = true; $('#meettone').close(); keep(); turned(); toast('Songs play with Spotify’s sound', 'Undo', () => { TUNE.on = true; turned(); }); },
   });
   const learn = to => { if (state === to) return; const was = state; state = to; if (to === 'live' && !TUNE.proven) { TUNE.proven = true; keep(); } if (to === 'live' && was !== 'live') { told = 0; tuneIn(box?.isConnected && !document.hidden ? 1 : 0); } if (view().v === 'eq') render(); };
-  const moved = () => TB && silk.on && !!GROUNDS[silk.kind] && !!S.stage && S.playing && !document.hidden && !calm.matches, tuneIn = (v = eyes) => { eyes = v; const want = +!!(eyes || moved()); if (want === told) return; told = want; watch(!!want); }; let eyes = 0, usual = 0;
+  const moved = () => TB && silk.on && !!GROUNDS[silk.kind] && !!S.stage && S.playing && !document.hidden && !calm.matches, tuneIn = (v = eyes) => { eyes = v; const own = moved(), want = +!!(eyes || own && !silk.poured) + 2 * !!(own && silk.poured); if (want === told) return; told = want; watch(!!(want & 1), want > 1); }; let eyes = 0, usual = 0;
   const hears = l => {
-    when = performance.now(); for (let i = 0; i < 48; i++) heard[i] = l[i] || 0; wakeUp(); if (!moved()) return tuneIn(); let low = 0, high = 0; for (let i = 0; i < 8; i++) low += heard[i] / 8; for (let i = 26; i < 44; i++) high += heard[i] / 18;
+    when = performance.now(); for (let i = 0; i < 48; i++) heard[i] = l[i] || 0; wakeUp(); if (!moved() || silk.poured) return tuneIn(); let low = 0, high = 0; for (let i = 0; i < 8; i++) low += heard[i] / 8; for (let i = 26; i < 44; i++) high += heard[i] / 18;
     usual += (low - usual) * .05; silk.hear(Math.max(0, Math.min(1, (low - usual) * 5)), Math.max(0, Math.min(1, high * 1.5)));
   };
   if (TB) {
@@ -176,6 +176,7 @@ const tuning = (() => {
   }
   document.addEventListener('close', () => greet(), true);
   Object.assign(ACT, { silkmet: () => $('#meetsilk').close(), silkmore: () => { $('#meetsilk').close(); ACT.settings(); } });
+  window.pulsing = () => tuneIn();
   window.tuned = () => {
     const el = view().v === 'eq' && $('.view .eqsea'); if (el && el !== box) build(el); else if (!el && box) { sizes2.disconnect(); box = null; stopDrawing(); } if (el) { el.classList.toggle('off', !TUNE.on); wakeUp(); if (!S.stage && !document.hidden) tuneIn(1); }
     due ||= requestAnimationFrame(tell); tuneIn(); greet();

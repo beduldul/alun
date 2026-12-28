@@ -1,5 +1,5 @@
 Object.assign(I, { spark: '<path class="l" d="M12 4v4M12 16v4M4 12h4M16 12h4M6.500 6.500l2.500 2.500M15 15l2.500 2.500M17.500 6.500 15 9M9 15l-2.500 2.500"/>' });
-const NEWS = { list: null, busy: false, at: 0 };
+const NEWS = { list: null, busy: false, at: 0 }, DAILY = 20 * 36e5;
 const newsKey = () => byMe('releases');
 const unseen = () => { if (!S.live || !NEWS.list) return false; const seen = store.get(byMe('seen'), null); return seen != null && NEWS.list.some(a => !seen.includes(a.id) && Date.now() - new Date(a.release_date) < 30 * 864e5); };
 const seenAll = () => { if (NEWS.list) store.set(byMe('seen'), NEWS.list.map(a => a.id)); };
@@ -7,13 +7,14 @@ const lean = a => ({ id: a.id, name: a.name, album_type: a.album_type, release_d
 
 async function loadNews(force) {
   if (!S.live || NEWS.busy) return; const kept = store.get(newsKey(), null);
-  if (!NEWS.list && kept) { NEWS.list = kept.list; NEWS.at = kept.at; } if (!force && Date.now() - NEWS.at < 8 * 36e5) return;
-  NEWS.busy = true; const who = uniq([...SIDE.filter(id => LISTS[id]?.kind === 'Artist'), ...(HOME.rows[1][2] || [])]).slice(0, 30), jobs = who.flatMap(id => ['album', 'single'].map(g => [id, g])), found = new Map(); let bad = 0;
+  if (!NEWS.list && kept) { NEWS.list = kept.list; NEWS.at = kept.at; } if (!force && Date.now() - NEWS.at < DAILY) return;
+  NEWS.busy = true; const who = uniq([...SIDE.filter(id => LISTS[id]?.kind === 'Artist'), ...(HOME.rows[1][2] || [])]).slice(0, 30), ours = new Set(who), found = new Map((NEWS.list || []).filter(a => a.artists.some(x => ours.has(x.id))).map(a => [a.id, a])), hurry = () => force || !NEWS.list?.length || view().v === 'new'; let bad = 0;
   if (view().v === 'new') render();
-  const work = async () => { for (let j; bad < 3 && (j = jobs.shift());) { try { (await api(`/artists/${j[0]}/albums?` + new URLSearchParams({ include_groups: j[1], limit: 5 }))).items.filter(Boolean).forEach(a => found.set(a.id, lean(a))); } catch (e) { if (e.status === 0 || e.status === 429 || e.status === 401) bad = 9; else bad++; } await new Promise(r => setTimeout(r, 120)); } };
-  await Promise.all([work(), work(), work()]);
+  const ask = async (id, groups, limit) => { const r = await api(`/artists/${id}/albums?` + new URLSearchParams({ include_groups: groups, limit })); r.items.filter(Boolean).forEach(a => found.set(a.id, lean(a))); return r; };
+  const work = async lane => { for (let id; bad < 3 && (id = who.shift());) { try { const r = await ask(id, 'album,single', 10); if (r.next && r.items.every(a => a?.album_type !== 'single')) await ask(id, 'single', 5); } catch (e) { if (e.status === 0 || e.status === 429 || e.status === 401) bad = 9; else bad++; } await new Promise(r => setTimeout(r, hurry() ? 120 : 1500 + lane * 400)); } };
+  await Promise.all([0, 1, 2].map(work));
   const seen = new Set(), l = [...found.values()].filter(a => Date.now() - new Date(a.release_date) < 200 * 864e5).sort((a, b) => b.release_date.localeCompare(a.release_date)).filter(a => { const k = (a.name + a.artists[0]?.name).toLowerCase(); return !seen.has(k) && seen.add(k); }).slice(0, 80);
-  const again = bad ? Date.now() - 8 * 36e5 + 10 * 6e4 : Date.now(); if (l.length || !bad) { const first = store.get(byMe('seen'), null) == null; NEWS.list = l; NEWS.at = again; store.set(newsKey(), { at: NEWS.at, list: l }); if (first) seenAll(); } else { NEWS.list ||= []; NEWS.at = again; }
+  const again = bad ? Date.now() - DAILY + 30 * 6e4 : Date.now(); if (l.length || !bad) { const first = store.get(byMe('seen'), null) == null; NEWS.list = l; NEWS.at = again; store.set(newsKey(), { at: NEWS.at, list: l }); if (first) seenAll(); } else { NEWS.list ||= []; NEWS.at = again; }
   NEWS.busy = false; NEWS.bad = bad > 0; if (view().v === 'new') { seenAll(); render(); } else settle();
 }
 PAGES.new = () => {

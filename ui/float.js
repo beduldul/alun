@@ -8,12 +8,24 @@ const enter = () => { card.classList.remove('open'); void card.offsetWidth; card
 const theme = s => { root.dataset.mode = s.mode; for (const v in s.vars) root.style.setProperty('--' + v, s.vars[v]); };
 const EASE = 'cubic-bezier(.2,.8,.2,1)';
 const calmed = () => root.classList.contains('calm'), small = name === 'mini';
-let bolt = 0, loom = null, worn = null;
+let bolt = 0, loom = null, worn = null, under = null, refused = false;
 const room = () => { const w = card.offsetWidth, h = small ? Math.round(w * .625) : innerHeight; return { w, h, top: small ? (card.offsetHeight - h) / 2 : 0 }; };
 const trim = () => { if (!loom) return; const { h, top } = room(); loom.trim(-top / h, (card.offsetHeight - top) / h); };
 const cleared = l => l.forEach(x => { x.loom?.end(); x.remove(); });
+const curtain = () => { const el = document.createElement('i'); el.className = 'cloth veil'; card.prepend(el); return el; }, faded = (l, ms = 500) => l.forEach(x => x.animate([{ opacity: 1 }, { opacity: 0 }], { duration: calmed() ? 1 : ms, easing: 'ease-out', fill: 'forwards' }).finished.catch(() => {}).then(() => cleared([x])));
+const bare = () => { const was = under; under = null; root.classList.remove('glass'); if (was) setTimeout(was.stop, 120); };
+function strip() {
+  const mine = ++bolt, old = [...card.querySelectorAll('.cloth')]; loom = worn = null; if (!under) { root.classList.remove('silk'); return faded(old, 400); }
+  const el = curtain(); el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: calmed() ? 1 : 400, easing: 'ease-out' }).finished.catch(() => {}).then(() => { if (mine !== bolt) return; bare(); root.classList.remove('silk'); cleared([...card.querySelectorAll('.cloth')]); });
+}
+async function pour(c, start, top, mine) {
+  const over = !!under, b = card.getBoundingClientRect(), loom2 = await METAL.pour(start, { over, place: { x: b.x, y: b.y, w: b.width, h: b.height, round: parseFloat(getComputedStyle(card).borderRadius), top, tall: start.h } }); if (mine !== bolt) return loom2.stop();
+  const was = under, old = [...card.querySelectorAll('.cloth')]; under = loom2; worn = c; loom = Object.fromEntries(['view', 'wave', 'dye', 'move', 'asleep', 'quiet'].map(k => [k, (...v) => loom2.tell(k, ...v)])); loom.trim = () => {};
+  if (!over) old.push(curtain()); root.classList.add('silk', 'glass'); faded(old); if (was) setTimeout(was.stop, 720);
+}
 async function hang(c) {
   const el = document.createElement('canvas'), { w, h, top } = room(), mine = ++bolt, start = { ...c.view, kind: c.kind, w, h, dots: Math.min(2, devicePixelRatio || 1), full: 2, quiet: calmed(), asleep: document.hidden, tones: c.tones, mark: c.key, pace: c.pace };
+  if (small && window.METAL?.able && !refused) { loom = worn = null; await Promise.allSettled(card.getAnimations().map(a => a.finished)); if (mine !== bolt) return; try { return await pour(c, start, top, mine); } catch (e) { console.error(e); if (mine !== bolt) return; refused = true; bare(); } }
   loom = worn = null; el.className = 'cloth'; el.style.cssText = `height:${h}px;top:${top}px;opacity:0`; await warm(el, start); if (mine !== bolt) return;
   const old = [...card.querySelectorAll('.cloth')], flat = () => { if (el.loom !== loom) return; loom = worn = null; cleared([el]); act('flat:' + name); }; worn = c;
   loom = el.loom = weave(el, start, k => {
@@ -25,11 +37,11 @@ async function hang(c) {
 function pin({ src, way }) {
   const mine = ++bolt, img = new Image(); img.className = 'cloth'; img.alt = ''; img.src = src; img.decode().catch(() => {}).then(() => {
     if (mine !== bolt) return; const old = [...card.querySelectorAll('.cloth')]; old.length ? old.at(-1).after(img) : card.prepend(img); root.classList.add('silk');
-    img.animate([{ opacity: 0, transform: `translate3d(${way * 6}%,0,0) scale(1.12)` }, { opacity: 1, transform: 'none' }], { duration: old.length && !calmed() ? 700 : 1, easing: EASE }).finished.catch(() => {}).then(() => cleared(old));
+    img.animate([{ opacity: 0, transform: `translate3d(${way * 6}%,0,0) scale(1.12)` }, { opacity: 1, transform: 'none' }], { duration: old.length && !calmed() ? 700 : 1, easing: EASE }).finished.catch(() => {}).then(() => { cleared(old); if (mine === bolt) bare(); });
   });
 }
 listen('float-cloth', ({ payload: c }) => {
-  if (c.src) { bolt++; loom = worn = null; return pin(c); } if (!c.kind) { bolt++; loom = worn = null; cleared([...card.querySelectorAll('.cloth')]); return root.classList.remove('silk'); }
+  if (c.src) { bolt++; loom = worn = null; return pin(c); } if (!c.kind) return strip();
   if (!loom || worn.kind !== c.kind) return hang(c); if (worn.key === c.key) return; const next = worn.song !== c.song && !calmed(); worn = c; const { lift, ...rest } = c.view; loom.view(rest);
   if (next) loom.wave(c.tones, lift, c.way, performance.timeOrigin + performance.now() + 20, LOOM.dur, Math.random() * 40, c.key); else loom.dye(c.tones, lift, c.key);
 });

@@ -186,7 +186,7 @@ input[type=range]:is(:hover,:focus-visible)::-webkit-slider-thumb{opacity:1}
 .top,.side,.main,.panel{transition:opacity .25s}
 .staged>:is(.top,.side,.main,.panel){opacity:0}
 .staged:not(:where(.ebbing,.rising))>:is(.top,.side,.main,.panel){visibility:hidden}
-.asleep *{animation-play-state:paused!important}
+.asleep *,.asleep ::before,.asleep ::after{animation-play-state:paused!important}
 
 @media (max-width:1119px){
   .app.has-panel{grid-template-columns:268px minmax(0,1fr) 0}

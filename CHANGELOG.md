@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.7.6
+
+- Every artist shows their albums, singles and guest songs again. The page said “Nothing here.” whenever Spotify didn’t answer. Alun now finds them another way, and offers to try again if that fails too
+- Songs play again after Alun has been idle for hours. Spotify forgets a player that’s been quiet for long, and Alun kept looking for it under the wrong name until you quit and opened it again. Now it reconnects by itself, usually before you even press play, and the same goes for a dropped connection and for lossless sound
+- Alun is much lighter on the Mac. The moving backgrounds are drawn by Rust itself, with exactly the same look, and playing music takes about a third of the processor time it did
+- Alun rests while it’s minimized on Windows, and gives memory back. It kept drawing everything at full speed there
+- Backgrounds keep step with the screen on Windows too
+- Lyrics open right when you press, and the cover no longer blinks when you close them
+- Songs change and albums open with less work. The colors of a cover are now worked out by Rust
+- New releases asks Spotify far less often, so Spotify turns Alun down less
+- The mini player fills its window evenly. It sat a little off to one side
+- Your top says so when Spotify isn’t answering
+- With animation effects off, the cover always shows in the background behind the lyrics
+
 ## 0.7.5
 
 - Backgrounds move evenly all the time. They stuttered now and then, mostly while the color of a new song swept in

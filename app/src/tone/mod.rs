@@ -21,7 +21,7 @@ mod keep {
     use super::{
         engine::{Plan, Sound},
         mac::{self, Tap},
-        ring::Ring,
+        ring::{Ring, pulse},
         watch::{Move, Signs, Stage, breather, next},
     };
     use crate::player::Player;
@@ -46,7 +46,7 @@ mod keep {
     enum Word {
         Wish(Wish),
         Page(i32),
-        Watch(bool),
+        Watch { on: bool, pulse: bool },
     }
 
     pub struct Tone(Mutex<Sender<Word>>);
@@ -70,8 +70,8 @@ mod keep {
     }
 
     #[tauri::command]
-    pub fn tone_watch(on: bool, tone: State<'_, Tone>) {
-        tone.say(Word::Watch(on));
+    pub fn tone_watch(on: bool, pulse: bool, tone: State<'_, Tone>) {
+        tone.say(Word::Watch { on, pulse });
     }
 
     struct Keeper {
@@ -93,6 +93,9 @@ mod keep {
         plan: Option<Plan>,
         told: &'static str,
         drawn: Instant,
+        seen: bool,
+        pulse: bool,
+        usual: f64,
     }
 
     impl Keeper {
@@ -117,6 +120,9 @@ mod keep {
                 plan: None,
                 told: "",
                 drawn: now,
+                seen: false,
+                pulse: false,
+                usual: 0.0,
             }
         }
 
@@ -152,9 +158,12 @@ mod keep {
                     self.wish = Some(wish);
                 }
                 Word::Page(pid) => self.page = Some(pid),
-                Word::Watch(on) => {
-                    self.ring.clear();
-                    self.ring.watched.store(on, Relaxed);
+                Word::Watch { on, pulse } => {
+                    if !self.ring.watched.load(Relaxed) {
+                        self.ring.clear();
+                    }
+                    self.ring.watched.store(on || pulse, Relaxed);
+                    (self.seen, self.pulse) = (on, pulse);
                 }
             }
         }
@@ -288,7 +297,14 @@ mod keep {
             }
             self.drawn = Instant::now();
             if let Some(tap) = &self.tap {
-                let _ = self.app.emit_to("main", "tone-bars", self.ring.bars(tap.rate).to_vec());
+                let bars = self.ring.bars(tap.rate);
+                if self.pulse {
+                    let [low, high] = pulse(&bars, &mut self.usual);
+                    self.app.state::<crate::loom::Looms>().hear(low, high);
+                }
+                if self.seen {
+                    let _ = self.app.emit_to("main", "tone-bars", bars.to_vec());
+                }
             }
         }
 
