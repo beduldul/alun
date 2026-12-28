@@ -24,6 +24,9 @@ Alun is a full music app for a Spotify library: library, home, search, queue, ly
 | `app/src/player.rs` | Installs and controls Spotify Soloist, the optional lossless player |
 | `app/src/shell.rs` | Launcher, mini player, tray, media keys and the global shortcut |
 | `ui/welcome.js` | The first-run login, shown until someone has logged in once |
+| `app/src/parcel.rs`, `pair.rs` | Blend: packs a name, a photo and 50 songs into a link, opens `alun://` links, and mixes two people's songs |
+| `app/src/wide.rs` | Full screen on Windows, checked against what is really on the screen |
+| `docs/blend.html` | The page a Blend link opens. It reads the link in the browser and hands it to Alun |
 | `docs/index.html` | The website at beduldul.github.io/alun, with the film and the guide |
 | `docs/silk.js` | The live silk on the website. It draws in WebGL, matches the display up to 120 fps and lowers its own detail when a computer is busy |
 | `docs/grounds.js` | The six other backgrounds on the website |

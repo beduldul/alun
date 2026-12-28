@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.7.9
+
+- Blend works for both of you now. Copy your invite link, your friend opens it, and sends one back. The same playlist is then on both Spotify accounts, whichever way each of you logs in. Spotify stopped letting apps read a friend's playlist, which is why the old invites came up empty
+- A Blend has its own photo: your profile photo and your friend's, joined by a wave. Log in once more and Spotify shows it too
+- Blend links open right in Alun, and Alun brings a new pick from both of you every day
+- Full screen on Windows works every time. Alun could think it was still in full screen after Windows had made the window smaller, and a double click on the button could land on the one next to it
+- A new version shows up by itself within a minute while Alun is open, already downloaded. You no longer have to close Alun or check for it
+- Large libraries are much lighter. Drawing the list on the left takes a fraction of the time it did
+- Playlists that didn't load say so and can be tried again
+
 ## 0.7.8
 
 - The update box at the top right is alive now. It shows your own background, moving for real and in the colors of the song. It used to be a still picture that slid left and right

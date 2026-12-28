@@ -203,6 +203,7 @@ impl Spotify {
             };
             let mut req = self.http().request(method.clone(), format!("{}{path}", self.api)).bearer_auth(&token);
             req = match &body {
+                Some(Value::String(photo)) => req.header("Content-Type", "image/jpeg").body(photo.clone()),
                 Some(b) => req.json(b),
                 None if method == reqwest::Method::GET => req,
                 None => req.header("Content-Length", "0"),

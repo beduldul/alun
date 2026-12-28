@@ -11,6 +11,7 @@ mod lyrics;
 mod names;
 mod paint;
 mod pair;
+mod parcel;
 #[cfg(debug_assertions)]
 mod probe;
 mod player;
@@ -25,6 +26,7 @@ mod store;
 mod taskbar;
 mod tone;
 mod update;
+mod wide;
 
 use api::{Reply, Spotify};
 use player::Player;
@@ -321,7 +323,10 @@ pub fn run() {
     let service = context.config().identifier.clone();
     let mut builder = tauri::Builder::default();
     if !testing() || real_store() {
-        builder = builder.plugin(tauri_plugin_single_instance::init(|app, _, _| shell::show_main(app)));
+        builder = builder.plugin(tauri_plugin_single_instance::init(|app, args, _| {
+            shell::show_main(app);
+            parcel::knock(app, args);
+        }));
     }
     builder
         .plugin(tauri_plugin_opener::init())
@@ -339,6 +344,7 @@ pub fn run() {
             if let ("main", WindowEvent::Resized(_)) = (w.label(), e) {
                 roomy(w);
                 smooth::rest(w);
+                wide::watch(w);
             }
             if let ("main", WindowEvent::CloseRequested { api, .. }) = (w.label(), e) {
                 if !cfg!(target_os = "macos") {
@@ -356,6 +362,7 @@ pub fn run() {
         .manage(radio::Radio::new("https://api.deezer.com".into()))
         .manage(lyrics::Lyrics::new(lyric_shelf()))
         .manage(seek::Hurry::default())
+        .manage(parcel::Door::default())
         .setup(|app| {
             let area = app.primary_monitor()?.map(|m| {
                 let (work, scale) = (m.work_area(), m.scale_factor());
@@ -418,6 +425,9 @@ pub fn run() {
             #[cfg(target_os = "macos")]
             app.manage(tone::Tone::start(app.handle()));
             shell::setup(app.handle())?;
+            if frame.is_none() {
+                parcel::keep(app.handle(), std::env::args());
+            }
             let late = app.handle().clone();
             tauri::async_runtime::spawn(async move {
                 tokio::time::sleep(Duration::from_secs(4)).await;
@@ -428,6 +438,11 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             ready,
+            wide::wide,
+            parcel::seal,
+            parcel::unseal,
+            parcel::handed,
+            parcel::face,
             session,
             login,
             logout,
@@ -456,6 +471,7 @@ pub fn run() {
             radio::alike,
             radio::line_up,
             pair::weld,
+            pair::mixed,
             pair::doubles,
             lyrics::lyrics,
             lyrics::lyrics_drop,
@@ -492,6 +508,7 @@ pub fn run() {
             shell::launcher,
             shell::show,
             shell::bind,
+            update::update_peek,
             update::update_check,
             update::update_fetch,
             update::update_install,
@@ -511,6 +528,13 @@ pub fn run() {
             }
             #[cfg(target_os = "macos")]
             RunEvent::Reopen { .. } => shell::show_main(app),
+            #[cfg(target_os = "macos")]
+            RunEvent::Opened { urls } => {
+                if SHOWN.load(Ordering::Relaxed) {
+                    shell::show_main(app);
+                }
+                parcel::knock(app, urls.iter().map(|u| u.as_str()));
+            }
             _ => {}
         });
 }

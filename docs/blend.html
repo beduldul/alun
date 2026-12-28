@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Blend on Alun</title>
+<meta name="robots" content="noindex">
+<meta name="description" content="Open this in Alun to mix your music with a friend’s.">
+<meta property="og:title" content="Blend your music with mine">
+<meta property="og:description" content="Open this in Alun and get one playlist from both of us.">
+<meta property="og:image" content="https://beduldul.github.io/alun/img/card.jpg">
+<meta name="theme-color" content="#0e0a30">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%234034b4'/%3E%3Cpath d='M6 18c3.500-6 7-6 10-2s6.500 4 10-2' fill='none' stroke='%23fff' stroke-width='3.200' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="preload" href="mona.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face{font-family:Mona;src:url(mona.woff2) format("woff2");font-weight:200 900;font-stretch:75% 125%;font-display:swap}
+:root{--deep:#0e0a30;--mid:#4034b4;--lite:#ffd4e4;--ease:cubic-bezier(.23,1,.32,1)}
+*{box-sizing:border-box;margin:0;padding:0}html{background:var(--deep);color-scheme:dark}
+body{min-height:100svh;display:grid;align-content:center;padding:clamp(26px,5vw,80px);font:500 clamp(17px,1.350vw,21px)/1.5 Mona,system-ui,sans-serif;color:#fff;-webkit-font-smoothing:antialiased;overflow-x:clip}
+.silk{position:fixed;inset:0;width:100%;height:100vh;height:100lvh;z-index:-2;opacity:0;transition:opacity .9s}.silk.on{opacity:1}
+body::before{content:"";position:fixed;inset:0;z-index:-1;background:radial-gradient(90% 90% at 78% 12%,color-mix(in srgb,var(--mid) 40%,transparent),transparent 70%),linear-gradient(90deg,color-mix(in srgb,var(--deep) 80%,transparent),color-mix(in srgb,var(--deep) 34%,transparent))}
+main{width:min(1240px,100%);margin:auto;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);align-items:center;gap:clamp(34px,6vw,110px)}
+.two{position:relative;container-type:inline-size;aspect-ratio:1.515}.two i{position:absolute;top:0;width:66%;aspect-ratio:1;border-radius:50%;overflow:hidden;display:grid;place-items:center;font:700 26cqw/1 Mona,sans-serif;letter-spacing:-.05em}
+.one{left:0;background:var(--mid);animation:left .9s var(--ease) backwards}.other{right:0;box-shadow:inset 0 0 0 3px #fff9;animation:right .9s var(--ease) backwards}.other.in{background:color-mix(in oklab,var(--mid) 45%,var(--deep));box-shadow:none}.two img{width:100%;height:100%;object-fit:cover}
+.two .lens{left:0;background:none;animation:meet .6s .55s backwards}.two .lens::before{content:"";position:absolute;left:51.515%;width:100%;height:100%;border-radius:50%;background:var(--lite)}
+.two b{position:absolute;inset:0;display:grid;place-items:center;color:var(--deep);font:760 12.500cqw/1 Mona,sans-serif;letter-spacing:-.05em;animation:meet .6s .55s backwards}
+.one:not(:has(img)){padding-right:28%}.other:not(:has(img)){padding-left:28%}
+@keyframes left{from{transform:translateX(-14%);opacity:0}}@keyframes right{from{transform:translateX(14%);opacity:0}}@keyframes meet{from{opacity:0}}
+h1{font-size:clamp(40px,5.200vw,84px);font-weight:640;line-height:1;letter-spacing:-.045em;text-wrap:balance;overflow-wrap:anywhere}
+p{max-width:44ch;margin-top:clamp(18px,1.900vw,28px);color:#fff}.acts{display:flex;flex-wrap:wrap;gap:12px;margin-top:clamp(24px,2.600vw,38px)}
+.go,.calm{padding:15px 26px;border:0;border-radius:99px;font:inherit;font-weight:700;text-decoration:none;cursor:pointer;transition:transform .25s var(--ease)}.go{background:#fff;color:var(--deep)}.calm{background:color-mix(in oklab,var(--deep) 62%,transparent);color:#fff}.go:active,.calm:active{transform:scale(.97)}
+.how{font-size:.86em;color:color-mix(in oklab,#fff 82%,var(--lite))}a{color:var(--lite);font-weight:650;text-underline-offset:3px}:focus-visible{outline:3px solid #fff;outline-offset:3px;border-radius:10px}.go:focus-visible,.calm:focus-visible{border-radius:99px}[hidden]{display:none!important}
+@media (max-width:760px){body{align-content:start}main{grid-template-columns:minmax(0,1fr);gap:34px}.two{width:min(320px,78vw)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<canvas class="silk" aria-hidden="true"></canvas>
+<main>
+  <div class="two" aria-hidden="true"><i class="one">A</i><i class="other">?</i><i class="lens"></i><b></b></div>
+  <div>
+    <h1>Blend with a friend</h1>
+    <p id="what">In Alun, open Blend and copy your invite link. Your friend opens it, sends one back, and you both get the same playlist.</p>
+    <div class="acts"><a class="go" id="open" hidden>Open in Alun</a><button class="calm" id="copy" hidden>Copy link</button><a class="go" id="get" href="./">Get Alun</a></div>
+    <p class="how" id="how" hidden>Nothing opened? In Alun, go to Blend, choose Open a friend’s link and paste this one. It needs <a href="./">Alun 0.7.9 or newer</a>, for Windows and Mac.</p>
+  </div>
+</main>
+<script src="silk.js?v=5"></script>
+<script>
+const $ = s => document.querySelector(s), first = name => [...name][0];
+const read = code => {
+  const all = Uint8Array.from(atob(code.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)), body = all.subarray(0, -3); let at = 0;
+  const take = n => { if (at + n > body.length) throw 0; return body.subarray(at, at += n); }, one = () => take(1)[0], word = () => new TextDecoder('utf-8', { fatal: true }).decode(take(one())), hex = l => [...l].map(b => b.toString(16).padStart(2, '0')).join('');
+  const kind = one(); if (kind !== 1 && kind !== 2) throw 0; take(6); const name = word(), face = one() ? hex(take(20)) : '', o = { kind, name, face, body, mark: hex(all.subarray(-3)) };
+  if (kind === 2) { take(9); Object.assign(o, { a: word(), b: word(), match: one() }); one(); } if (take(one() * 16) && at !== body.length) throw 0; o.proof = crypto.subtle.digest('SHA-256', body).then(d => hex(new Uint8Array(d, 0, 3)) === o.mark); return o;
+};
+const fill = (el, name, face) => {
+  el.textContent = first(name); if (!face) return; const img = new Image(); img.alt = ''; img.onload = () => el.replaceChildren(img); img.src = `https://i.scdn.co/image/${face}`;
+};
+async function show() {
+  const code = location.hash.slice(1); if (!code) return; let v = null; try { v = read(code); if (!await v.proof) v = null; } catch { v = null; }
+  $('#open').hidden = $('#copy').hidden = $('#how').hidden = !v; $('#get').hidden = !!v; $('.other').className = 'other'; $('.two b').textContent = '';
+  if (!v) { $('.one').textContent = '?'; $('.other').textContent = '?'; $('h1').textContent = 'This link is incomplete'; $('#what').textContent = 'Part of it got lost on the way. Ask your friend to copy it again.'; return; }
+  $('#open').href = `alun://blend/${code}`; fill($('.one'), v.name, v.face); document.title = `Blend with ${v.name}`;
+  if (v.kind === 1) { $('.other').textContent = '?'; $('h1').textContent = `${v.name} wants to blend with you`; $('#what').textContent = 'Alun mixes the songs you both play most into one playlist, and shows how well the two of you match.'; return; }
+  const you = v.name === v.a ? v.b : v.a; $('.other').classList.add('in'); $('.other').textContent = first(you); $('.two b').textContent = `${Math.min(100, v.match)}%`; $('h1').textContent = `You and ${v.name} match ${Math.min(100, v.match)}%`; $('#what').textContent = `${v.name} already has your Blend. Open this in Alun and the same playlist is on your account too.`;
+}
+$('#copy').onclick = async e => { const b = e.currentTarget; try { await navigator.clipboard.writeText(location.href); b.textContent = 'Copied'; } catch { b.textContent = 'Copy the address above'; } setTimeout(() => { b.textContent = 'Copy link'; }, 2200); };
+addEventListener('hashchange', show); show();
+if (Silk.ok) { Silk.scene('dusk', .7, 'silk'); Silk.view({ dim: .3 }); requestAnimationFrame(() => requestAnimationFrame(() => $('.silk').classList.add('on'))); }
+</script>
+</body>
+</html>

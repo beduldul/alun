@@ -3,7 +3,7 @@
   const HUES = ['field', 'glow', 'sea1', 'sea2', 'ink', 'soft', 'acc', 'onacc'];
   const HOURS = 3600e3, PAGE = 'https://github.com/beduldul/alun/releases/latest';
   const updater = window.updater ??= TA && {
-    check: () => invoke('update_check'), fetch: () => invoke('update_fetch'), install: () => invoke('update_install'),
+    peek: () => invoke('update_peek'), check: () => invoke('update_check'), fetch: () => invoke('update_fetch'), install: () => invoke('update_install'),
     version: () => TA.app.getVersion(), heard: fn => TA.event.listen('update-progress', e => fn(e.payload)),
   };
   const swells = (...l) => l.map(c => `<i${c && ` class="${c}"`}>${Array.from({ length: Math.ceil(Math.max(innerWidth, screen.width) / 800) + 1 }, (_, i) => `<s style="--n:${i}"></s>`).join('')}</i>`).join('');
@@ -140,7 +140,11 @@
   addEventListener('keydown', e => { if (wet) { e.preventDefault(); return e.stopImmediatePropagation(); } if (e.key === 'Escape' && news.classList.contains('on')) { e.stopImmediatePropagation(); show(false); } }, true);
 
   if (updater) {
-    const last = store.get('updated'), quiet = () => { if (!up.busy) look().catch(() => {}); };
+    const last = store.get('updated'), quiet = () => { if (up.busy) return; tried = Date.now(); look().catch(() => {}); };
+    let tried = 0, peeked = 0; const peek = async () => {
+      if (up.busy || document.hidden || Date.now() - peeked < 9000) return; peeked = Date.now(); const v = await updater.peek?.().catch(() => null);
+      if (v && (v !== up.found?.version || !up.ready && !up.fetching && Date.now() - tried > 3e5)) quiet();
+    };
     store.set('updated', null);
     if (last?.hues) { wet = true; flood.hidden = false; flood.classList.add('wet', 'brim', 'deep', 'full'); wash(last.hues); landed(last.version); water.at = water.to = 1; if (last.cloth && silk.on) { lay(last.cloth, 1.1); silk.rest(true); } put(); beat(); window.awash = last.hues.sea2; if (TA && !window.relay) { flood.classList.add('dusk'); window.seen = () => flood.classList.remove('dusk'); setTimeout(window.seen, 5000); } }
     updater.version().then(v => {
@@ -148,6 +152,6 @@
       if (last?.version === v) greet(last); else if (last) drain();
     });
     updater.heard(part => { up.part = part; draw(); if (up.busy && !up.ready) { tell('Updating Alun', `Downloading ${part}%`); if (flood.classList.contains('deep')) rise(.66 + part / 100 * .2); } });
-    setTimeout(quiet, 5000); setInterval(quiet, 3 * HOURS); addEventListener('online', () => setTimeout(quiet, 3000));
+    setTimeout(quiet, 5000); setInterval(quiet, 3 * HOURS); setInterval(peek, 30000); document.addEventListener('visibilitychange', peek); addEventListener('focus', peek); addEventListener('online', () => setTimeout(quiet, 3000));
   }
 }

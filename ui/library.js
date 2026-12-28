@@ -3,7 +3,8 @@ const uriList = p => `spotify:${KIND[p.kind]}:${p.id}`;
 const linkOf = (type, id) => id === 'liked' ? 'https://open.spotify.com/collection/tracks' : `https://open.spotify.com/${type}/${encodeURIComponent(id)}`;
 const mine = p => !!p && p.kind === 'Playlist' && p.own && p.id !== 'liked';
 const kindOf = p => p.kind === 'Album' ? { single: 'Single', compilation: 'Compilation' }[p.type] || 'Album' : p.kind;
-const many = (n, a, b = a + 's') => `${n.toLocaleString('en-US')} ${n === 1 ? a : b}`;
+const NUMBER = new Intl.NumberFormat('en-US'), DATE = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' }), ORDER = new Intl.Collator();
+const many = (n, a, b = a + 's') => `${NUMBER.format(n)} ${n === 1 ? a : b}`;
 const chunk = (a, n) => Array.from({ length: Math.ceil(a.length / n) }, (_, i) => a.slice(i * n, i * n + n));
 const store = { get: (k, d) => { try { return JSON.parse(localStorage.getItem('alun-' + k)) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem('alun-' + k, JSON.stringify(v)); return true; } catch { return false; } } };
 const SET = { explicit: true, more: true, still: null, ground: 'sea', rest: 5, read: true, bar: true, discord: false, words: 'off', ...store.get('set', {}) };
@@ -31,7 +32,7 @@ const songs = n => many(n, 'song');
 const sub = p => p.kind === 'Artist' ? 'Artist' : p.kind === 'Album' ? `${kindOf(p)} by ${esc(p.by)}` : p.kind === 'Podcast' ? `Podcast by ${esc(p.by)}` : p.kind === 'Mix' ? esc(p.note) : pairOf(p) ? `${pairOf(p).match}% match` : isInvite(p) ? 'Blend invite' : p.collab ? `Collab, ${songs(p.total ?? p.tracks.length)}` : p.kind === 'Saved' ? many(p.total ?? p.tracks.length, 'episode') : p.own ? songs(p.total ?? p.tracks.length) : `By ${esc(p.by)}`;
 function shelf() {
   const q = S.lq.trim().toLowerCase(), l = SIDE.filter(id => LISTS[id] && (!S.lf || LISTS[id].kind === S.lf || (S.lf === 'Podcast' && id === 'episodes')) && (!q || (LISTS[id].name + ' ' + LISTS[id].by).toLowerCase().includes(q))), at = id => { const i = S.played.indexOf(id); return i < 0 ? 999 : i; };
-  if (S.ls === 'name') l.sort((a, b) => LISTS[a].name.localeCompare(LISTS[b].name)); else if (S.ls === 'recent') l.sort((a, b) => at(a) - at(b));
+  if (S.ls === 'name') l.sort((a, b) => ORDER.compare(LISTS[a].name, LISTS[b].name)); else if (S.ls === 'recent') l.sort((a, b) => at(a) - at(b));
   const first = ['liked', 'episodes', ...pinsNow()].filter(x => l.includes(x)); return [...first, ...l.filter(x => !first.includes(x))];
 }
 const chip = (act, label, on) => `<button class="chip" data-act="${act}" data-k="${act}" aria-pressed="${!!on}">${label}</button>`;
@@ -48,7 +49,7 @@ function side() {
 
 const ROW = 58, LONG = 24; let win = [0, 44], rowsNow = null;
 const glimpse = () => [0, Math.max(10, Math.ceil(innerHeight / ROW) - 1)], least = () => win[1] - win[0] < 30 ? win[1] - win[0] : 30;
-const when = d => { const n = (Date.now() - new Date(d)) / 864e5; return n < 1 ? 'Today' : n < 2 ? 'Yesterday' : n < 7 ? `${Math.floor(n)} days ago` : new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }); };
+const when = d => { const n = (Date.now() - new Date(d)) / 864e5; return n < 1 ? 'Today' : n < 2 ? 'Yesterday' : n < 7 ? `${Math.floor(n)} days ago` : DATE.format(new Date(d)); };
 function row(id, i, ctx, o) {
   const t = TRACKS[id], on = id === S.now, no = o.album ? t.no || i + 1 : i + 1;
   return `<li class="${[on && 'on', S.sel.has(id) && 'sel', (t.gone || barred(id)) && 'gone'].filter(Boolean).join(' ')}" draggable="true" data-id="${id}" data-i="${i}"><button class="tr" data-act="play:${id}:${ctx}" data-k="t-${ctx}-${id}" aria-label="Play ${esc(t.title)}, ${esc(t.artist)}"><span class="n">${on ? ic(S.playing ? 'vol' : 'pause') : `<em>${no}</em>${ic('play')}`}</span>${o.album ? '' : cov(t.cover)}<span class="ti"><span class="nm">${esc(t.title)}</span><span class="sub">${t.ex ? '<i class="ex" title="Explicit">E</i>' : ''}${t.ep ? esc(t.note || t.artist) : who(t)}</span></span>${o.album ? '' : `<span class="al">${t.ep && t.date ? when(t.date) : where(t)}</span>`}${o.from ? `<span class="al da"${o.at?.[id] ? ` title="${when(o.at[id])}"` : ''}>${esc(o.from[id] || '')}</span>` : o.at ? `<span class="al da">${o.at[id] ? when(o.at[id]) : ''}</span>` : ''}<span class="du">${mmss(t.sec)}</span></button>${btn(`like:${id}`, 'heart', S.liked.has(id) ? 'Remove from Liked songs' : 'Add to Liked songs', { on: S.liked.has(id), k: `l-${ctx}-${id}` })}${btn(`add:${id}`, 'queue', 'Add to queue', { k: `a-${ctx}-${id}`, cls: 'hov' })}${btn(`song:${id}`, 'more', `More for ${t.title}`, { k: `m-${ctx}-${id}`, cls: 'hov' })}</li>`;
@@ -81,7 +82,7 @@ const SORTS = { '': 'Playlist order', title: 'Title', artist: 'Artist', album: '
 function shownOf(p) {
   let l = p.tracks; const q = (p.q || '').trim().toLowerCase();
   if (q) l = l.filter(id => { const t = TRACKS[id]; return `${t.title} ${t.artist} ${t.album}`.toLowerCase().includes(q); });
-  if (p.sort) l = [...l].sort(p.sort === 'time' ? (a, b) => TRACKS[a].sec - TRACKS[b].sec : p.sort === 'added' ? (a, b) => (p.at?.[b] || '').localeCompare(p.at?.[a] || '') : (a, b) => TRACKS[a][p.sort].localeCompare(TRACKS[b][p.sort]));
+  if (p.sort) l = [...l].sort(p.sort === 'time' ? (a, b) => TRACKS[a].sec - TRACKS[b].sec : p.sort === 'added' ? (a, b) => { const x = p.at?.[a] || '', y = p.at?.[b] || ''; return y < x ? -1 : +(y > x); } : (a, b) => ORDER.compare(TRACKS[a][p.sort], TRACKS[b][p.sort]));
   return l;
 }
 const ghosts = (n = 9, cls = '') => `<ol class="skel${cls}" aria-label="Loading songs">${'<li><i></i><b></b><s></s></li>'.repeat(clamp(n, 3, 12))}</ol>`, skeleton = `<ol class="skel" aria-label="Loading songs">${'<li><i></i><b></b><s></s></li>'.repeat(9)}</ol>`;
@@ -93,8 +94,8 @@ function list(id) {
   const p = LISTS[id], ids = shownOf(p), all = p.done || !p.get, here = S.ctx === id && (ids.includes(S.now) || S.remote), art = p.kind === 'Artist', album = p.kind === 'Album', pod = p.kind === 'Podcast' || p.kind === 'Saved', n = p.total ?? p.tracks.length, pair = pairOf(p), note = pair ? pairNote(p) : p.note, min = Math.round(p.tracks.reduce((a, t) => a + TRACKS[t].sec, 0) / 60);
   const by = album && p.artists ? p.artists.map(a => `<button class="lnk" data-act="artist:${a.id}">${esc(a.name)}</button>`).join(', ') : esc(p.by), long = min >= 60 ? `${Math.floor(min / 60)} hr ${min % 60} min` : `${min} min`;
   const meta = art ? 'Artist' : [p.kind === 'Saved' ? 'Saved on Spotify' : p.kind === 'Pins' ? 'Pinned by you' : pair ? 'Blend' : `${p.collab ? 'Collaborative playlist' : kindOf(p)} by ${by}`, p.date?.slice(0, 4), n && many(n, pod ? 'episode' : 'song'), all && p.tracks.length && !pod && long].filter(Boolean).join(', ');
-  const head = `<header class="hero ${here && S.playing ? 'live' : ''}">${pair ? discs(p, pair) : rec(p.cover, here && S.playing)}<div><h1 class="fit" data-fit="${esc(p.name)}">${esc(p.name)}</h1>${note ? `<p class="note">${esc(note)}</p>` : ''}<p>${meta}</p>
-    <div class="acts">${p.tracks.length || p.err || !all ? `${playBtn(here ? 'toggle' : `playlist:${id}`, here && S.playing, 'hero-play')}` : ''}${(p.tracks.length > 1 || !all && n !== 1) && !pod ? btn(here ? 'shuffle' : `mix:${id}`, 'shuffle', here ? 'Shuffle' : 'Shuffle play', { k: 'hero-mix', on: here ? S.shuffle : null }) : ''}${isInvite(p) && !boss(p) ? `<button class="quiet" data-act="blendwith:${id}" data-k="hero-blend">${ic('blend')}Blend</button>` : ''}${pair || isInvite(p) && boss(p) ? btn(`copylist:${id}`, 'link', 'Copy link', { k: 'hero-link' }) : ''}${p.collab && boss(p) ? btn(`askin:${id}`, 'people', 'Invite people', { k: 'hero-people' }) : ''}${saveBtn(p)}${boss(p) && !pair && !isInvite(p) ? btn(`rename:${id}`, 'edit', 'Edit details', { k: 'hero-edit' }) : ''}${p.kind === 'Mix' && ids.length ? btn(`savemix:${id}`, 'plus', 'Save as a playlist', { k: 'hero-save' }) : ''}${['Mix', 'Top', 'Saved', 'Pins'].includes(p.kind) ? '' : btn(`listmenu:${id}`, 'more', 'More', { k: 'hero-more' })}</div></div></header>`;
+  const head = `<header class="hero ${here && S.playing ? 'live' : ''}">${pair && !sealedOff(p) ? discs(p, pair) : rec(p.cover, here && S.playing)}<div><h1 class="fit" data-fit="${esc(p.name)}">${esc(p.name)}</h1>${note ? `<p class="note">${esc(note)}</p>` : ''}<p>${meta}</p>
+    <div class="acts">${p.tracks.length || p.err || !all ? `${playBtn(here ? 'toggle' : `playlist:${id}`, here && S.playing, 'hero-play')}` : ''}${(p.tracks.length > 1 || !all && n !== 1) && !pod ? btn(here ? 'shuffle' : `mix:${id}`, 'shuffle', here ? 'Shuffle' : 'Shuffle play', { k: 'hero-mix', on: here ? S.shuffle : null }) : ''}${p.collab && boss(p) ? btn(`askin:${id}`, 'people', 'Invite people', { k: 'hero-people' }) : ''}${saveBtn(p)}${boss(p) && !pair && !isInvite(p) ? btn(`rename:${id}`, 'edit', 'Edit details', { k: 'hero-edit' }) : ''}${p.kind === 'Mix' && ids.length ? btn(`savemix:${id}`, 'plus', 'Save as a playlist', { k: 'hero-save' }) : ''}${['Mix', 'Top', 'Saved', 'Pins'].includes(p.kind) ? '' : btn(`listmenu:${id}`, 'more', 'More', { k: 'hero-more' })}${pair && palOf(id)?.me ? `<button class="quiet" data-act="copylist:${id}" data-k="hero-link">Send to ${esc(palOf(id).name)}</button>` : ''}</div></div></header>`;
   const tools = !art && n > 7 ? `<div class="ltools sec"><label class="lfind">${ic('search')}<input id="pq" type="search" value="${esc(p.q || '')}" placeholder="Search in ${esc(p.name)}" aria-label="Search in ${esc(p.name)}" autocomplete="off" spellcheck="false"></label>${btn('locate', 'target', 'Show the playing song', { k: 'locate', cls: ids.includes(S.now) ? '' : 'void' })}${pod ? '' : `<button class="sortb" data-act="listsort:${id}" data-k="listsort" aria-haspopup="true">${ic('sort')}<span>${p.sort ? SORTS[p.sort] : album ? 'Album order' : id === 'liked' ? 'Recently added' : SORTS['']}</span></button>`}</div>` : '';
   let body = ids.length ? rowsOf(art && !p.wide ? ids.slice(0, 5) : ids, id, { album, at: !art && !album && !pod && p.at, from: p.kind === 'Playlist' && fromOf(p) }) : !all ? ghosts(art ? 5 : n || 9, album ? ' plain' : '')
     : p.err ? `<p class="empty">${esc(p.err)}</p>` : p.q ? `<p class="empty">Nothing here matches “${esc(p.q)}”.</p>` : mine(p) || id === 'liked' ? `<p class="empty">No songs here yet. Search for one, then drag it to the library or right-click it.</p><button class="main-play" data-act="focus-search">Find songs</button>` : '<p class="empty">Nothing to show here.</p>';
@@ -151,15 +152,17 @@ function search(q) {
 const remember = () => { const q = view().v === 'search' ? view().q.trim() : $('#launch').open ? $('#lq').value.trim() : ''; if (q.length > 1) store.set('past', [q, ...store.get('past', []).filter(x => x.toLowerCase() !== q.toLowerCase())].slice(0, 8)); };
 
 function flip(sel, fn) {
+  const close = b => b.bottom > -120 && b.top < innerHeight + 120;
   const m = new Map(), had = [...document.querySelectorAll(sel)].map(el => { const at = el.getBoundingClientRect(); m.set(el.dataset.id, at); return [el, at, el.parentElement]; }); fn();
   let n = 0; if (!still()) for (const [el, at, ul] of had) if (!el.isConnected && ul.parentElement?.isConnected && at.width && at.bottom > 0 && at.top < innerHeight && n++ < 14) fadeAway(leaveBehind(el, ul.parentElement, at, ul), { transform: 'scale(.97)' }, { duration: 170 });
-  document.querySelectorAll(sel).forEach(el => { const was = m.get(el.dataset.id); if (el.closest('.going')) return; if (!was) return void move(el, [{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 360 }); const b = el.getBoundingClientRect(), x = was.left - b.left, y = clamp(was.top - b.top, -700, 700); if (Math.abs(x) + Math.abs(y) > 1) move(el, [{ transform: `translate(${x}px,${y}px)` }, { transform: 'none' }], { duration: 440 }); });
+  document.querySelectorAll(sel).forEach(el => { const was = m.get(el.dataset.id); if (el.closest('.going')) return; if (was && !close(was) && !close(el.getBoundingClientRect())) return; if (!was) return void (close(el.getBoundingClientRect()) && move(el, [{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 360 })); const b = el.getBoundingClientRect(), x = was.left - b.left, y = clamp(was.top - b.top, -700, 700); if (Math.abs(x) + Math.abs(y) > 1) move(el, [{ transform: `translate(${x}px,${y}px)` }, { transform: 'none' }], { duration: 440 }); });
 }
 let enterT; const enter = () => { const v = $('.view'); v.classList.add('enter'); clearTimeout(enterT); enterT = setTimeout(() => v.classList.remove('enter'), 950); };
 
-const NEED = { lib: 'user-library-modify', pl: 'playlist-modify-private', follow: 'user-follow-modify' };
+const NEED = { lib: 'user-library-modify', pl: 'playlist-modify-private', follow: 'user-follow-modify', photo: 'ugc-image-upload' };
+const can = what => !!net.session()?.scope?.includes(NEED[what]);
 function may(what) {
-  if (!S.live || net.session()?.scope?.includes(NEED[what])) return true;
+  if (!S.live || can(what)) return true;
   $('#connect').classList.remove('mine'); $('#connect').showModal(); $('#cform').hidden = false; $('#cout').hidden = true; $('#ctitle').textContent = 'Log in to Spotify'; say('Log in once more so Alun can change your library and playlists.'); return false;
 }
 async function commit(undo, ...calls) {
@@ -226,9 +229,16 @@ function erase(id) {
 }
 
 let items = [];
+const drawn = new Map(), MENUFUL = 60; let unshown = [];
+const itemOf = i => {
+  if (drawn.has(i)) return drawn.get(i); const x = items[i], t = document.createElement('template');
+  t.innerHTML = x === '-' ? '<hr>' : x.find ? `<input class="mfind" type="search" placeholder="${x.find}" aria-label="${x.find}" autocomplete="off">` : `<button data-m="${i}"${x.on == null ? '' : ` aria-pressed="${x.on}"`}>${x.cov ? cov(x.cov) : ic(x.icon)}<span>${esc(x.label)}</span>${x.sub ? ic('fwd') : ''}</button>`;
+  const el = t.content.firstChild; drawn.set(i, el); return el;
+};
+const moreMenu = () => $('#ctx').append(...unshown.splice(0, MENUFUL).map(itemOf)), fillMenu = l => { unshown = l; moreMenu(); };
 function menu(list, at, title) {
   const m = $('#ctx'); items = list.filter(Boolean);
-  m.innerHTML = `${title ? `<h3>${title}</h3>` : ''}${items.map((x, i) => x === '-' ? '<hr>' : x.find ? `<input class="mfind" type="search" placeholder="${x.find}" aria-label="${x.find}" autocomplete="off">` : `<button data-m="${i}"${x.on == null ? '' : ` aria-pressed="${x.on}"`}>${x.cov ? cov(x.cov) : ic(x.icon)}<span>${esc(x.label)}</span>${x.sub ? ic('fwd') : ''}</button>`).join('')}`;
+  drawn.clear(); m.innerHTML = title ? `<h3>${title}</h3>` : ''; m.scrollTop = 0; fillMenu(items.map((_, i) => i));
   if (!m.matches(':popover-open')) m.showPopover();
   if (at) menu.at = at; const p = menu.at, r = p.getBoundingClientRect?.(), x = r ? r.left : p[0], y = r ? r.bottom + 6 : p[1], H = m.offsetHeight;
   m.style.left = clamp(x, 8, innerWidth - m.offsetWidth - 8) + 'px'; m.style.top = (r && y + H > innerHeight - 8 ? Math.max(8, r.top - H - 6) : clamp(y, 8, Math.max(8, innerHeight - H - 8))) + 'px';
@@ -236,8 +246,9 @@ function menu(list, at, title) {
   m.querySelector('input,button')?.focus({ preventScroll: true });
 }
 $('#ctx').addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (!b) return; const x = items[b.dataset.m]; if (!x.sub) $('#ctx').hidePopover(); (x.sub || x.do)(); });
-$('#ctx').addEventListener('input', e => { const q = e.target.value.trim().toLowerCase(); $('#ctx').querySelectorAll('button').forEach(b => { b.hidden = !b.textContent.toLowerCase().includes(q) && items[b.dataset.m].icon !== 'plus'; }); });
-$('#ctx').addEventListener('keydown', e => { if (!/^Arrow(Up|Down)$/.test(e.key)) { e.stopPropagation(); if (e.key === 'Escape') $('#ctx').hidePopover(); return; } e.preventDefault(); e.stopPropagation(); const f = [...$('#ctx').querySelectorAll('input,button:not([hidden])')], i = f.indexOf(document.activeElement); f[(i + (e.key === 'ArrowDown' ? 1 : f.length - 1)) % f.length]?.focus(); });
+$('#ctx').addEventListener('input', e => { const q = e.target.value.trim().toLowerCase(), l = items.map((_, i) => i).filter(i => !items[i].find && (items[i] === '-' || items[i].icon === 'plus' || items[i].label.toLowerCase().includes(q))); $('#ctx').querySelectorAll('button,hr').forEach(b => b.remove()); fillMenu(l); });
+$('#ctx').addEventListener('scroll', e => { const m = e.currentTarget; if (unshown.length && m.scrollTop + m.clientHeight > m.scrollHeight - 500) moreMenu(); }, { passive: true });
+$('#ctx').addEventListener('keydown', e => { if (!/^Arrow(Up|Down)$/.test(e.key)) { e.stopPropagation(); if (e.key === 'Escape') $('#ctx').hidePopover(); return; } e.preventDefault(); e.stopPropagation(); const at = () => { const f = [...$('#ctx').querySelectorAll('input,button')]; return [f, f.indexOf(document.activeElement)]; }; let [f, i] = at(); if (unshown.length && (e.key === 'ArrowUp' ? i <= 0 : i === f.length - 1)) { while (unshown.length) moreMenu(); [f, i] = at(); } f[(i + (e.key === 'ArrowDown' ? 1 : f.length - 1)) % f.length]?.focus(); });
 
 const copy = u => navigator.clipboard.writeText(u).then(() => toast('Link copied'), () => toast('Your browser blocked copying'));
 const pickList = ids => menu([{ find: 'Find a playlist' }, { icon: 'plus', label: 'New playlist', do: () => edit(null, ids) }, ...SIDE.filter(id => mine(LISTS[id]) && !pairOf(LISTS[id]) && !isInvite(LISTS[id])).map(id => ({ cov: LISTS[id].cover, label: LISTS[id].name, do: () => addTo(id, ids) }))], null, 'Add to playlist');
@@ -261,7 +272,7 @@ function listMenu(id, at) {
     (p.kind === 'Album' || p.kind === 'Playlist') && { icon: 'plus', label: 'Add to playlist', sub: async () => { await fill(id, true); if (p.err) return toast(p.err); if ($('#ctx').matches(':popover-open')) pickList(p.tracks); } }, '-',
     !fixed(id) && !own && { icon: S.have.has(id) ? 'check' : 'plus', label: p.kind === 'Artist' || p.kind === 'Podcast' ? (S.have.has(id) ? 'Unfollow' : 'Follow') : S.have.has(id) ? 'Remove from library' : 'Add to library', do: () => setKept(id, !S.have.has(id)) },
     (S.have.has(id) || pinned(id)) && !fixed(id) && { icon: 'pin', label: pinned(id) ? 'Unpin' : 'Pin to the top', do: () => ACT.pin(id) }, S.have.has(id) && !fixed(id) && { icon: 'folder', label: 'Move to folder', sub: () => folderPick(id) }, p.kind === 'Artist' && { icon: 'block', label: BLOCK.artists[id] ? 'Allow this artist again' : 'Never play this artist', do: () => ACT.blockartist(id) },
-    own && !made && p.collab && { icon: 'people', label: 'Invite people', do: () => ACT.askin(id) }, own && !made && { icon: 'people', label: p.collab ? 'Stop collaborating' : 'Make collaborative', do: () => ACT.collab(id) }, own && !made && { icon: 'edit', label: 'Edit details', do: () => edit(id) }, mine(p) && { icon: 'copies', label: 'Remove duplicates', do: () => ACT.dedupe(id) }, p.kind === 'Playlist' && { icon: 'plus', label: 'Make a copy', do: () => ACT.clone(id) }, own && { icon: 'trash', label: 'Delete playlist', do: () => erase(id) }, a && { icon: 'person', label: 'Go to artist', do: () => visit('Artist', a.id, a.name) }, { icon: 'share', label: 'Share', do: () => ACT.picture(id) }, ...(KIND[p.kind] ? share(KIND[p.kind], id) : [])], at);
+    own && !made && p.collab && { icon: 'people', label: 'Invite people', do: () => ACT.askin(id) }, own && !made && { icon: 'people', label: p.collab ? 'Stop collaborating' : 'Make collaborative', do: () => ACT.collab(id) }, own && !made && { icon: 'edit', label: 'Edit details', do: () => edit(id) }, mine(p) && { icon: 'copies', label: 'Remove duplicates', do: () => ACT.dedupe(id) }, p.kind === 'Playlist' && { icon: 'plus', label: 'Make a copy', do: () => ACT.clone(id) }, own && palArt()[id] && !can('photo') && { icon: 'photo', label: 'Show this photo in Spotify too', do: () => sendPhoto(id, true) }, own && { icon: 'trash', label: 'Delete playlist', do: () => erase(id) }, a && { icon: 'person', label: 'Go to artist', do: () => visit('Artist', a.id, a.name) }, { icon: 'share', label: 'Share', do: () => ACT.picture(id) }, ...(KIND[p.kind] ? share(KIND[p.kind], id) : [])], at);
 }
 document.addEventListener('contextmenu', e => {
   const s = e.target.closest('.tracks li,.mini li,.pick li,.lib .tune,.finds .song,.cur,.np'), l = !s && e.target.closest('.lib li,.card,.quick li,.names li,.finds .list'); if (!s && !l) return; e.preventDefault();

@@ -1,4 +1,4 @@
-const SCOPES = 'streaming user-read-email user-read-private user-library-read playlist-read-private playlist-read-collaborative user-top-read user-read-recently-played user-read-playback-state user-read-currently-playing user-modify-playback-state user-library-modify playlist-modify-private playlist-modify-public user-follow-read user-follow-modify user-read-playback-position';
+const SCOPES = 'streaming user-read-email user-read-private user-library-read playlist-read-private playlist-read-collaborative user-top-read user-read-recently-played user-read-playback-state user-read-currently-playing user-modify-playback-state user-library-modify playlist-modify-private playlist-modify-public user-follow-read user-follow-modify user-read-playback-position ugc-image-upload';
 const REDIRECT = 'http://127.0.0.1:4173/callback';
 const b64 = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const rand = n => b64(crypto.getRandomValues(new Uint8Array(n)));
@@ -96,9 +96,10 @@ const showOf = s => list0({ id: s.id, kind: 'Podcast', name: s.name, by: s.publi
   let f = s; if (!s.images) { f = await api('/shows/' + s.id); showOf(f); } const r = await api(`/shows/${s.id}/episodes?limit=50&offset=${off}`);
   return { ids: r.items.map(e => e ? episode(e, f) : blank('Episode')), n: r.items.length, next: r.next, total: r.total }; } });
 let ME = null;
+const shut = () => { throw Object.assign(Error('Spotify doesn’t share this playlist’s songs. You can still play it.'), { status: 403 }); };
 const playlistOf = p => { const chief = p.owner?.id === ME.id, own = chief || p.collaborative;
-  return list0({ boss: chief, collab: !!p.collaborative, snap: p.snapshot_id, id: p.id, kind: 'Playlist', name: p.name || 'Untitled', by: p.owner?.display_name || 'Spotify', note: p.said ?? plain(p.description), pub: !!p.public, cover: cover(p.id, p.images), own, total: (p.items || p.tracks)?.total, get: async off => {
-    const r = await api(`/playlists/${p.id}/items?limit=50&offset=${off}&additional_types=track,episode`), at = {}, from = {}, ids = r.items.map(i => { const x = i.item || i.track, id = track(x) || blank(x?.name || 'Unavailable song'); if (i.added_at) at[id] = i.added_at; if (p.collaborative) from[id] = i.added_by?.id === p.owner?.id && !chief ? p.owner.display_name || added(i.added_by) : added(i.added_by); return id; });
+  return list0({ boss: chief, collab: !!p.collaborative, snap: p.snapshot_id, id: p.id, kind: 'Playlist', name: p.name || 'Untitled', by: p.owner?.display_name || 'Spotify', note: p.said ?? plain(p.description), pub: !!p.public, cover: palCover(p.id) || cover(p.id, p.images), own, total: (p.items || p.tracks)?.total, get: async off => {
+    const r = await api(`/playlists/${p.id}/items?limit=50&offset=${off}&additional_types=track,episode`), at = {}, from = {}, ids = (r.items || shut()).map(i => { const x = i.item || i.track, id = track(x) || blank(x?.name || 'Unavailable song'); if (i.added_at) at[id] = i.added_at; if (p.collaborative) from[id] = i.added_by?.id === p.owner?.id && !chief ? p.owner.display_name || added(i.added_by) : added(i.added_by); return id; });
     return { ids, at, from, n: r.items.length, next: r.next, total: r.total }; } }); };
 const SHELF = 24, unstash = key => store.get(byMe('disco'), {})[key], stash = (key, d) => { const all = store.get(byMe('disco'), {}); all[key] = { at: Date.now(), done: d.done, list: d.ids.slice(0, 10).map(id => lean(d.raw[id])) }; store.set(byMe('disco'), Object.fromEntries(Object.entries(all).sort((a, b) => b[1].at - a[1].at).slice(0, SHELF))); };
 const lookFor = async (aid, g) => LISTS[aid]?.name ? invoke('find_albums', { id: aid, name: LISTS[aid].name, group: g }).catch(() => []) : [];
@@ -142,15 +143,16 @@ async function loadSpotify() {
   HOME.rows = [['', '', uniq([...ctx, ...pl]).slice(0, 6)], ['', '', ar.slice(0, 7)], ['', '', al.slice(0, 12)]];
   Object.assign(S, { live: true, loading: false, panel: wide(), device: window.speaker ? window.speaker.label : S.device, now, playing: false, pos: 0, queue: q.length ? q.slice(0, 20) : LISTS.liked.tracks.filter(x => x !== now).slice(0, 20), recent: rec.filter(x => x !== now), hist: [{ v: 'home' }], hi: 0, ctx: null, res: null });
   await prep(nowCover()); sizes.clear(); lastView = ''; lastV = null; render(); window.pastShow(); follow(); know([now, ...rec, ...top].filter(x => x !== 'none'));
-  loadEpisodes(); loadRest(lists, albums, shows, follows); setTimeout(glance, 4000);
+  loadEpisodes(); loadRest.job = loadRest(lists, albums, shows, follows); setTimeout(glance, 4000); letIn();
 }
 async function loadRest(lists, albums, shows, follows) {
-  const mine = loadRest.run = {}, ours = () => S.live && loadRest.run === mine;
+  const mine = loadRest.run = {}, ours = () => S.live && loadRest.run === mine; let lost = false;
   const get = async path => { for (let n = 0; ours(); n++) try { return await api(path); } catch (e) { if (!net.session() || n > 7 || e.status === 403 || e.status === 404) return null; await new Promise(r => setTimeout(r, Math.min(30000, 1500 * 2 ** n))); } return null; };
   const shelveAll = ids => { ids = ids.filter(id => id && !SIDE.includes(id)); if (!ids.length || !ours()) return; SIDE.push(...ids); ids.forEach(id => S.have.add(id)); settle(); };
   for (const [r, path, make] of [[lists, '/me/playlists', playlistOf], [albums, '/me/albums', i => albumOf(i.album)], [shows, '/me/shows', i => showOf(i.show)]])
-    for (let x = r || { next: true }, off = r ? 50 : 0; x?.next && off < 1000; off += 50) { x = await get(`${path}?limit=50&offset=${off}`); if (!ours()) return; shelveAll((x?.items || []).filter(Boolean).map(make)); }
-  for (let x = follows ? follows.artists : { next: true }, n = 0; x?.next && n < 10; n++) { const after = x.cursors?.after; if (n && !after) break; x = (await get('/me/following?type=artist&limit=50' + (after ? '&after=' + after : '')))?.artists; if (!ours()) return; shelveAll((x?.items || []).filter(Boolean).map(artistOf)); }
+    for (let x = r || { next: true }, off = r ? 50 : 0; x?.next && off < 1000; off += 50) { x = await get(`${path}?limit=50&offset=${off}`); if (!ours()) return; lost ||= !x; shelveAll((x?.items || []).filter(Boolean).map(make)); }
+  for (let x = follows ? follows.artists : { next: true }, n = 0; x?.next && n < 10; n++) { const after = x.cursors?.after; if (n && !after) break; x = (await get('/me/following?type=artist&limit=50' + (after ? '&after=' + after : '')))?.artists; if (!ours()) return; lost ||= !x; shelveAll((x?.items || []).filter(Boolean).map(artistOf)); }
+  if (lost) toast('Spotify didn’t send your whole library', 'Try again', () => { loadRest.job = loadRest(lists, albums, shows, follows); });
 }
 const ctxOf = c => c?.uri ? c.uri.endsWith(':collection') ? 'liked' : c.uri.split(':').pop() : null;
 

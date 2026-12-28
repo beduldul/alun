@@ -1,12 +1,15 @@
 use crate::{api::Spotify, player::Player, store::Saved};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use std::{fs, io::{self, Write}, path::{Path, PathBuf}, sync::{Arc, Mutex}, time::{Duration, Instant}};
+use std::{fs, io::{self, Write}, path::{Path, PathBuf}, sync::{Arc, Mutex, OnceLock}, time::{Duration, Instant}};
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_updater::{Update, UpdaterExt};
 
+const LATEST: &str = "https://github.com/beduldul/alun/releases/latest/download/latest.json";
+
 #[derive(Default)]
 pub struct Fresh {
+    eye: OnceLock<reqwest::Client>,
     found: Mutex<Option<Update>>,
     bytes: Mutex<Option<Vec<u8>>>,
 }
@@ -84,6 +87,32 @@ fn points(notes: &str) -> Vec<String> {
         (!text.is_empty()).then_some(text)
     };
     notes.lines().filter_map(point).take(8).collect()
+}
+
+fn numbers(version: &str) -> Option<[u64; 3]> {
+    let mut parts = version.split('.').map(|p| p.parse().ok());
+    let all = [parts.next()??, parts.next()??, parts.next()??];
+    parts.next().is_none().then_some(all)
+}
+
+fn newer(place: &str, own: &str) -> Option<String> {
+    let tag = place.split_once("/releases/download/v")?.1.split('/').next()?;
+    (numbers(tag)? > numbers(own)?).then(|| tag.to_owned())
+}
+
+fn eye() -> reqwest::Client {
+    let calm = reqwest::redirect::Policy::none();
+    reqwest::Client::builder().redirect(calm).timeout(Duration::from_secs(10)).build().unwrap_or_default()
+}
+
+#[tauri::command]
+pub async fn update_peek(app: AppHandle, fresh: State<'_, Fresh>) -> Result<Option<String>, ()> {
+    if cfg!(debug_assertions) && std::env::var_os("ALUN_UPDATE").is_none() {
+        return Ok(None);
+    }
+    let Ok(reply) = fresh.eye.get_or_init(eye).head(LATEST).send().await else { return Ok(None) };
+    let place = reply.headers().get(reqwest::header::LOCATION).and_then(|v| v.to_str().ok()).unwrap_or_default();
+    Ok(newer(place, &app.package_info().version.to_string()))
 }
 
 #[tauri::command]
@@ -207,6 +236,17 @@ pub fn relayed() -> Option<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_new_release_is_seen_in_the_address() {
+        let place = |v: &str| format!("https://github.com/beduldul/alun/releases/download/{v}/latest.json");
+        assert_eq!(newer(&place("v0.7.10"), "0.7.9").as_deref(), Some("0.7.10"));
+        assert_eq!(newer(&place("v1.0.0"), "0.9.9").as_deref(), Some("1.0.0"));
+        for (tag, own) in [("v0.7.8", "0.7.8"), ("v0.7.7", "0.7.8"), ("v0.8", "0.7.8"), ("nightly", "0.7.8"), ("v0.8.0-beta", "0.7.8")] {
+            assert_eq!(newer(&place(tag), own), None, "{tag}");
+        }
+        assert_eq!(newer("", "0.7.8"), None);
+    }
 
     #[tokio::test]
     async fn a_silent_download_is_given_up_but_a_slow_one_is_not() {

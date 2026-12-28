@@ -61,7 +61,7 @@ type Builder<'a> = tauri::WebviewWindowBuilder<'a, tauri::Wry, tauri::AppHandle>
 #[cfg(windows)]
 pub fn tune(builder: Builder<'_>) -> Builder<'_> {
     builder
-        .browser_accelerator_keys(cfg!(debug_assertions))
+        .browser_accelerator_keys(cfg!(debug_assertions) && !crate::testing())
         .additional_browser_args("--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required --enable-smooth-scrolling")
 }
 

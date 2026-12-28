@@ -23,11 +23,11 @@ function pinLink(tip = 'In Spotify, open Share on anything you like, such as a B
     const p = LISTS[id]; if (!S.have.has(id)) store.set(byMe('linked'), [{ ...at, name: p.name, by: p.by, art: COVERS[p.cover].src }, ...linked().filter(x => x.id !== id)].slice(0, 40)); shelve(id); if (!S.pins.includes(id)) ACT.pin(id);
   }, tip);
 }
-async function openLink(text) { const at = readLink(text); if (!at) return false; try { const id = await bring(at); if (id) welcomeLink(id); else toast('Spotify couldn’t find that link'); } catch { toast('Couldn’t reach Spotify. Try again.'); } return true; }
+async function openLink(text) { const code = parcelIn(text); if (code) return openBlend(code), true; const at = readLink(text); if (!at) return false; try { const id = await bring(at); if (id) welcomeLink(id); else toast('Spotify couldn’t find that link'); } catch { toast('Couldn’t reach Spotify. Try again.'); } return true; }
 function relink() {
   for (const { type, id, name, by, art } of [...linked()].reverse()) { if (!LISTS[id]) ({ playlist: playlistOf, album: albumOf, artist: artistOf, show: showOf })[type]({ id, name, images: /^http/.test(art) ? [{ url: art, width: 300 }] : null, owner: { id: '', display_name: by }, artists: [{ name: by }], publisher: by }); shelve(id); }
 }
-document.addEventListener('paste', e => { if (!e.target.matches?.('#q,#lq') || !S.live) return; const s = e.clipboardData?.getData('text') || ''; if (!readLink(s)) return; e.preventDefault(); $('#launch').close(); e.target.blur(); openLink(s); });
+document.addEventListener('paste', e => { if (!e.target.matches?.('#q,#lq') || !S.live) return; const s = e.clipboardData?.getData('text') || ''; if (!readLink(s) && !parcelIn(s)) return; e.preventDefault(); $('#launch').close(); e.target.blur(); openLink(s); });
 const folderOf = id => folders().find(f => f.ids.includes(id));
 
 const libRow = (id, deep) => { const p = LISTS[id]; return `<li data-id="${id}"${deep ? ' class="deep"' : ''}><button data-act="open:${id}" data-k="s-${id}" title="${esc(p.name)}" ${view().id === id ? 'aria-current="page"' : ''}>${cov(p.cover)}<span class="nm">${S.ctx === id ? `<i class="here">${ic('vol')}</i>` : ''}${pinned(id) ? `<i class="here">${ic('pin')}</i>` : ''}${esc(p.name)}</span><span class="sub">${sub(p)}</span></button></li>`; };
@@ -38,7 +38,7 @@ function libRows(l) {
 }
 
 let asked = null;
-function ask(title, yes, value, fn, link) { asked = fn; $('#atitle').textContent = title; $('#ask label').textContent = link ? 'Link' : 'Name'; $('#an').maxLength = link ? 300 : 60; $('#an').placeholder = link ? 'https://open.spotify.com/playlist/…' : ''; $('#anote').textContent = link || ''; $('#ask .main-play').textContent = yes; $('#an').value = value; $('#ask').showModal(); $('#an').select(); }
+function ask(title, yes, value, fn, link, like = 'https://open.spotify.com/playlist/…') { asked = fn; $('#atitle').textContent = title; $('#ask label').textContent = link ? 'Link' : 'Name'; $('#an').maxLength = link ? 3000 : 60; $('#an').placeholder = link ? like : ''; $('#anote').textContent = link || ''; $('#ask .main-play').textContent = yes; $('#an').value = value; $('#ask').showModal(); $('#an').select(); }
 $('#ask form').addEventListener('submit', async e => { e.preventDefault(); const v = $('#an').value.trim(), mine = asked; if (!v || mine.busy) return; mine.busy = true; const wrong = await mine(v); mine.busy = false; if (asked !== mine) return; wrong ? $('#anote').textContent = wrong : $('#ask').close(); });
 const newFolder = (ids = []) => ask('New folder', 'Create', '', name => flip('.lib li', () => keepFolders([{ id: 'fold-' + Date.now(), name, ids, open: true }, ...folders().map(f => ({ ...f, ids: f.ids.filter(x => !ids.includes(x)) }))])));
 const moveTo = (id, to) => flip('.lib li', () => { keepFolders(folders().map(f => ({ ...f, ids: f.id === to ? [...f.ids.filter(x => x !== id), id] : f.ids.filter(x => x !== id) }))); toast(to ? `Moved to ${folders().find(f => f.id === to).name}` : 'Moved out of the folder'); });

@@ -55,7 +55,7 @@ Open the lyrics and press **Share**, or right-click any song, album or playlist.
 
 ## Listen together
 
-**Blend** in the sidebar makes one playlist from your music and a friend's, says how well the two match, and brings new songs every day. You both need Alun. The invite is a public playlist with the 50 songs you play most, so it shows on your Spotify profile until you delete it. Spotify keeps the songs of its own Blends to itself, so Alun can pin and play those but not list them.
+**Blend** in the sidebar makes one playlist from your music and a friend's, says how well the two match, and brings a new pick from both of you every day. You both need Alun 0.7.9 or newer. Copy your invite link and send it. Your friend opens it in Alun and sends one back, and the same playlist is on both Spotify accounts, with both of your photos on it. The link itself holds your name, your profile photo and the 50 songs you play most, so nothing goes through a server. Spotify doesn't show its own Blends to other apps, but you can add one with its link and Alun can pin and play it.
 
 **Collaborative playlists** work too. Make one with **+** in the library or turn one of your own into one, and Alun shows who added each song. The invitation itself goes through the Spotify app.
 

@@ -17,7 +17,9 @@ if (TA) {
   }
   let sizeT; const sized = async () => { window.sized?.(); const on = await win.isFullscreen(); if (on === !!S.full) return; S.full = on; root.classList.toggle('full', on); whole?.setAttribute('aria-label', whole.title = on ? 'Leave full screen' : 'Full screen'); render(); if (on) toast('Press Esc to leave full screen'); };
   win.onResized(() => { clearTimeout(sizeT); sizeT = setTimeout(sized, 120); }); setTimeout(sized, 600);
-  ACT.fullscreen = async () => { try { await win.setFullscreen(!await win.isFullscreen()); clearTimeout(sizeT); sizeT = setTimeout(sized, 120); } catch { toast('Couldn’t change the window'); } };
+  let wideAt = -1e4; const settling = () => performance.now() - wideAt < 450;
+  ACT.fullscreen = async () => { if (settling()) return; wideAt = performance.now(); try { await invoke('wide'); clearTimeout(sizeT); sizeT = setTimeout(sized, 120); } catch { toast('Couldn’t change the window'); } };
+  for (const t of ['pointerdown', 'mousedown', 'mouseup', 'click', 'dblclick']) addEventListener(t, e => { if (settling() && t !== 'mouseup' || S.full && /^mouse/.test(t) && e.target.closest?.('[data-tauri-drag-region]') === e.target) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
   let used = false; for (const t of ['pointerdown', 'keydown']) addEventListener(t, () => { used = true; }, { capture: true, once: true });
   document.addEventListener('focusin', e => { if (!used && e.target.id === 'q') e.target.blur(); });
   document.addEventListener('contextmenu', e => { if (!e.target.closest('input,textarea')) e.preventDefault(); });
