@@ -1,5 +1,6 @@
 mod api;
 mod auth;
+mod cover;
 mod discord;
 mod dye;
 mod journal;
@@ -408,6 +409,7 @@ pub fn run() {
             if let Some(d) = std::env::var_os("ALUN_DATA") {
                 dir = d.into();
             }
+            app.manage(cover::Covers::new(if testing() { dir.join("covers.json") } else { dir.with_file_name("covers.json") }));
             app.manage(journal::Journal::new(if testing() { dir.join("journal") } else { dir.with_file_name("journal") }));
             let player = Player::new(dir, Arc::new(move |name, value| drop(handle.emit(name, value))));
             app.manage(player.clone());
@@ -441,8 +443,12 @@ pub fn run() {
             player_send,
             player_revive,
             reconnect,
-            dye::swatches,
-            dye::carve,
+            cover::cover_dress,
+            cover::cover_ready,
+            cover::cover_deep,
+            cover::cover_plate,
+            cover::cover_etch,
+            cover::cover_lend,
             paint::glade,
             paint::moon,
             paint::noise,
@@ -470,7 +476,7 @@ pub fn run() {
             #[cfg(target_os = "macos")]
             loom::loom_scene,
             #[cfg(target_os = "macos")]
-            loom::loom_mark,
+            loom::loom_weave,
             #[cfg(target_os = "macos")]
             loom::loom_close,
             #[cfg(target_os = "macos")]
@@ -500,6 +506,7 @@ pub fn run() {
             RunEvent::Exit => {
                 must_end();
                 app.state::<journal::Journal>().write();
+                app.state::<cover::Covers>().write();
                 settle(app.state::<Arc<Player>>().inner().clone());
             }
             #[cfg(target_os = "macos")]

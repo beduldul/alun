@@ -20,7 +20,14 @@
   const head = (v, title) => `<div class="cove" aria-hidden="true"><div class="buoy"><i></i></div><strong>${esc(v)}</strong>${swells('f1', 'f2')}</div><div class="tell"><h2>${title}</h2>`;
   const notes = list => list.length ? `<ul tabindex="0">${list.map(l => `<li>${esc(l)}</li>`).join('')}</ul>` : '';
 
-  const coat = () => { const box = news.querySelector('.cove'), cv = silk.on && box && silk.shoot(nowCover(), isDay() ? 'day' : 'night', 470, 132, Math.min(2, devicePixelRatio || 1)); if (!cv || cv.parentNode === box) return; box.querySelector('canvas')?.remove(); box.classList.add('cloth'); box.prepend(cv); };
+  let pane = null, stripT = 0; const strip = () => { pane?.end(); pane = null; }, later = ms => { clearTimeout(stripT); stripT = setTimeout(strip, ms); };
+  const risen = (p, then) => p.el.style.opacity && !p.lost && p === pane ? setTimeout(risen, 50, p, then) : then();
+  const coat = () => {
+    clearTimeout(stripT); const box = news.querySelector('.cove'), kind = silk.on && silk.kind, seen = news.classList.contains('on'); if (!box) return; const old = pane && (pane.lost || pane.kind !== kind) ? pane : null; if (old) pane = null;
+    if (kind) { pane ||= silk.peep(348, 132, nowCover(), isDay(), kind, true); if (pane.el.parentNode !== box) { const under = [...box.querySelectorAll('canvas')].at(-1); under ? under.after(pane.el) : box.prepend(pane.el); } }
+    const cloth = () => box.classList.toggle('cloth', !!pane && !pane.lost); if (!old && box.classList.contains('cloth') === !!kind) return; if (!seen || old?.lost) { old?.end(); return cloth(); }
+    if (kind) return void risen(pane, () => { cloth(); if (old) setTimeout(old.end, 520); }); cloth(); const bye = move(old.el, [{ opacity: getComputedStyle(old.el).opacity }, { opacity: 0 }], { duration: 480, fill: 'forwards' }); bye ? bye.finished.catch(() => {}).finally(old.end) : old.end();
+  };
   function draw() {
     const f = up.found; if (!f) return;
     pill.querySelector('b').textContent = up.ready ? 'Update ready' : 'Update';
@@ -28,16 +35,17 @@
     const note = up.error || (f.stuck ? 'Move Alun to your Applications folder, open it from there, and update again.' : 'Alun closes and opens again by itself. Your music pauses for a moment.');
     const html = `${head(f.version, up.ready || f.stuck || up.error ? 'A new Alun is ready' : 'A new Alun is on its way')}${notes(f.notes)}<p>${note}</p>
       <div class="dacts"><button class="quiet" data-act="updatelater">Later</button>${f.stuck || up.error.includes('GitHub') ? '<button class="main-play" data-act="updatepage">Open GitHub</button>' : `<button class="main-play" data-act="updatego">${up.error ? 'Try again' : 'Update now'}</button>`}</div></div>`;
-    if (news.dataset.for !== html) { news.dataset.for = html; news.innerHTML = html; if (news.classList.contains('on')) coat(); }
+    if (news.dataset.for !== html) { news.dataset.for = html; news.innerHTML = html; if (news.classList.contains('on') || pane) coat(); }
   }
 
   let hide = 0, wet = false;
   const warm = on => { if (wet) return; if (on) { wash(hues()); water.at = water.v = 0; put(); clearTimeout(laying); if (silk.on) laying = setTimeout(() => lay(silk.cloth(), -.3), 700); } else fold(); flood.hidden = !on; };
   const show = (on, linger) => {
-    clearTimeout(hide); warm(on); if (on) coat(); news.classList.toggle('on', on); news.inert = !on; pill.setAttribute('aria-expanded', on);
+    clearTimeout(hide); warm(on); on ? coat() : later(700); news.classList.toggle('on', on); news.inert = !on; pill.setAttribute('aria-expanded', on);
     if (on && linger) hide = setTimeout(() => news.matches(':hover,:focus-within') ? show(true, linger) : show(false), linger);
   };
-  const announce = () => { if (up.shown || !up.found) return; if (S.stage || document.hidden || wet || document.querySelector('dialog[open]')) return setTimeout(announce, 4000); up.shown = true; show(true, 12000); };
+  const busy = () => S.stage || document.hidden || wet || document.querySelector('dialog[open]');
+  const announce = () => { if (up.shown || !up.found) return; if (busy()) return setTimeout(announce, 4000); coat(); later(4000); setTimeout(() => { if (up.shown) return; if (busy()) return announce(); up.shown = true; show(true, 12000); }, silk.on ? 500 : 0); };
   function arrive() {
     if (!pill.hidden) return;
     const near = [...pill.parentElement.children].filter(el => el !== pill && el.offsetWidth), was = near.map(el => el.getBoundingClientRect().left);
@@ -87,6 +95,7 @@
   const pause = ms => new Promise(r => setTimeout(r, ms));
   const drain = async () => { flood.classList.remove('deep', 'full', 'brim'); silk.rest(false); await rise(0); fold(); flood.hidden = true; flood.classList.remove('wet'); wet = false; };
 
+  pill.addEventListener('pointerenter', () => { if (news.classList.contains('on')) return; coat(); later(8000); }); { const lay = ACT.ground; ACT.ground = v => { lay(v); if (news.classList.contains('on')) coat(); }; }
   ACT.update = () => { draw(); show(!news.classList.contains('on')); };
   ACT.updatelater = () => show(false);
   ACT.updatepage = () => { show(false); window.open(PAGE); };

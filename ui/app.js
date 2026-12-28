@@ -77,7 +77,7 @@ function morph(a, b) {
   if (a.matches('.peek') && b.matches('.peek') || a.matches('.eqsea') && b.matches('.eqsea')) return;
   const same = a.dataset.fit != null && a.dataset.fit === b.dataset.fit;
   const own = a.matches('.lib,.tracks,.mini,.recent .card'); if (own && a.style.padding !== b.style?.padding) a.style.padding = b.style.padding;
-  for (const { name } of [...a.attributes]) if (!b.hasAttribute(name) && name !== 'data-dry' && name !== 'data-late' && !((same || own) && name === 'style')) a.removeAttribute(name);
+  for (const { name } of [...a.attributes]) if (!b.hasAttribute(name) && name !== 'data-dry' && name !== 'data-late' && name !== 'data-lost' && !((same || own) && name === 'style')) a.removeAttribute(name);
   for (const { name, value } of [...b.attributes]) if (a.getAttribute(name) !== value && !(own && name === 'style')) a.setAttribute(name, value);
   if (a.nodeName === 'INPUT' && !a.matches(':active')) a.value = b.getAttribute('value') ?? '';
   if (!same) kids(a, b);

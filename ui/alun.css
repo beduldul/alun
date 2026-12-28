@@ -263,12 +263,12 @@ dialog[open]{opacity:1;transform:none;transition:opacity .22s ease-out,transform
 .news.on{opacity:1;visibility:visible;transform:none}
 .cove{position:relative;flex:none;height:132px;overflow:hidden;contain:strict;background:radial-gradient(90% 120% at 88% 0,var(--glow),transparent 75%),var(--field)}
 .cove strong{position:absolute;left:22px;top:26px;font-size:62px;line-height:1;font-weight:760;font-stretch:118%;letter-spacing:-.05em;font-variant-numeric:tabular-nums;animation:afloat 5s ease-in-out infinite alternate}
-.cove :is(.f1,.f2){height:46px;bottom:0;top:auto}
+.cove :is(.f1,.f2){height:54px;bottom:-12px;top:auto}
 :is(.cove,.rise) i:has(>s){position:absolute;left:0;width:0;animation:swell1 11s linear infinite;will-change:transform}
 :is(.cove,.rise) i>s{position:absolute;left:calc(var(--n)*800px);top:0;width:801px;height:100%;background:var(--sea1);-webkit-mask:var(--wv) 0 0/800px 100% repeat-x;mask:var(--wv) 0 0/800px 100% repeat-x;will-change:transform}
 :is(.cove,.rise) .f2{animation:swell1 17s linear infinite reverse}:is(.cove,.rise) .f2>s{background:var(--sea2);-webkit-mask-size:400px 100%;mask-size:400px 100%}
-.cove .f2{height:34px}
-.cove canvas{position:absolute;left:0;top:0;width:470px;height:132px;animation:slip 12s ease-in-out infinite alternate}.cove.cloth>:is(i,.buoy){display:none}.cove.cloth{contain:strict;background:var(--sea2)}@keyframes slip{to{transform:translate3d(-122px,0,0)}}
+.cove .f2{height:46px}.cove i:has(>s){animation:swell1 11s linear infinite,lull 4.6s ease-in-out infinite alternate}.cove .f2:has(>s){animation:swell1 17s linear infinite reverse,lull 3.4s ease-in-out -1.7s infinite alternate}@keyframes lull{from{translate:0 7px}to{translate:0 -5px}}
+.cove canvas{position:absolute;left:0;top:0;width:100%;height:100%}.cove>:is(i,.buoy){transition:opacity .48s,visibility .48s}.cove.cloth>:is(i,.buoy){opacity:0;visibility:hidden}
 .buoy{position:absolute;right:44px;top:20px;width:54px;height:54px;animation:afloat 4.2s ease-in-out infinite alternate}
 .buoy i{position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle at 34% 30%,#fff,color-mix(in oklab,var(--acc) 38%,#fff) 60%);box-shadow:0 0 40px 6px color-mix(in oklab,var(--acc) 45%,transparent)}
 @keyframes afloat{from{transform:translate3d(0,-5px,0) rotate(-2deg)}to{transform:translate3d(0,6px,0) rotate(2deg)}}

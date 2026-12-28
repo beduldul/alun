@@ -16,9 +16,9 @@ function makeMixes() {
   add('low', 'Low tide', 'Songs you used to play a lot and then forgot', 236, spin(old), 5);
   add('new', 'Fresh water', 'What you liked in the last two months', 160, liked.filter(x => playable(x) && at[x] && Date.now() - new Date(at[x]) < 60 * day));
   add('loop', 'High tide', 'Everything you keep coming back to', 30, spin(uniq([...tops.slice(0, 30), ...S.recent.slice(0, 15)]).filter(playable)));
-  const by = new Map(); for (const x of all) for (const a of t(x).ars || []) by.set(a.id, [...(by.get(a.id) || []), x]);
+  const by = new Map(), pile = (m, k, x) => { const l = m.get(k); l ? l.push(x) : m.set(k, [x]); }; for (const x of all) for (const a of t(x).ars || []) pile(by, a.id, x);
   [...by].filter(([, l]) => l.length >= 8).sort((a, b) => b[1].length - a[1].length).slice(0, 2).forEach(([a, l], i) => { const n = t(l[0]).ars.find(x => x.id === a).name; add('by-' + a, `All about ${n}`, `Every ${n} song in your library`, 285 + i * 50, l); });
-  const tens = new Map(); for (const x of all) if (t(x).yr > 1920) { const d = Math.floor(t(x).yr / 10) * 10; tens.set(d, [...(tens.get(d) || []), x]); }
+  const tens = new Map(); for (const x of all) if (t(x).yr > 1920) pile(tens, Math.floor(t(x).yr / 10) * 10, x);
   [...tens].filter(([d, l]) => l.length >= 8 && d < 2020).sort((a, b) => b[1].length - a[1].length).slice(0, 2).forEach(([d, l], i) => add('d' + d, d < 2000 ? `The ${d % 100}s` : `The ${d}s`, `Songs in your library from ${d} to ${d + 9}`, 60 + i * 290, spin(l)));
   add('short', 'Skipping stones', 'Songs under two and a half minutes', 95, spin(all.filter(x => t(x).sec < 150 && !t(x).ep)));
   add('long', 'Deep water', 'Songs over five and a half minutes', 255, spin(all.filter(x => t(x).sec > 330 && !t(x).ep)), 6);
@@ -37,7 +37,7 @@ const mixRow = () => { makeMixes(); return MIX.ids.length ? `<section><div class
 const pool = () => uniq([...(LISTS.liked?.tracks || []), ...(HOME.top || []), ...S.recent]).filter(playable);
 const apart = (a, b) => Math.abs(((a - b + 540) % 360) - 180);
 function inColor() {
-  const gray = MIX.hue === 'gray', l = pool().map(id => [id, COVERS[TRACKS[id].cover]]).filter(([, c]) => c?.seen);
+  const gray = MIX.hue === 'gray', l = pool().map(id => [id, COVERS[TRACKS[id].cover]]).filter(([, c]) => c?.tiny && c.base);
   return (gray ? l.filter(([, c]) => c.c < .025) : l.filter(([, c]) => c.c >= .025).map(([id, c]) => [id, c, apart(c.h, MIX.hue)]).filter(x => x[2] < 26).sort((a, b) => a[2] - b[2])).map(x => x[0]).slice(0, 60);
 }
 function hueList() {
@@ -55,9 +55,9 @@ function mixPage() {
 const floatAt = () => MIX.hue === 'gray' ? 'left:0;opacity:0' : `left:${(MIX.hue / 359 * 100).toFixed(2)}%;--c:oklch(.7 .15 ${MIX.hue})`;
 let glancing = false;
 async function glance() {
-  if (glancing || MIX.done) return; glancing = true; const todo = uniq(pool().map(id => TRACKS[id].cover)).map(c => COVERS[c]).filter(c => c && !c.seen && c.tiny).slice(0, 400); let n = 0;
-  const work = async () => { for (let c; c = todo.shift();) { await c.job; c.seen = true; if (++n % 12 === 0) flip('.huelist li', rehue); } };
-  await Promise.all(Array.from({ length: 5 }, work)); MIX.done = true; glancing = false; flip('.huelist li', rehue);
+  if (glancing) return; glancing = true; const sore = new Set(), more = () => uniq(pool().map(id => TRACKS[id].cover)).map(c => COVERS[c]).filter(c => c?.tiny && !c.base && !sore.has(c)).slice(0, 12); let l = more(), n = 0;
+  if (!(MIX.done = !l.length)) { while (l.length && n < 400) { n += l.length; await colours(l); for (const c of l) if (!c.base) sore.add(c); if ((l = more()).length) flip('.huelist li', rehue); } MIX.done = true; flip('.huelist li', rehue); }
+  glancing = false;
 }
 const rehue = () => { const el = $('.huelist'); if (!el) return; const t = document.createElement('template'), rest = [...document.querySelectorAll('.huebox~*')].map(e => [e, e.getBoundingClientRect().top]); t.innerHTML = hueList(); kids(el, t.content); for (const [e, y] of rest) { const d = y - e.getBoundingClientRect().top; if (Math.abs(d) > 1) move(e, [{ transform: `translate3d(0,${d}px,0)` }, { transform: 'none' }], { duration: 520, easing: RUN.easing }); } };
 let hueRaf = 0;

@@ -1,8 +1,10 @@
 mod cloth;
 mod metal;
 
+use crate::cover::{Covers, Look};
 use cloth::{Cloth, FAST};
 use metal::{Brush, Recipe, Scene};
+pub(crate) use metal::{CGColorSpaceCreateWithName, kCGColorSpaceSRGB};
 use objc2::{
     class, msg_send,
     rc::{Allocated, Retained, autoreleasepool},
@@ -468,11 +470,10 @@ pub fn loom_scene(window: WebviewWindow, looms: State<'_, Looms>, id: u32, scene
 }
 
 #[tauri::command]
-pub fn loom_mark(window: WebviewWindow, looms: State<'_, Looms>, request: tauri::ipc::Request<'_>) -> Result<(), String> {
-    let tauri::ipc::InvokeBody::Raw(pixels) = request.body() else { return Err("no picture".into()) };
-    let read = |n: &str| request.headers().get(n).and_then(|v| v.to_str().ok()).unwrap_or_default().to_string();
-    if let Some(loom) = looms.find(&window, read("id").parse().unwrap_or(0)) {
-        loom.marks.lock().unwrap().push((read("key"), read("size").parse().unwrap_or(0), pixels.clone()));
+pub async fn loom_weave(window: WebviewWindow, looms: State<'_, Looms>, covers: State<'_, Covers>, id: u32, key: String, look: Look, fine: bool) -> Result<(), String> {
+    let (size, dots) = covers.plate(&look, fine).await?;
+    if let Some(loom) = looms.find(&window, id) {
+        loom.marks.lock().unwrap().push((key, size, dots));
         loom.wake();
     }
     Ok(())

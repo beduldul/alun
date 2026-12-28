@@ -34,10 +34,12 @@ async function loadLyrics() {
 const said = l => { const t = SET.read && L.read?.get(l.text); return t ? `<span class="rd">${esc(t)}</span>` : ''; };
 const wordsOf = l => l.ws?.map(x => x.text) ?? l.text.split(/\s+/), leanText = l => `<span class="ws">${wordsOf(l).map(x => `<span class="w">${esc(x)}</span>`).join(' ')}${said(l)}</span>`;
 const lineText = l => { const w = wordsOf(l); return `<span class="blur" aria-hidden="true">${w.map(x => `<span class="w">${esc(x)}</span>`).join(' ')}${said(l)}</span><span class="ws">${w.map(x => `<span class="w"><u>${esc(x)}</u>${l.ws ? `<i aria-hidden="true"><b>${esc(x)}</b></i>` : ''}</span>`).join(' ')}${said(l)}</span>`; };
+const verseOf = (l, i) => l.dots ? `<div class="ln dots" data-i="${i}" style="--t:${(l.end - l.t).toFixed(2)}s"><i></i><i></i><i></i></div>` : `<button class="ln" data-i="${i}" data-act="line:${i}" tabindex="-1">${leanText(l)}</button>`;
+const creditOf = () => `<p class="ln credit">${L.credit || ''}</p>`, rowOf = el => ({ el, sharp: null, blur: null, y: null, a: null, c: null, on: false, run: null, notes: null, shown: true });
 const hushed = () => /none|instrumental|error/.test(L.state) && !idle();
 
 function build() {
-  let box = $('.lx'); const show = S.stage && S.sing && !still(), gone = L.rows; L.rows = [];
+  let box = $('.lx'); const show = S.stage && S.sing && !still(), gone = L.rows, turn = L.turn = (L.turn || 0) + 1, slow = show && L.state === 'synced' && !document.hidden, from = performance.now(); L.rows = [];
   if (show && box.firstElementChild && !box.querySelector('.lnone:empty')) {
     const old = box; box = document.createElement('div'); old.before(box); old.classList.remove('lx'); old.classList.add('lold');
     old.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: `translate3d(0,${way * -46}px,0)` }], { duration: 420, easing: 'cubic-bezier(.4,0,.7,.4)', fill: 'both' }).finished.catch(() => {}).finally(() => { gone.forEach(rest); old.remove(); });
@@ -45,10 +47,20 @@ function build() {
   box.className = 'lx set ' + L.state + (L.guess ? ' guess' : ''); box.style.transform = ''; $('.app').classList.toggle('wordless', hushed());
   const say = { loading: '', none: 'No lyrics out there for this one yet.', instrumental: 'No words in this one. Just listen.', error: 'Couldn’t reach the lyrics service.' }[L.state];
   box.innerHTML = say != null ? `<p class="lnone">${say}</p>${L.state === 'error' ? '<button class="main-play" data-act="relyric">Try again</button>' : ''}`
-    : L.lines.map((l, i) => l.dots ? `<div class="ln dots" data-i="${i}" style="--t:${(l.end - l.t).toFixed(2)}s"><i></i><i></i><i></i></div>` : `<button class="ln" data-i="${i}" data-act="line:${i}" tabindex="-1">${leanText(l)}</button>`).join('') + `<p class="ln credit">${L.credit || ''}</p>`;
-  if (L.state === 'synced') { L.rows = [...box.children].map(el => ({ el, sharp: null, blur: null, y: null, a: null, c: null, on: false, run: null, notes: null, shown: true })); gauge(); L.i = -1; syncLyrics(true); }
-  window.worded?.(true); box.offsetWidth; box.classList.remove('set'); soak();
-  if (show && L.state !== 'loading') move(box, [{ opacity: 0, transform: `translate3d(0,${way * 40}px,0)` }, { opacity: 1, transform: 'none' }], { duration: 620, delay: 120, fill: 'backwards' });
+    : slow ? '' : L.lines.map(verseOf).join('') + creditOf();
+  const seat = rows => { L.rows = rows; gauge(); L.i = -1; syncLyrics(true); }, done = () => {
+    window.worded?.(true); box.offsetWidth; box.classList.remove('set'); soak();
+    if (show && L.state !== 'loading') move(box, [{ opacity: 0, transform: `translate3d(0,${way * 40}px,0)` }, { opacity: 1, transform: 'none' }], { duration: 620, delay: Math.max(0, 120 - performance.now() + from), fill: 'backwards' });
+  };
+  if (slow) { box.style.opacity = 0; syncLyrics(true); laid(box, () => L.turn === turn).then(rows => { if (!rows) return; seat(rows); box.style.opacity = ''; done(); }); return; }
+  if (L.state === 'synced') seat([...box.children].map(rowOf)); done();
+}
+async function laid(box, ours) {
+  const rows = [], put = html => { const n = box.children.length; box.insertAdjacentHTML('beforeend', html); rows.push(...[...box.children].slice(n).map(el => { el.classList.add('far'); return { ...rowOf(el), shown: false }; })); };
+  for (let i = 0; i < L.lines.length; i += 9) { await nextFrame(); if (!ours()) return; put(L.lines.slice(i, i + 9).map((l, n) => verseOf(l, i + n)).join('')); }
+  put(creditOf()); const near = rows.map((r, j) => [r, j]).filter(([, j]) => Math.abs(j - L.i) < 9);
+  for (let i = 0; i < near.length; i += 5) { await nextFrame(); if (!ours()) return; for (const [r, j] of near.slice(i, i + 5)) wake(r, L.lines[j]); }
+  await nextFrame(); return ours() && rows;
 }
 function wake(r, l) { if (r.sharp || !l || l.dots) return; r.el.innerHTML = lineText(l); r.sharp = r.el.querySelector('.ws'); r.blur = r.el.querySelector('.blur'); r.c = null; }
 const gauge = () => { L.high = $('.lyrics').clientHeight; for (const r of L.rows) { r.h = r.el.offsetHeight; r.mid = r.el.offsetTop + r.h / 2; } };
@@ -151,7 +163,7 @@ Object.assign(ACT, {
 
 let backT;
 $('.lyrics').addEventListener('wheel', e => {
-  if (L.state !== 'synced') return; e.preventDefault(); const fresh = !L.free, end = L.rows.at(-1).mid + L.y - L.high * .5, top = L.rows[0].mid + L.y - L.high * .3;
+  if (L.state !== 'synced' || !L.rows.length) return; e.preventDefault(); const fresh = !L.free, end = L.rows.at(-1).mid + L.y - L.high * .5, top = L.rows[0].mid + L.y - L.high * .3;
   L.free = Math.max(-Math.max(0, end), Math.min(Math.max(0, -top), L.free - e.deltaY * (e.deltaMode ? 32 : 1))) || .01; $('.lyrics').classList.add('browse'); if (fresh) light(false); else unveil(0); $('.lx').style.transform = `translate3d(0,${L.free}px,0)`;
   clearTimeout(backT); backT = setTimeout(() => unbrowse(true), 2600);
 }, { passive: false });

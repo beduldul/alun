@@ -71,7 +71,7 @@ const weave = (canvas, first, tell, apart) => {
   const plane = (old, to, w, h, kind, how, wrap = gl.CLAMP_TO_EDGE) => { if (old) gl.deleteTexture(old); const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, kind, w, h); for (const f of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, f, how); for (const f of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, f, wrap); gl.bindFramebuffer(gl.FRAMEBUFFER, to); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); return t; };
   let fold, bend, shade, look, ground; try { if (craft) ground = craft.make(kit); else { const satin = SATIN(); [fold, bend, shade, look] = [satin.fold, satin.slope, satin.shade, satin.look].map(f => build(f)); } } catch (e) { console.error(e); return tell('plain'); }
   if (first.dry) return; const mix = (a, b, t) => a + (b - a) * t, clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), near = (a, b, dt, by) => a + (b - a) * (1 - Math.exp(-dt / by));
-  let W = first.w, HH = first.h, dots = first.dots, quiet = first.quiet, asleep = first.asleep, held = false, mute = false, away = false, time = 40, last = 0, raf = 0, due = 0, drawn = 0, shown = 0, up = false;
+  let W = first.w, HH = first.h, dots = first.dots, quiet = first.quiet, asleep = first.asleep, held = false, mute = false, away = false, time = first.time ?? 40, last = 0, raf = 0, due = 0, drawn = 0, shown = 0, up = false;
   const EASY = ['calm', 'amp', 'lift', 'high', 'low', 'calm2', 'high2', 'low2', 'weave', 'bed'], twin = o => ({ ...o, ...Object.fromEntries(['calm', 'high', 'low'].filter(k => k in o && !(k + '2' in o)).map(k => [k + '2', o[k]])) }), FAST = 1000 / 120, FLOOR = .45, FULL = first.full || 1; let scale = FULL, slow = 1, until = 3, costs = [], easy = 0, wait = 1, busy = 0;
   const timed = apart && !(self.requestAnimationFrame && /Chrome\//.test(navigator.userAgent)), beats = []; let step = FAST, ticked = 0, fresh = true;
   const keepTime = now => { const gap = now - ticked; ticked = now; if (gap < 2 || gap > 34) return; beats.push(gap); if (beats.length > 9) beats.shift(); step = [...beats].sort((a, b) => a - b)[beats.length >> 1]; };
@@ -139,7 +139,7 @@ const warm = async (canvas, first) => {
   const gl = canvas.getContext('webgl2', { alpha: !!first.sheet, antialias: false, depth: false, powerPreference: 'low-power' }), slow = gl?.getExtension('KHR_parallel_shader_compile'); if (!slow || gl.made) return;
   gl.made = new Map(); weave(canvas, { ...first, dry: true }, () => {}, false); gl.flush(); for (let i = 0; i < 160 && !gl.isContextLost() && [...gl.made.values()].some(p => !gl.getProgramParameter(p, slow.COMPLETION_STATUS_KHR)); i++) await new Promise(r => setTimeout(r, 25));
 };
-const snap = (canvas, o, apart) => { const loom = weave(canvas, { ...o, dots: 1, quiet: true, asleep: true, pace: 0 }, () => {}, apart); if (!loom) return null; if (o.plate) loom.mark('m', new Uint8Array(o.plate[0].buffer), o.plate[1]); loom.shoot(o); if (loom.torn()) { loom.end(); return null; } return [canvas, loom.end]; };
+const snap = (canvas, o, apart) => { const loom = weave(canvas, { ...o, dots: 1, quiet: true, asleep: true, pace: 0 }, () => {}, apart); if (!loom) return null; if (o.plate) loom.mark('m', ...o.plate); loom.shoot(o); if (loom.torn()) { loom.end(); return null; } return [canvas, loom.end]; };
 const silk = typeof document === 'undefined' ? null : (() => {
   const file = document.currentScript.src, root = document.documentElement; let canvas = null, port = null, end = null, queue = [], worn = '', tones = null, lift = 0, rested = '', mood = null, born = 0, info = {}, worn0 = '', glass = null, refused = false;
   const lin = (l, c, h) => { const a = c * Math.cos(h * Math.PI / 180), b = c * Math.sin(h * Math.PI / 180), L = (l + .3963377774 * a + .2158037573 * b) ** 3, M = (l - .1055613458 * a - .0638541728 * b) ** 3, N = (l - .0894841775 * a - 1.291485548 * b) ** 3; return [4.0767416621 * L - 3.3077115913 * M + .2309699292 * N, -1.2684380046 * L + 2.6097574011 * M - .3413193965 * N, -.0041960863 * L - .7034186147 * M + 1.707614701 * N].map(v => Math.max(0, v)); };
@@ -191,7 +191,7 @@ const silk = typeof document === 'undefined' ? null : (() => {
   let retired = []; const retire = (ms = 0) => { const l = retired; retired = []; if (l.length) setTimeout(() => l.forEach(f => f()), ms); };
   async function pour(c) {
     const over = !!glass?.tell, mine = () => canvas === c; let loom = glass = { over };
-    try { loom = await METAL.pour(first(), { over, gone: k => mine() && hear('gone', k) }); } catch (e) { console.error(e); if (!mine()) return; refused = true; glass = null; root.classList.remove('glass'); c.remove(); canvas = null; return open0(); }
+    try { loom = await METAL.pour(first(), { over, gone: k => mine() && hear('gone', k) }); } catch (e) { console.error(e); if (!mine()) return; refused = true; glass = null; queue = queue.filter(m => m[0] !== 'weave'); stitched.clear(); root.classList.remove('glass'); c.remove(); canvas = null; return open0(); }
     if (!mine()) return loom.stop(); glass = loom; info = { shown: 9, scale: 1, slow: 1, cost: 0 }; root.classList.add('glass'); open(([k, ...v]) => loom.tell(k, ...v), loom.stop); hear('up');
   }
   function open0() {
@@ -202,18 +202,13 @@ const silk = typeof document === 'undefined' ? null : (() => {
   }
   function shut() { retire(); leaving = null; live = false; root.classList.remove('woven', 'glass'); glass = null; end?.(); port = end = null; queue = []; rested = ''; mood = null; stitched.clear(); canvas?.remove(); canvas = null; }
   const stitched = new Set();
-  const weft = c => { const px = c.ink.getContext('2d').getImageData(0, 0, ETCH, ETCH).data; for (let i = 0; i < c.deep.length; i++) px[i * 4 + 3] = c.deep[i] * 255; return px; };
-  let print = null; const proof = c => print?.c === c && print.hd === c.hd ? print.made : (print = { c, hd: c.hd, made: develop(c) }).made;
-  async function develop(c, n = 512) {
-    const paper = m => Object.assign(document.createElement('canvas'), { width: m, height: m }).getContext('2d', { willReadFrequently: true }), veil = paper(ETCH), wide = paper(n), full = paper(n), img = new Image(), soft = veil.createImageData(ETCH, ETCH); for (let i = 0; i < c.deep.length; i++) soft.data[i * 4 + 3] = c.deep[i] * 255; veil.putImageData(soft, 0, 0); wide.imageSmoothingQuality = full.imageSmoothingQuality = 'high'; wide.drawImage(veil.canvas, 0, 0, n, n); full.drawImage(c.ink, 0, 0, n, n);
-    img.crossOrigin = 'anonymous'; img.src = c.hd || c.src; await img.decode().then(() => full.drawImage(img, 0, 0, n, n)).catch(() => {}); await new Promise(r => requestAnimationFrame(r)); const px = full.getImageData(0, 0, n, n).data, deep = wide.getImageData(0, 0, n, n).data; for (let i = 3; i < px.length; i += 4) px[i] = deep[i]; return [px, n];
-  }
+  const LARGE = 512; let print = null; const proof = (c, fine) => print?.c === c && print.hd === c.hd && print.fine === fine ? print.made : (print = { c, hd: c.hd, fine, made: wrought('cover_plate', c, { fine }).then(l => [new Uint8Array(l), fine ? LARGE : ETCH]) }).made;
   async function stitch() {
-    const c = nowCover(), key = keyOf(c, isDay()); if (stitched.has(key)) return; stitched.add(key); if (!c.deep && !await (c.carving ||= carve(c)) || !c.deep) return stitched.delete(key);
-    const [px, n] = GROUNDS[worn0] ? await proof(c) : [weft(c), ETCH]; if (canvas && stitched.has(key)) send('mark', key, new Uint8Array(px.buffer), n);
+    const c = nowCover(), key = keyOf(c, isDay()), fine = !!GROUNDS[worn0]; if (stitched.has(key) || !c.src) return; stitched.add(key); soon(fine); if (glass) return send('weave', key, c, fine);
+    try { const [px, n] = await proof(c, fine); if (canvas && stitched.has(key)) send('mark', key, px, n); } catch { print = null; stitched.delete(key); }
   }
   const keyOf = (c, day) => [day, c.src, c.h, c.c, c.base?.h, c.star?.h, c.star?.c, c.side?.h].join();
-  const learn = (c, day) => { worn = keyOf(c, day); tones = dyes(c, day); lift = day ? 1 : 0; };
+  const learn = (c, day) => { worn = keyOf(c, day); tones = dyes(c, day); lift = day ? 1 : 0; panes.forEach(p => p.wear(c, day)); };
   let leaving = null;
   function dress() {
     const on = SET.ground !== 'sea'; root.dataset.ground = on ? kindNow() : 'sea';
@@ -231,12 +226,14 @@ const silk = typeof document === 'undefined' ? null : (() => {
     const fit = () => loom.size(...measure()); addEventListener('resize', fit);
     return { el: c, hem: loom.hem, get lost() { return lost; }, end() { removeEventListener('resize', fit); loom.end(); c.remove(); } };
   }
-  const plate = async (c, kind) => { if (!c.src || !c.deep && !await (c.carving ||= carve(c)) || !c.deep) return null; return GROUNDS[kind] ? proof(c) : [weft(c), ETCH]; };
+  const plate = (c, kind) => proof(c, !!GROUNDS[kind]).catch(() => { print = null; return null; });
   const sample = (kind, c, day) => ({ kind, tones: new Float32Array(dyes(c, day, kind)), lift: day ? 1 : 0, calm: day ? .06 : .03, amp: .4, high: day ? 4 : .34, low: day ? 4 : .2, weave: GROUNDS[kind]?.art[2] ?? .6, mark: 'm' });
-  function peep(w, h, c, day, kind = 'silk') {
-    const cv = document.createElement('canvas'), o = { ...sample(kind, c, day), w, h, dots: Math.min(2, devicePixelRatio || 1), quiet: calm.matches, asleep: false, pace: 1 }; let loom = null, gone = false; cv.style.opacity = 0;
-    warm(cv, o).then(() => { if (gone) return; loom = weave(cv, o, k => { if (k !== 'up') return; cv.style.opacity = ''; cv.animate([{ opacity: 0 }, { opacity: 1 }], { duration: calm.matches ? 1 : 480, easing: 'ease-out' }); }, false); if (loom) plate(c, kind).then(p => p && cv.isConnected && loom.mark('m', new Uint8Array(p[0].buffer), p[1])); });
-    return { el: cv, end() { gone = true; loom?.end(); cv.remove(); } };
+  const panes = new Set(), suit = (c, day, kind) => ({ ...booked(day ? 'day' : 'night', kind), tones: new Float32Array(dyes(c, day, kind)) });
+  function peep(w, h, c, day, kind = 'silk', bare = false) {
+    const cv = document.createElement('canvas'), time = 61.5 + w / h * 3, o = { ...(bare ? { ...suit(c, day, kind), time, spin: time * .42 } : sample(kind, c, day)), kind, w, h, dots: Math.min(2, devicePixelRatio || 1), quiet: calm.matches, asleep: false, pace: 1 }; let loom = null, gone = false, key0 = keyOf(c, day); cv.style.opacity = 0;
+    const me = { el: cv, kind, get lost() { return gone; }, end() { gone = true; panes.delete(me); loom?.end(); cv.remove(); }, wear(c, day) { const key = keyOf(c, day); if (key === key0) return; key0 = key; const { tones, ...view } = suit(c, day, kind); Object.assign(o, view, { tones }); loom?.view(view); loom?.dye(tones, view.lift, key); } }; if (bare) panes.add(me);
+    warm(cv, o).then(() => { if (gone) return; loom = weave(cv, o, k => { if (k === 'lost' || k === 'plain') return void setTimeout(me.end); if (k !== 'up') return; cv.style.opacity = ''; cv.animate([{ opacity: 0 }, { opacity: 1 }], { duration: calm.matches ? 1 : 480, easing: 'ease-out' }); }, false); if (loom && !bare) plate(c, kind).then(p => p && cv.isConnected && loom.mark('m', ...p)); });
+    return me;
   }
   const orders = new Map(); let painter = null, line = Promise.resolve(), tired = 0, count = 0;
   const hire = () => painter ||= new Promise(ok => {

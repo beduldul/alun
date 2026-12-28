@@ -1,7 +1,6 @@
-use serde::Serialize;
-use tauri::ipc::{InvokeBody, Request, Response};
+use serde::{Deserialize, Serialize};
 
-type Lab = [f64; 3];
+pub type Lab = [f64; 3];
 type Swatch = [f64; 4];
 
 fn lab(p: &[u8]) -> Lab {
@@ -30,10 +29,10 @@ fn blend<'a>(l: impl Iterator<Item = &'a Swatch>) -> Swatch {
 }
 
 fn sort_out(pixels: &[u8]) -> Vec<Swatch> {
-    let n = ((pixels.len() / 4) as f64).sqrt() as usize;
+    let n = ((pixels.len() / 3) as f64).sqrt() as usize;
     let dots: Vec<Swatch> = (0..n * n)
         .map(|i| {
-            let (x, y, [l, a, b]) = (i % n, i / n, lab(&pixels[i * 4..]));
+            let (x, y, [l, a, b]) = (i % n, i / n, lab(&pixels[i * 3..]));
             [l, a, b, if x.min(y).min(n - 1 - x).min(n - 1 - y) < 3 { 1.5 } else { 1.0 }]
         })
         .collect();
@@ -76,7 +75,7 @@ fn sort_out(pixels: &[u8]) -> Vec<Swatch> {
     out
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct Shade {
     l: f64,
     c: f64,
@@ -84,7 +83,7 @@ pub struct Shade {
     w: f64,
 }
 
-#[derive(Debug, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Dress {
     l: f64,
     base: Shade,
@@ -134,8 +133,8 @@ fn against(labs: &[Lab], ground: Lab) -> (Vec<f32>, f64) {
     (o, sum / all)
 }
 
-fn chisel(sharp: &[u8], soft: &[u8], ground: Lab) -> Vec<f32> {
-    let labs: Vec<Lab> = sharp.chunks_exact(4).map(lab).collect();
+pub fn chisel(sharp: &[u8], soft: &[u8], ground: Lab) -> Vec<f32> {
+    let labs: Vec<Lab> = sharp.chunks_exact(3).map(lab).collect();
     let n = (labs.len() as f64).sqrt() as usize;
     let rim: Vec<Lab> = labs.iter().enumerate().filter(|(i, _)| (i % n).min(i / n).min(n - 1 - i % n).min(n - 1 - i / n) < 6).map(|(_, p)| *p).collect();
     let (mut deep, full) = against(&labs, ground);
@@ -150,32 +149,15 @@ fn chisel(sharp: &[u8], soft: &[u8], ground: Lab) -> Vec<f32> {
             deep = other;
         }
     }
-    let fine: Vec<f32> = labs.iter().zip(soft.chunks_exact(4)).map(|(p, f)| gap(p, &lab(f)) as f32).collect();
+    let fine: Vec<f32> = labs.iter().zip(soft.chunks_exact(3)).map(|(p, f)| gap(p, &lab(f)) as f32).collect();
     let crest = nth(&fine, 0.93);
     deep.iter_mut().zip(&fine).for_each(|(d, f)| *d = (*d as f64 * (0.22 + 0.78 * (*f as f64 / crest).min(1.0))) as f32);
     deep
 }
 
-fn body<'a>(request: &'a Request<'_>) -> Result<&'a [u8], String> {
-    match request.body() {
-        InvokeBody::Raw(l) if l.len() >= 4 => Ok(l),
-        _ => Err("no picture".into()),
-    }
+pub fn dress(pixels: &[u8]) -> Dress {
+    choose(&sort_out(pixels))
 }
-
-#[tauri::command(async)]
-pub fn swatches(request: Request<'_>) -> Result<Dress, String> {
-    Ok(choose(&sort_out(body(&request)?)))
-}
-
-#[tauri::command(async)]
-pub fn carve(request: Request<'_>) -> Result<Response, String> {
-    let (sharp, soft) = body(&request)?.split_at(body(&request)?.len() / 2);
-    let mut ground = request.headers().get("ground").and_then(|v| v.to_str().ok()).unwrap_or_default().split(',').map(|v| v.parse().unwrap_or(0.0));
-    let deep = chisel(sharp, soft, std::array::from_fn(|_| ground.next().unwrap_or(0.0)));
-    Ok(Response::new(deep.iter().flat_map(|v| v.to_le_bytes()).collect::<Vec<u8>>()))
-}
-
 
 #[cfg(test)]
 mod tests {
@@ -184,7 +166,7 @@ mod tests {
     fn picture(n: usize, paint: impl Fn(f64, f64) -> [f64; 3]) -> Vec<u8> {
         (0..n * n).flat_map(|i| {
             let [r, g, b] = paint((i % n) as f64 / n as f64, (i / n) as f64 / n as f64);
-            [(r * 255.0) as u8, (g * 255.0) as u8, (b * 255.0) as u8, 255]
+            [(r * 255.0) as u8, (g * 255.0) as u8, (b * 255.0) as u8]
         }).collect()
     }
 
@@ -213,7 +195,7 @@ mod tests {
     fn carving_lifts_the_subject_and_leaves_the_ground_flat() {
         let inside = |x: f64, y: f64| (x - 0.5).hypot(y - 0.5) < 0.2;
         let sharp = picture(64, |x, y| if inside(x, y) { [1.0, 0.9, 0.2] } else { [0.1, 0.1, 0.2] });
-        let deep = chisel(&sharp, &picture(64, |_, _| [0.2, 0.2, 0.2]), lab(&[25, 25, 51, 255]));
+        let deep = chisel(&sharp, &picture(64, |_, _| [0.2, 0.2, 0.2]), lab(&[25, 25, 51]));
         assert_eq!(deep.len(), 64 * 64);
         assert!(deep[32 * 64 + 32] > 0.9 && deep[0] < 0.01);
     }

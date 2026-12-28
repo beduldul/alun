@@ -49,14 +49,19 @@ async function api(path) {
 }
 
 const calmly = e => e.status == null ? 'Something went wrong. Try again in a minute.' : e.message;
-const crafted = (name, body, headers) => window.__TAURI__?.core ? window.__TAURI__.core.invoke(name, body, { headers }).catch(e => { console.warn(name, e); return null; }) : null;
+async function lend(src) {
+  const img = new Image(); img.crossOrigin = 'anonymous'; img.src = src; await img.decode();
+  const [w, h] = [img.naturalWidth, img.naturalHeight].map(v => Math.min(640, v || 640)), x = Object.assign(document.createElement('canvas'), { width: w, height: h }).getContext('2d', { willReadFrequently: true });
+  x.drawImage(img, 0, 0, w, h); await window.__TAURI__.core.invoke('cover_lend', new Uint8Array(x.getImageData(0, 0, w, h).data.buffer), { headers: { src: encodeURIComponent(src), w: `${w}`, h: `${h}` } });
+}
 async function colour(c) {
-  const img = new Image(); img.crossOrigin = 'anonymous'; img.src = c.tiny;
-  try {
-    await img.decode(); const n = 36, x = Object.assign(document.createElement('canvas'), { width: n, height: n }).getContext('2d', { willReadFrequently: true });
-    x.drawImage(img, 0, 0, n, n);
-    Object.assign(c, await crafted('swatches', new Uint8Array(x.getImageData(0, 0, n, n).data.buffer)));
-  } catch {  }
+  const core = window.__TAURI__?.core, ask = async () => (await core.invoke('cover_dress', { srcs: [c.tiny] }))[0]; if (!core) return;
+  try { const got = await ask() || (await lend(c.tiny), await ask()); if (!got) throw Error('no colors'); Object.assign(c, got); }
+  catch { setTimeout(() => { c.did = c.prep = null; c.ok = false; if (c === nowCover()) c.job?.then(() => c.base && render()); }, 15000); }
+}
+function colours(l) {
+  const all = window.__TAURI__?.core.invoke('cover_dress', { srcs: l.map(c => c.tiny) }).catch(() => []);
+  l.forEach((c, i) => { c.did ||= Promise.resolve(all).then(done => done?.[i] ? void Object.assign(c, done[i]) : colour(c)); }); return Promise.all(l.map(c => c.did));
 }
 
 function cover(id, images) {
@@ -137,7 +142,7 @@ async function loadSpotify() {
   HOME.rows = [['', '', uniq([...ctx, ...pl]).slice(0, 6)], ['', '', ar.slice(0, 7)], ['', '', al.slice(0, 12)]];
   Object.assign(S, { live: true, loading: false, panel: wide(), device: window.speaker ? window.speaker.label : S.device, now, playing: false, pos: 0, queue: q.length ? q.slice(0, 20) : LISTS.liked.tracks.filter(x => x !== now).slice(0, 20), recent: rec.filter(x => x !== now), hist: [{ v: 'home' }], hi: 0, ctx: null, res: null });
   await prep(nowCover()); sizes.clear(); lastView = ''; lastV = null; render(); window.pastShow(); follow(); know([now, ...rec, ...top].filter(x => x !== 'none'));
-  loadEpisodes(); loadRest(lists, albums, shows, follows);
+  loadEpisodes(); loadRest(lists, albums, shows, follows); setTimeout(glance, 4000);
 }
 async function loadRest(lists, albums, shows, follows) {
   const mine = loadRest.run = {}, ours = () => S.live && loadRest.run === mine;

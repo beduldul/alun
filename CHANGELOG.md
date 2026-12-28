@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.7.8
+
+- The update box at the top right is alive now. It shows your own background, moving for real and in the colors of the song. It used to be a still picture that slid left and right
+- All the work on covers runs in Rust: reading the picture, choosing its colors, and carving, weaving and engraving it into the background behind the lyrics. It looks exactly the same, and Home is held up about half as long when a song changes
+- Lyrics are set line by line over a few frames when a song changes. A song with many lines used to hold up the screen for a moment
+- Covers Alun has seen before get their colors right away, also after you close and open it
+- Mixes from a large library are ready sooner
+- Pick a color in Mixes is ready before you open it, counts songs you liked a moment ago, and no longer takes a cover that couldn’t load for black and white
+- Covers that couldn’t load show a clean stand-in instead of a broken picture, and come back by themselves once you’re online again, along with their colors
+- The Sea background gives back the memory of old cover engravings
+
 ## 0.7.7
 
 - Much more of Alun runs in Rust, and it looks and works exactly as before: finding and timing lyrics, writing out how Japanese and Korean lyrics sound, choosing the colors of a cover, picking songs for the endless queue, finding similar songs, new releases and missing albums, keeping your listening journal, Blend, finding duplicates, and putting a shared video together

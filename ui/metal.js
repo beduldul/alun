@@ -58,7 +58,7 @@ ${['Fr', 'Ring', 'Tone', 'Ph', 'Bed', 'Touch', 'Keys', 'Geo', 'Dim', 'Set', 'Cap
     const tag = k => { if (!tags.has(k)) tags.set(k, `m${tags.size}`); return tags.get(k); }, scene = (w, h) => plan.scene(...[w, h].map(v => Math.max(2, Math.round(v * fit * scale)))), again = () => { cancelAnimationFrame(sized); sized = requestAnimationFrame(() => !ended && core.invoke('loom_scene', { id, scene: scene(...side) }).catch(() => {})); };
     const flush = () => { sent = 0; core.invoke('loom_tell', { id, notes: notes.splice(0) }).then(l => { for (const [k, t] of tags) if (l.includes(t)) gone?.(k); }, () => {}); };
     const tell = (k, ...v) => {
-      if (ended) return; if (k === 'mark') return void core.invoke('loom_mark', v[1], { headers: { id: `${id}`, key: tag(v[0]), size: `${v[2]}` } }).catch(() => {});
+      if (ended) return; if (k === 'weave') return void wrought('loom_weave', v[1], { id, key: tag(v[0]), fine: v[2] }).catch(() => gone?.(v[0]));
       if (k === 'dye') v[2] = tag(v[2]); if (k === 'wave') v[6] = tag(v[6]); if (k === 'size') { side = v.slice(0, 2); again(); }
       notes.push([k, ...v.map(x => x instanceof Float32Array ? Array.from(x) : x)]); sent ||= setTimeout(flush);
     };

@@ -57,13 +57,13 @@ unsafe extern "C" {}
 
 #[link(name = "CoreGraphics", kind = "framework")]
 unsafe extern "C" {
-    static kCGColorSpaceSRGB: *const c_void;
-    fn CGColorSpaceCreateWithName(name: *const c_void) -> *mut Space;
+    pub(crate) static kCGColorSpaceSRGB: *const c_void;
+    pub(crate) fn CGColorSpaceCreateWithName(name: *const c_void) -> *mut Space;
     fn CGColorSpaceRelease(space: *mut Space);
 }
 
 #[repr(C)]
-struct Space([u8; 0]);
+pub(crate) struct Space([u8; 0]);
 
 unsafe impl objc2::encode::RefEncode for Space {
     const ENCODING_REF: Encoding = Encoding::Pointer(&Encoding::Struct("CGColorSpace", &[]));
