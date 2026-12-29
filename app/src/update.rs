@@ -1,4 +1,4 @@
-use crate::{api::Spotify, player::Player, store::Saved};
+use crate::{api::Spotify, net::Net, player::Player, store::Saved};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{fs, io::{self, Write}, path::{Path, PathBuf}, sync::{Arc, Mutex, OnceLock}, time::{Duration, Instant}};
@@ -9,7 +9,7 @@ const LATEST: &str = "https://github.com/beduldul/alun/releases/latest/download/
 
 #[derive(Default)]
 pub struct Fresh {
-    eye: OnceLock<reqwest::Client>,
+    eye: OnceLock<Net>,
     found: Mutex<Option<Update>>,
     bytes: Mutex<Option<Vec<u8>>>,
 }
@@ -100,9 +100,8 @@ fn newer(place: &str, own: &str) -> Option<String> {
     (numbers(tag)? > numbers(own)?).then(|| tag.to_owned())
 }
 
-fn eye() -> reqwest::Client {
-    let calm = reqwest::redirect::Policy::none();
-    reqwest::Client::builder().redirect(calm).timeout(Duration::from_secs(10)).build().unwrap_or_default()
+fn eye() -> Net {
+    Net::new(|b| b.redirect(reqwest::redirect::Policy::none()).timeout(Duration::from_secs(10)))
 }
 
 #[tauri::command]
@@ -110,7 +109,7 @@ pub async fn update_peek(app: AppHandle, fresh: State<'_, Fresh>) -> Result<Opti
     if cfg!(debug_assertions) && std::env::var_os("ALUN_UPDATE").is_none() {
         return Ok(None);
     }
-    let Ok(reply) = fresh.eye.get_or_init(eye).head(LATEST).send().await else { return Ok(None) };
+    let Ok(reply) = fresh.eye.get_or_init(eye).http().head(LATEST).send().await else { return Ok(None) };
     let place = reply.headers().get(reqwest::header::LOCATION).and_then(|v| v.to_str().ok()).unwrap_or_default();
     Ok(newer(place, &app.package_info().version.to_string()))
 }

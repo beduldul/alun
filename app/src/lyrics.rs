@@ -1,4 +1,4 @@
-use crate::{names::{self, trim}, reading};
+use crate::{names::{self, trim}, net::Net, reading};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::{collections::HashMap, sync::{Arc, Mutex, atomic::{AtomicBool, Ordering}}, time::Duration};
@@ -378,15 +378,15 @@ fn retime(base: &[Line], taps: &[(usize, f64)], sec: f64) -> Vec<Line> {
 }
 
 pub struct Lyrics {
-    http: reqwest::Client,
+    net: Net,
     api: String,
     jobs: Mutex<HashMap<u32, Arc<AtomicBool>>>,
 }
 
 impl Lyrics {
     pub fn new(api: String) -> Self {
-        let http = reqwest::Client::builder().timeout(Duration::from_secs(15)).pool_idle_timeout(Duration::from_secs(20)).build().expect("HTTP client");
-        Self { http, api, jobs: Mutex::default() }
+        let net = Net::new(|b| b.timeout(Duration::from_secs(15)).pool_idle_timeout(Duration::from_secs(20)));
+        Self { net, api, jobs: Mutex::default() }
     }
 
     async fn ask(&self, path: &str, query: &[(&str, &str)], stop: &AtomicBool) -> Result<Vec<Found>, String> {
@@ -394,7 +394,7 @@ impl Lyrics {
             if stop.load(Ordering::Relaxed) {
                 break;
             }
-            let reply = self.http.get(format!("{}/{path}", self.api)).query(query).send().await.map_err(|_| "offline")?;
+            let reply = self.net.http().get(format!("{}/{path}", self.api)).query(query).send().await.map_err(|_| "offline")?;
             let status = reply.status();
             if status.is_success() {
                 let list = match reply.json().await.map_err(|_| "unreadable")? {

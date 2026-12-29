@@ -9,6 +9,7 @@ mod latin;
 mod loom;
 mod lyrics;
 mod names;
+mod net;
 mod paint;
 mod pair;
 mod parcel;
@@ -497,6 +498,8 @@ pub fn run() {
             loom::loom_close,
             #[cfg(target_os = "macos")]
             loom::loom_info,
+            #[cfg(target_os = "macos")]
+            loom::loom_sharp,
             #[cfg(target_os = "macos")]
             tone::tone_set,
             #[cfg(target_os = "macos")]

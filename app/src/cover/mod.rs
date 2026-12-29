@@ -8,7 +8,7 @@ use apple::read;
 #[cfg(not(target_os = "macos"))]
 use jpeg::read;
 
-use crate::dye::{self, Dress, Lab};
+use crate::{dye::{self, Dress, Lab}, net::Net};
 use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
 use std::{
@@ -236,7 +236,7 @@ struct Known {
 const RULES: u32 = 1;
 
 struct Inner {
-    http: reqwest::Client,
+    net: Net,
     pictures: Shelf<Picture>,
     cuts: Shelf<Cut>,
     known: Mutex<Known>,
@@ -265,15 +265,15 @@ async fn work<T: Send + 'static>(job: impl FnOnce() -> T + Send + 'static) -> Re
 impl Covers {
     pub fn new(file: PathBuf) -> Self {
         let known = fs::read(&file).ok().and_then(|l| serde_json::from_slice::<Known>(&l).ok()).filter(|k| k.v == RULES).unwrap_or(Known { v: RULES, ..Default::default() });
-        let http = reqwest::Client::builder().connect_timeout(Duration::from_secs(8)).timeout(Duration::from_secs(20)).pool_idle_timeout(Duration::from_secs(90)).build().expect("HTTP client");
-        Self(Arc::new(Inner { http, pictures: Mutex::default(), cuts: Mutex::default(), known: Mutex::new(known), fresh: AtomicBool::new(false), file }))
+        let net = Net::new(|b| b.connect_timeout(Duration::from_secs(8)).timeout(Duration::from_secs(20)).pool_idle_timeout(Duration::from_secs(90)));
+        Self(Arc::new(Inner { net, pictures: Mutex::default(), cuts: Mutex::default(), known: Mutex::new(known), fresh: AtomicBool::new(false), file }))
     }
 
     async fn fetch(&self, url: &str) -> Result<Picture, String> {
         if !welcome(url) {
             return Err("not a web picture".into());
         }
-        let mut reply = self.0.http.get(url).send().await.and_then(|r| r.error_for_status()).map_err(|e| e.without_url().to_string())?;
+        let mut reply = self.0.net.http().get(url).send().await.and_then(|r| r.error_for_status()).map_err(|e| e.without_url().to_string())?;
         let mut file = Vec::with_capacity(reply.content_length().unwrap_or(0).min(HEAVY as u64) as usize);
         while let Some(part) = reply.chunk().await.map_err(|e| e.without_url().to_string())? {
             file.extend_from_slice(&part);
@@ -400,7 +400,7 @@ pub async fn cover_etch(look: Look, size: usize, color: [u8; 3], covers: State<'
     work(move || png(size, &cut.etch(size, color))).await?.map(Response::new)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn cover_lend(app: AppHandle, request: Request<'_>) -> Result<(), String> {
     let InvokeBody::Raw(dots) = request.body() else { return Err("no picture".into()) };
     let read = |n: &str| request.headers().get(n).and_then(|v| v.to_str().ok()).unwrap_or_default();

@@ -27,7 +27,7 @@ pub struct Now {
     playing: bool,
     shared: bool,
     #[cfg(target_os = "macos")]
-    named: bool,
+    bar: Option<String>,
 }
 
 pub fn act(app: &AppHandle, act: &str) {
@@ -184,11 +184,16 @@ pub fn bind(app: AppHandle, keys: Vec<(String, String)>) -> Vec<String> {
 pub fn now(app: AppHandle, now: Now) {
     let _ = app.clone().run_on_main_thread(move || {
         if let Some((title, toggle)) = &*app.state::<Shell>().items.lock().unwrap() {
-            let _ = title.set_text(clip(&format!("{}, {}", now.title, now.artist), 42));
-            let _ = toggle.set_text(if now.playing { "Pause" } else { "Play" });
+            let say = |item: &MenuItem<tauri::Wry>, text: &str| {
+                if item.text().is_ok_and(|was| was != text) {
+                    let _ = item.set_text(text);
+                }
+            };
+            say(title, &clip(&format!("{}, {}", now.title, now.artist), 42));
+            say(toggle, if now.playing { "Pause" } else { "Play" });
         }
         #[cfg(target_os = "macos")]
-        name_bar(&app, now.named.then(|| clip(&now.title, 30)));
+        bar::show(&app, now.bar.clone(), now.playing);
         #[cfg(windows)]
         crate::taskbar::set(now.playing);
         if now.shared { media::set(&now) } else { media::clear() }
@@ -201,17 +206,167 @@ fn clip(text: &str, most: usize) -> String {
 }
 
 #[cfg(target_os = "macos")]
-fn name_bar(app: &AppHandle, name: Option<String>) {
+mod bar {
+    use super::*;
+    use objc2::{msg_send, runtime::AnyObject};
+
+    const WIDE: f64 = 184.0;
+    const SNUG: f64 = -1.0;
+    const AFTER: Duration = Duration::from_secs(3);
+    const LINGER: Duration = Duration::from_secs(600);
+
+    #[derive(Default)]
+    pub struct Sign {
+        name: String,
+        up: bool,
+        off: bool,
+        next: Option<bool>,
+        turn: u64,
+    }
+
+    #[derive(Debug, PartialEq)]
+    pub enum Step {
+        Stay,
+        Paint,
+        Clear,
+        Wait(u64, bool),
+    }
+
+    impl Sign {
+        pub fn hear(&mut self, name: Option<String>, playing: bool) -> Step {
+            let asked = std::mem::replace(&mut self.off, name.is_none());
+            let Some(name) = name else {
+                self.plan(None);
+                return if std::mem::take(&mut self.up) { Step::Clear } else { Step::Stay };
+            };
+            let fresh = self.name != name;
+            self.name = name;
+            if asked && playing {
+                self.up = true;
+                return Step::Paint;
+            }
+            let next = (playing != self.up).then_some(playing);
+            let wait = next.is_some() && next != self.next;
+            if next != self.next {
+                self.plan(next);
+            }
+            match next {
+                Some(up) if wait => Step::Wait(self.turn, up),
+                _ if fresh && self.up => Step::Paint,
+                _ => Step::Stay,
+            }
+        }
+
+        fn plan(&mut self, next: Option<bool>) {
+            self.next = next;
+            self.turn += 1;
+        }
+
+        fn due(&mut self, turn: u64, up: bool) -> bool {
+            if self.turn != turn {
+                return false;
+            }
+            self.up = up;
+            self.plan(None);
+            true
+        }
+    }
+
     thread_local! {
-        static LAST: RefCell<Option<String>> = const { RefCell::new(None) };
+        static SIGN: RefCell<Sign> = RefCell::default();
     }
-    if LAST.with_borrow(|last| *last == name) {
-        return;
+
+    pub fn show(app: &AppHandle, name: Option<String>, playing: bool) {
+        let (step, name) = SIGN.with_borrow_mut(|s| (s.hear(name, playing), s.up.then(|| s.name.clone())));
+        match step {
+            Step::Stay => {}
+            Step::Paint | Step::Clear => paint(app, name.as_deref()),
+            Step::Wait(turn, up) => {
+                if name.is_some() {
+                    paint(app, name.as_deref());
+                }
+                let app = app.clone();
+                tauri::async_runtime::spawn(async move {
+                    tokio::time::sleep(if up { AFTER } else { LINGER }).await;
+                    let _ = app.clone().run_on_main_thread(move || {
+                        if let Some(name) = SIGN.with_borrow_mut(|s| s.due(turn, up).then(|| s.up.then(|| s.name.clone()))) {
+                            paint(&app, name.as_deref());
+                        }
+                    });
+                });
+            }
+        }
     }
-    if let Some(tray) = app.tray_by_id("alun") {
-        let _ = tray.set_title(Some(name.as_deref().unwrap_or_default()));
+
+    fn paint(app: &AppHandle, name: Option<&str>) {
+        let Some(tray) = app.tray_by_id("alun") else { return };
+        let wide = if name.is_some() { WIDE } else { SNUG };
+        let _ = tray.with_inner_tray_icon(move |t| {
+            let Some(item) = t.ns_status_item() else { return };
+            unsafe {
+                let now: f64 = msg_send![&*item, length];
+                if now != wide {
+                    let _: () = msg_send![&*item, setLength: wide];
+                }
+                let button: *mut AnyObject = msg_send![&*item, button];
+                let cell: *mut AnyObject = msg_send![button, cell];
+                let _: () = msg_send![cell, setLineBreakMode: 4usize];
+            }
+        });
+        let _ = tray.set_title(Some(name.unwrap_or_default()));
     }
-    LAST.set(name);
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        fn name(s: &str) -> Option<String> {
+            Some(s.into())
+        }
+
+        #[test]
+        fn skipping_only_ever_changes_the_words() {
+            let mut s = Sign::default();
+            let Step::Wait(turn, true) = s.hear(name("One"), true) else { panic!() };
+            assert_eq!(s.hear(name("One"), true), Step::Stay);
+            assert_eq!(s.hear(name("Two"), true), Step::Stay);
+            assert!(s.due(turn, true) && s.up && s.name == "Two");
+            for song in ["Three", "Four", "Five"] {
+                assert!(matches!(s.hear(name(song), false), Step::Wait(_, false)));
+                assert_eq!(s.hear(name(song), true), Step::Stay);
+                assert!(s.up);
+            }
+            assert_eq!(s.hear(name("Six"), true), Step::Paint);
+            assert_eq!(s.hear(name("Six"), true), Step::Stay);
+        }
+
+        #[test]
+        fn the_name_leaves_after_a_long_pause_only() {
+            let mut s = Sign::default();
+            assert_eq!(s.hear(name("One"), false), Step::Stay);
+            let Step::Wait(turn, true) = s.hear(name("One"), true) else { panic!() };
+            assert!(s.due(turn, true));
+            let Step::Wait(early, false) = s.hear(name("One"), false) else { panic!() };
+            assert_eq!(s.hear(name("One"), true), Step::Stay);
+            assert!(!s.due(early, false) && s.up);
+            let Step::Wait(late, false) = s.hear(name("One"), false) else { panic!() };
+            assert_eq!(s.hear(name("One"), false), Step::Stay);
+            assert!(s.due(late, false) && !s.up);
+        }
+
+        #[test]
+        fn turning_it_off_is_heard_at_once() {
+            let mut s = Sign::default();
+            let Step::Wait(turn, true) = s.hear(name("One"), true) else { panic!() };
+            assert_eq!(s.hear(None, true), Step::Stay);
+            assert!(!s.due(turn, true));
+            assert_eq!(s.hear(name("One"), true), Step::Paint);
+            assert_eq!(s.hear(None, true), Step::Clear);
+            assert!(!s.up);
+            assert_eq!(s.hear(name("One"), false), Step::Stay);
+            assert!(matches!(s.hear(name("One"), true), Step::Wait(_, true)));
+        }
+    }
 }
 
 pub fn setup(app: &AppHandle) -> tauri::Result<()> {

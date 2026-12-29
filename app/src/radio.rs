@@ -1,4 +1,4 @@
-use crate::names;
+use crate::{names, net::Net};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::{collections::HashSet, time::Duration};
@@ -12,18 +12,18 @@ pub struct Song {
 }
 
 pub struct Radio {
-    http: reqwest::Client,
+    net: Net,
     api: String,
 }
 
 impl Radio {
     pub fn new(api: String) -> Self {
-        let http = reqwest::Client::builder().connect_timeout(Duration::from_secs(5)).timeout(Duration::from_secs(9)).pool_idle_timeout(Duration::from_secs(20)).build().expect("HTTP client");
-        Self { http, api }
+        let net = Net::new(|b| b.connect_timeout(Duration::from_secs(5)).timeout(Duration::from_secs(9)).pool_idle_timeout(Duration::from_secs(20)));
+        Self { net, api }
     }
 
     async fn list(&self, path: &str, query: &[(&str, &str)]) -> Vec<Value> {
-        let Ok(reply) = self.http.get(format!("{}{path}", self.api)).query(query).send().await else { return Vec::new() };
+        let Ok(reply) = self.net.http().get(format!("{}{path}", self.api)).query(query).send().await else { return Vec::new() };
         let Ok(mut body) = reply.json::<Value>().await else { return Vec::new() };
         match body["data"].take() {
             Value::Array(list) => list,

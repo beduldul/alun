@@ -1,8 +1,10 @@
 mod cloth;
+mod load;
 mod metal;
 
 use crate::cover::{Covers, Look};
 use cloth::{Cloth, FAST};
+use load::Sharpness;
 use metal::{Brush, Recipe, Scene};
 pub(crate) use metal::{CGColorSpaceCreateWithName, kCGColorSpaceSRGB};
 use objc2::{
@@ -19,7 +21,7 @@ use std::{
     ptr::null_mut,
     sync::{
         Arc, Mutex, OnceLock, Weak,
-        atomic::{AtomicBool, AtomicU32, Ordering::{Relaxed, SeqCst}},
+        atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering::{Relaxed, SeqCst}},
         mpsc::{Sender, channel},
     },
     time::{Duration, SystemTime, UNIX_EPOCH},
@@ -96,6 +98,9 @@ struct Loom {
     me: Weak<Loom>,
     cloth: Mutex<Cloth>,
     brush: Mutex<Brush>,
+    layer: View,
+    cost: AtomicU64,
+    sharp: Mutex<Sharpness>,
     marks: Mutex<Vec<Mark>>,
     scene: Mutex<Option<Scene>>,
     gone: Mutex<Vec<String>>,
@@ -171,18 +176,16 @@ impl Loom {
             let _ = brush.arrange(scene);
         }
         let sent = std::mem::take(&mut *self.marks.lock().unwrap());
+        let sewn: Vec<String> = sent.into_iter().filter(|(key, size, pixels)| brush.stitch(key, *size, pixels)).map(|m| m.0).collect();
         let mut cloth = self.cloth.lock().unwrap();
-        for (key, size, pixels) in sent {
-            if brush.stitch(&key, size, &pixels) {
-                cloth.stitched(&key, at);
-                let gone = brush.unpick(|k| k == key || cloth.keeps(k));
-                gone.iter().for_each(|k| cloth.unpicked(k));
-                self.gone.lock().unwrap().extend(gone);
-            }
+        if !sewn.is_empty() {
+            sewn.iter().for_each(|key| cloth.stitched(key, at));
+            let gone = brush.unpick(|k| sewn.iter().any(|key| key == k) || cloth.keeps(k));
+            gone.iter().for_each(|k| cloth.unpicked(k));
+            self.gone.lock().unwrap().extend(gone);
         }
         let mut drawn = self.drawn.lock().unwrap();
-        let work = brush.cost * 1.6;
-        let gap = (if cloth.slow(at) { FAST * 2.0 } else { 0.0 }).max(if work > step { work.min(250.0) } else { 0.0 });
+        let gap = (if cloth.slow(at) { FAST * 2.0 } else { 0.0 }).max(brush.load.gap(step));
         if at - *drawn < gap - FAST * 0.5 {
             return;
         }
@@ -197,11 +200,12 @@ impl Loom {
         *drawn = at;
         let frame = cloth.frame(at, wall() + at - now());
         drop(cloth);
-        if brush.draw(&frame.block, frame.woven, &frame.marks) {
+        if brush.draw(at, &frame.block, frame.woven, &frame.marks) {
             self.shown.fetch_add(1, Relaxed);
         } else {
             self.fresh.store(true, Relaxed);
         }
+        self.cost.store(brush.load.cost().to_bits(), Relaxed);
     }
 
     fn wake(&self) {
@@ -332,7 +336,7 @@ fn hang(window: &WebviewWindow, loom: &Arc<Loom>, over: bool) -> Result<(), Stri
         let webview = view.inner() as *mut AnyObject;
         let parent: *mut AnyObject = msg_send![webview, superview];
         let frame: NSRect = msg_send![webview, frame];
-        let layer = mine.brush.lock().unwrap().layer.clone();
+        let layer = mine.layer.0.clone();
         if over {
             let _: () = msg_send![&layer, setOpacity: 0.0f32];
         }
@@ -374,7 +378,7 @@ fn hang(window: &WebviewWindow, loom: &Arc<Loom>, over: bool) -> Result<(), Stri
 
 fn rise(app: &tauri::AppHandle, loom: Arc<Loom>) {
     let _ = app.run_on_main_thread(move || unsafe {
-        let layer = loom.brush.lock().unwrap().layer.clone();
+        let layer = loom.layer.0.clone();
         let fade: Retained<AnyObject> = msg_send![class!(CABasicAnimation), animationWithKeyPath: &*NSString::from_str("opacity")];
         let none: Retained<AnyObject> = msg_send![class!(NSNumber), numberWithFloat: 0.0f32];
         let curve: Retained<AnyObject> = msg_send![class!(CAMediaTimingFunction), functionWithName: &*NSString::from_str("easeOut")];
@@ -410,6 +414,9 @@ pub fn loom_open(window: WebviewWindow, looms: State<'_, Looms>, id: u32, over: 
         place,
         me: me.clone(),
         cloth: Mutex::new(cloth),
+        layer: View(brush.layer.clone()),
+        cost: AtomicU64::new(0),
+        sharp: Mutex::default(),
         brush: Mutex::new(brush),
         marks: Mutex::default(),
         scene: Mutex::default(),
@@ -451,11 +458,8 @@ pub fn loom_tell(window: WebviewWindow, looms: State<'_, Looms>, id: u32, notes:
             loom.cloth.lock().unwrap().tell(m, at);
         }
     }
-    if let (true, Some(link), Ok(w)) = (notes.iter().any(|m| m[0] == "away" || m[0] == "size"), loom.link.get(), window.ns_window()) {
-        let to = screen(w as *mut AnyObject);
-        if to != 0 {
-            unsafe { CVDisplayLinkSetCurrentCGDisplay(link.0, to) };
-        }
+    if let (true, Ok(w)) = (notes.iter().any(|m| m[0] == "away" || m[0] == "size"), window.ns_window()) {
+        loom.show_on(screen(w as *mut AnyObject));
     }
     loom.wake();
     std::mem::take(&mut *loom.gone.lock().unwrap())
@@ -488,9 +492,16 @@ pub fn loom_close(window: WebviewWindow, looms: State<'_, Looms>, id: u32) {
 }
 
 #[tauri::command]
+pub fn loom_sharp(window: WebviewWindow, looms: State<'_, Looms>, id: u32) -> Option<f64> {
+    let loom = looms.find(&window, id)?;
+    let load = f64::from_bits(loom.cost.load(Relaxed)) / loom.pace.lock().unwrap()[1];
+    (loom.shown.load(Relaxed) > 60).then(|| loom.sharp.lock().unwrap().weigh(load))
+}
+
+#[tauri::command]
 pub fn loom_info(window: WebviewWindow, looms: State<'_, Looms>, id: u32) -> Option<(u32, f64, f64)> {
     let loom = looms.find(&window, id)?;
-    let cost = loom.brush.lock().unwrap().cost;
+    let cost = f64::from_bits(loom.cost.load(Relaxed));
     let step = loom.pace.lock().unwrap()[1];
     Some((loom.shown.load(Relaxed), cost, step))
 }

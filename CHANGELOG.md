@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.10
+
+- Skipping songs no longer makes the background stutter or stop. On the Mac, the song name in the menu bar changed its width with every song, and macOS could hold up the whole screen while it moved the other icons around. The name now has a steady place, comes up a moment after the music starts, and stays through skips and short pauses
+- Backgrounds keep their full sharpness. One busy moment on the computer used to make them softer and slower for minutes, on the Mac and even more on Windows. Alun now only steps back when the computer really can’t keep up, and always returns to full sharpness
+- Moving to another window or resizing Alun no longer waits for the background to finish drawing
+- Backgrounds stay just as smooth after Alun has been open for days
+- Covers, lyrics, similar songs and updates open a fresh connection after the computer has slept, instead of trying the old one first
+
 ## 0.7.9
 
 - Blend works for both of you now. Copy your invite link, your friend opens it, and sends one back. The same playlist is then on both Spotify accounts, whichever way each of you logs in. Spotify stopped letting apps read a friend's playlist, which is why the old invites came up empty

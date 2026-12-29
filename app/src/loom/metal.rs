@@ -1,3 +1,4 @@
+use super::load::Load;
 use objc2::{
     encode::{Encode, Encoding},
     msg_send,
@@ -158,8 +159,8 @@ pub struct Brush {
     soft: Option<(usize, usize, usize, Obj, Obj)>,
     start: Vec<Pass>,
     scene: Option<Scene>,
-    last: Option<Obj>,
-    pub cost: f64,
+    flying: Vec<Obj>,
+    pub load: Load,
 }
 
 unsafe impl Send for Brush {}
@@ -212,7 +213,7 @@ impl Brush {
             let _: () = msg_send![&how, setDepthCompareFunction: 1usize];
             let _: () = msg_send![&how, setDepthWriteEnabled: Bool::YES];
             let deep: Obj = some(msg_send![&device, newDepthStencilStateWithDescriptor: &*how]).ok_or("no depth")?;
-            Ok(Self { device, queue, layer, shapes, pipes: HashMap::new(), planes: HashMap::new(), marks: HashMap::new(), pair: Default::default(), samplers, blank, net, deep, soft: None, start: recipe.start, scene: None, last: None, cost: 0.0 })
+            Ok(Self { device, queue, layer, shapes, pipes: HashMap::new(), planes: HashMap::new(), marks: HashMap::new(), pair: Default::default(), samplers, blank, net, deep, soft: None, start: recipe.start, scene: None, flying: Vec::new(), load: Load::default() })
         }
     }
 
@@ -351,26 +352,38 @@ impl Brush {
         Some(())
     }
 
-    pub fn draw(&mut self, block: &[f32; super::cloth::BLOCK], woven: bool, marks: &[String; 2]) -> bool {
+    pub fn draw(&mut self, at: f64, block: &[f32; super::cloth::BLOCK], woven: bool, marks: &[String; 2]) -> bool {
+        self.land(at);
+        if self.flying.len() > 1 {
+            return false;
+        }
         let Some(scene) = self.scene.take() else { return false };
-        let done = unsafe { self.paint(&scene, block, woven, marks) }.is_some();
+        let start = std::mem::take(&mut self.start);
+        let done = unsafe { self.paint(&scene, &start, block, woven, marks) }.is_some();
+        if !done {
+            self.start = start;
+            self.pair = Default::default();
+        }
         self.scene = Some(scene);
         done
     }
 
-    unsafe fn paint(&mut self, scene: &Scene, block: &[f32; super::cloth::BLOCK], woven: bool, marks: &[String; 2]) -> Option<()> {
-        unsafe {
-            if let Some(last) = &self.last {
-                let status: usize = msg_send![last, status];
-                if status == 4 {
-                    let (a, b): (f64, f64) = (msg_send![last, GPUStartTime], msg_send![last, GPUEndTime]);
-                    let took = (b - a) * 1000.0;
-                    self.cost += (took - self.cost) * if self.cost == 0.0 { 1.0 } else { 0.05 };
-                }
+    fn land(&mut self, at: f64) {
+        let load = &mut self.load;
+        self.flying.retain(|frame| unsafe {
+            let status: usize = msg_send![frame, status];
+            if status == 4 {
+                let (from, to): (f64, f64) = (msg_send![frame, GPUStartTime], msg_send![frame, GPUEndTime]);
+                load.add(at, (to - from) * 1000.0);
             }
+            status < 4
+        });
+    }
+
+    unsafe fn paint(&mut self, scene: &Scene, start: &[Pass], block: &[f32; super::cloth::BLOCK], woven: bool, marks: &[String; 2]) -> Option<()> {
+        unsafe {
             let cmd: Obj = some(msg_send![&self.queue, commandBuffer])?;
             let have = marks.clone().map(|k| if self.marks.contains_key(&k) { k } else { String::new() });
-            let start = std::mem::take(&mut self.start);
             let fresh_marks = woven && have != self.pair;
             if fresh_marks {
                 self.pair = have.clone();
@@ -399,7 +412,7 @@ impl Brush {
             let drawable = shown?;
             let _: () = msg_send![&cmd, presentDrawable: &*drawable];
             let _: () = msg_send![&cmd, commit];
-            self.last = Some(cmd);
+            self.flying.push(cmd);
             Some(())
         }
     }

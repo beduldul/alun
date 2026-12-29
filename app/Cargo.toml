@@ -1,6 +1,6 @@
 [package]
 name = "alun"
-version = "0.7.9"
+version = "0.7.10"
 edition = "2024"
 description = "A light, good-looking music app for your Spotify library"
 publish = false

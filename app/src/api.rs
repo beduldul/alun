@@ -1,11 +1,12 @@
 use crate::{
     auth::{Pkce, REDIRECT},
     names,
+    net::Net,
     store::{Saved, Store},
 };
 use serde::Serialize;
 use serde_json::Value;
-use std::{collections::HashMap, time::{Duration, Instant, SystemTime}};
+use std::{collections::HashMap, time::{Duration, SystemTime}};
 use tokio::sync::{Mutex, MutexGuard};
 
 #[derive(Debug, Serialize)]
@@ -28,27 +29,14 @@ struct Session {
     saved: Saved,
 }
 
-struct Line {
-    http: reqwest::Client,
-    wall: SystemTime,
-    awake: Instant,
-}
-
-impl Line {
-    fn new() -> Self {
-        let http = reqwest::Client::builder().connect_timeout(Duration::from_secs(10)).timeout(Duration::from_secs(30)).pool_idle_timeout(Duration::from_secs(300)).tcp_keepalive(Duration::from_secs(15)).http2_keep_alive_interval(Duration::from_secs(20)).http2_keep_alive_timeout(Duration::from_secs(8)).http2_keep_alive_while_idle(true).build().expect("HTTP client");
-        Self { http, wall: SystemTime::now(), awake: Instant::now() }
-    }
-
-    fn slept(&self) -> bool {
-        self.wall.elapsed().unwrap_or_default().saturating_sub(self.awake.elapsed()) > Duration::from_secs(20)
-    }
+fn plan(b: reqwest::ClientBuilder) -> reqwest::ClientBuilder {
+    b.connect_timeout(Duration::from_secs(10)).timeout(Duration::from_secs(30)).pool_idle_timeout(Duration::from_secs(300)).tcp_keepalive(Duration::from_secs(15)).http2_keep_alive_interval(Duration::from_secs(20)).http2_keep_alive_timeout(Duration::from_secs(8)).http2_keep_alive_while_idle(true)
 }
 
 const PATIENCE: Duration = if cfg!(test) { Duration::from_millis(400) } else { Duration::from_secs(12) };
 
 pub struct Spotify {
-    line: std::sync::Mutex<Line>,
+    net: Net,
     api: String,
     pub accounts: String,
     session: Mutex<Option<Session>>,
@@ -81,19 +69,15 @@ enum Renew {
 
 impl Spotify {
     pub fn new(api: String, accounts: String, store: Store) -> Self {
-        Self { line: std::sync::Mutex::new(Line::new()), api, accounts, session: Mutex::new(None), store, tired: Default::default() }
+        Self { net: Net::new(plan), api, accounts, session: Mutex::new(None), store, tired: Default::default() }
     }
 
     fn http(&self) -> reqwest::Client {
-        let mut line = self.line.lock().unwrap();
-        if line.slept() {
-            *line = Line::new();
-        }
-        line.http.clone()
+        self.net.http()
     }
 
     pub fn reconnect(&self) {
-        *self.line.lock().unwrap() = Line::new();
+        self.net.renew();
     }
 
     pub async fn session(&self) -> Option<Saved> {
@@ -464,7 +448,7 @@ mod tests {
     #[tokio::test]
     async fn opens_new_connections_after_sleep() {
         let s = warmed(&half_dead(4).await).await;
-        s.line.lock().unwrap().wall -= Duration::from_secs(600);
+        s.net.doze(600);
         assert_eq!(s.request("PUT", "/me/player/play", None).await.status, 200);
     }
     #[tokio::test]

@@ -274,7 +274,7 @@ if (TA) {
   window.told = () => {
     const f = face(), key = [f.id, f.artist, S.free, sdk.active, SND.active, S.remote, f.playing, f.mode, f.ad, woven(), f.vars.field, S.loff, SET.bar, !!clock.wait, Math.round(f.playing ? f.pos - performance.now() / 1000 : f.pos)].join(); if (key === lastNow) return; lastNow = key;
     const inside = S.free || sdk.active && !SND.active; shared = !inside && !!(shared || SND.active || (S.remote && S.playing)); if (inside) nameFrames();
-    if (!idle() && S.free) store.set('last-song', uriOf(S.now)); if (!idle()) invoke('now', { now: { shared, named: SET.bar && f.playing && !S.ad, title: f.title, artist: f.artist, cover: f.src.startsWith('https:') ? f.src : null, seconds: f.sec, position: Math.max(0, f.pos), playing: f.playing } });
+    if (!idle() && S.free) store.set('last-song', uriOf(S.now)); if (!idle()) invoke('now', { now: { shared, bar: !SET.bar ? null : S.ad ? 'Advertisement' : parts(f.title)[0], title: f.title, artist: f.artist, cover: f.src.startsWith('https:') ? f.src : null, seconds: f.sec, position: Math.max(0, f.pos), playing: f.playing } });
     window.worded(); window.shared0(); if (window.afloat) emitTo('mini', 'float-state', f); if (asked != null) emitTo('launcher', 'float-state', f); if (window.afloat || asked != null) setTimeout(drape, 90);
   };
   window.found = list;

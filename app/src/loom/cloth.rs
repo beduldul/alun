@@ -17,6 +17,8 @@ const BED: usize = 9;
 const SWEEP: f64 = 0.82;
 const EYE: f64 = 4.11;
 const LENS: f64 = 0.2493;
+const DAWN: f64 = 40.0;
+const DUSK: f64 = 3600.0;
 
 type Tones = [f64; 15];
 
@@ -63,6 +65,7 @@ pub struct Cloth {
     quiet: bool,
     away: bool,
     time: f64,
+    tide: [f64; 2],
     last: Option<f64>,
     busy: f64,
     view: [f64; 10],
@@ -150,7 +153,8 @@ impl Cloth {
             grid: [1.0; 4],
             quiet: first["quiet"] == true,
             away: false,
-            time: 40.0,
+            time: DAWN,
+            tide: [1.0; 2],
             last: None,
             busy: 0.0,
             view,
@@ -317,8 +321,14 @@ impl Cloth {
             self.bed[i] = near(self.bed[i], self.nest[i], g, 150.0);
         }
         self.pace[0] = near(self.pace[0], self.pace[1], g, 900.0);
+        if self.time > DUSK {
+            self.tide[1] = -1.0;
+        } else if self.time < DAWN {
+            self.tide[1] = 1.0;
+        }
+        self.tide[0] = near(self.tide[0], self.tide[1], dt, 2500.0);
         if !self.quiet {
-            self.time += dt / 1000.0 * self.pace[0];
+            self.time += dt / 1000.0 * self.pace[0] * self.tide[0];
         }
         for i in 0..15 {
             self.base[i] = near(self.base[i], self.aim[i], g, 240.0);
@@ -502,6 +512,25 @@ mod tests {
         assert!(loud[145] > 0.3 && loud[146] > 0.3);
         let still = run(&mut c, 12.0 * STEP, 600).block;
         assert!(still[145] < 0.01 && still[146] < 0.01 && still[147].abs() < 0.01);
+    }
+
+    #[test]
+    fn hours_on_screen_stay_as_smooth_as_the_first_minute() {
+        let mut c = cloth(false);
+        c.time = DUSK - 5.0;
+        let (mut last, mut far, mut back) = (run(&mut c, 0.0, 2).block[107], 0.0f32, false);
+        for i in 0..6000 {
+            let now = c.frame((2 + i) as f64 * STEP, 0.0).block[107];
+            let step = now - last;
+            assert!(step.abs() < 0.0089, "{step}");
+            far = far.max(now);
+            back |= step < -0.008;
+            last = now;
+        }
+        assert!(back && far < DUSK as f32 + 5.0);
+        (c.time, c.tide) = (DAWN + 1.0, [-1.0; 2]);
+        run(&mut c, 6e4, 3000);
+        assert!(c.tide[0] > 0.99 && c.time > DAWN - 5.0);
     }
 
     #[test]

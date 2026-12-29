@@ -54,7 +54,7 @@ ${['Fr', 'Ring', 'Tone', 'Ph', 'Bed', 'Touch', 'Keys', 'Geo', 'Dim', 'Set', 'Cap
   }
   const core = window.__TAURI__?.core, able = !!core && /Mac/.test(navigator.userAgent); let poured = 0;
   async function pour(first, { over = false, place = null, gone } = {}) {
-    const id = ++poured, plan = tape(first.kind), tags = new Map(), fit = Math.min(first.full || 1, first.dots); let notes = [], sent = 0, sized = 0, ended = false, side = [first.w, first.h], scale = 1, easy = 0, wait = 1, weighT = 0;
+    const id = ++poured, plan = tape(first.kind), tags = new Map(), fit = Math.min(first.full || 1, first.dots); let notes = [], sent = 0, sized = 0, ended = false, side = [first.w, first.h], scale = 1, weighT = 0;
     const tag = k => { if (!tags.has(k)) tags.set(k, `m${tags.size}`); return tags.get(k); }, scene = (w, h) => plan.scene(...[w, h].map(v => Math.max(2, Math.round(v * fit * scale)))), again = () => { cancelAnimationFrame(sized); sized = requestAnimationFrame(() => !ended && core.invoke('loom_scene', { id, scene: scene(...side) }).catch(() => {})); };
     const flush = () => { sent = 0; core.invoke('loom_tell', { id, notes: notes.splice(0) }).then(l => { for (const [k, t] of tags) if (l.includes(t)) gone?.(k); }, () => {}); };
     const tell = (k, ...v) => {
@@ -63,8 +63,8 @@ ${['Fr', 'Ring', 'Tone', 'Ph', 'Bed', 'Touch', 'Keys', 'Geo', 'Dim', 'Set', 'Cap
       notes.push([k, ...v.map(x => x instanceof Float32Array ? Array.from(x) : x)]); sent ||= setTimeout(flush);
     };
     const info = () => core.invoke('loom_info', { id }), weigh = async () => {
-      const r = !document.hidden && await info().catch(() => null), was = scale; if (ended) return; if (r && r[0] > 60) { const load = r[1] / r[2]; if (load > .6) { easy = 0; wait = Math.min(30, wait * 2); scale = Math.max(.45, scale * Math.sqrt(.42 / load)); } else if (load < .2 && scale < 1 && ++easy > wait) { easy = 0; scale = Math.min(1, scale * 1.2); } }
-      if (scale !== was) again(); weighT = setTimeout(weigh, 5000);
+      const next = !document.hidden && await core.invoke('loom_sharp', { id }).catch(() => null); if (ended) return;
+      if (next && next !== scale) { scale = next; again(); } weighT = setTimeout(weigh, 5000);
     };
     await core.invoke('loom_open', { id, over, place, recipe: { progs: plan.progs.map(({ look, bend }) => ({ look, bend })), net: plan.net, start: plan.start }, scene: scene(first.w, first.h), first: { ...first, tones: Array.from(first.tones), mark: tag(first.mark) } });
     weighT = setTimeout(weigh, 1500); return { tell, over, info, stop() { if (ended) return; ended = true; clearTimeout(sent); clearTimeout(weighT); core.invoke('loom_close', { id }).catch(() => {}); } };
