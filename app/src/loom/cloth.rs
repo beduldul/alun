@@ -19,12 +19,14 @@ const EYE: f64 = 4.11;
 const LENS: f64 = 0.2493;
 const DAWN: f64 = 40.0;
 const DUSK: f64 = 3600.0;
+const LATE: f64 = 120.0;
 
 type Tones = [f64; 15];
 
 struct Front {
     tones: Tones,
     lift: f64,
+    aim: (Tones, f64),
     way: f64,
     at: f64,
     dur: f64,
@@ -74,6 +76,8 @@ pub struct Cloth {
     base: Tones,
     aim: Tones,
     fronts: Vec<Front>,
+    next: Option<Front>,
+    clock: f64,
     rings: Vec<Ring>,
     spin: f64,
     kick: f64,
@@ -163,6 +167,8 @@ impl Cloth {
             base: own,
             aim: own,
             fronts: Vec::new(),
+            next: None,
+            clock: f64::INFINITY,
             rings: Vec::new(),
             spin: 0.0,
             kick: 0.0,
@@ -182,11 +188,11 @@ impl Cloth {
     }
 
     pub fn settled(&self) -> bool {
-        self.quiet && self.fronts.is_empty() && self.kick < 0.01 && (0..10).all(|i| (self.view[i] - self.want[i]).abs() < 0.001) && (0..15).all(|i| (self.base[i] - self.aim[i]).abs() < 1e-4)
+        self.quiet && self.fronts.is_empty() && self.next.is_none() && self.kick < 0.01 && (0..10).all(|i| (self.view[i] - self.want[i]).abs() < 0.001) && (0..15).all(|i| (self.base[i] - self.aim[i]).abs() < 1e-4)
     }
 
     pub fn keeps(&self, key: &str) -> bool {
-        key == self.mark || key == self.was || self.fronts.iter().any(|f| f.mark == key)
+        key == self.mark || key == self.was || self.fronts.iter().chain(&self.next).any(|f| f.mark == key)
     }
 
     pub fn stitched(&mut self, key: &str, now: f64) {
@@ -213,10 +219,24 @@ impl Cloth {
 
     fn wear(&mut self, f: Front) {
         self.base = f.tones;
-        self.aim = f.tones;
         self.view[LIFT] = f.lift;
-        self.want[LIFT] = f.lift;
+        (self.aim, self.want[LIFT]) = f.aim;
         self.was = f.mark;
+    }
+
+    fn start(&mut self, f: Front, now: f64) {
+        if !self.quiet {
+            self.kick = 4.6;
+        }
+        if self.fronts.is_empty() {
+            self.was = self.mark.clone();
+        }
+        self.hurry(now, f.dur + 400.0);
+        self.fronts.push(f);
+    }
+
+    pub fn meet(&mut self, theirs: f64, now: f64) {
+        self.clock = self.clock.min(now - theirs);
     }
 
     pub fn hear(&mut self, low: f64, high: f64) {
@@ -237,10 +257,13 @@ impl Cloth {
             }
             "away" => self.away = m[1] == true,
             "dye" => {
-                self.want[LIFT] = v(2);
-                self.fronts.clear();
-                self.aim = tones(&m[1]);
-                self.mark = text(&m[3]);
+                let (aim, mark) = ((tones(&m[1]), v(2)), text(&m[3]));
+                if let Some(f) = self.next.as_mut().or(self.fronts.last_mut()) {
+                    (f.aim, f.mark) = (aim, mark);
+                } else {
+                    (self.aim, self.want[LIFT]) = aim;
+                    self.mark = mark;
+                }
                 self.hurry(now, 500.0);
             }
             "view" => {
@@ -251,20 +274,13 @@ impl Cloth {
                 self.hurry(now, 700.0);
             }
             "wave" => {
-                if !self.quiet {
-                    self.kick = 4.6;
+                let aim = (tones(&m[1]), v(2));
+                let f = Front { tones: aim.0, lift: aim.1, aim, way: v(3), at: (v(4) + self.clock).max(now - LATE), dur: v(5), phase: v(6), mark: text(&m[7]) };
+                if self.fronts.len() < 3 {
+                    self.start(f, now);
+                } else {
+                    self.next = Some(f);
                 }
-                if self.fronts.is_empty() {
-                    self.was = self.mark.clone();
-                }
-                if self.fronts.len() == 3 {
-                    let was = self.was.clone();
-                    let f = self.fronts.remove(0);
-                    self.wear(f);
-                    self.was = was;
-                }
-                self.fronts.push(Front { tones: tones(&m[1]), lift: v(2), way: v(3), at: v(4), dur: v(5), phase: v(6), mark: text(&m[7]) });
-                self.hurry(now, v(5) + 400.0);
             }
             "bed" => {
                 if v(3) > 0.0 {
@@ -333,6 +349,12 @@ impl Cloth {
         for i in 0..15 {
             self.base[i] = near(self.base[i], self.aim[i], g, 240.0);
         }
+        for f in &mut self.fronts {
+            f.lift = near(f.lift, f.aim.1, g, 300.0);
+            for i in 0..15 {
+                f.tones[i] = near(f.tones[i], f.aim.0[i], g, 240.0);
+            }
+        }
         let t = &mut self.touch;
         (t.x, t.y, t.z) = (near(t.x, t.tx, g, 110.0), near(t.y, t.ty, g, 110.0), near(t.z, t.to, g, 320.0));
         t.to *= (-dt / 700.0).exp();
@@ -357,16 +379,19 @@ impl Cloth {
         }
     }
 
-    pub fn frame(&mut self, now: f64, wall: f64) -> Frame {
+    pub fn frame(&mut self, now: f64) -> Frame {
         let dt = self.last.map_or(16.0, |l| now - l).clamp(1.0, 60.0);
         self.last = Some(now);
         self.flow(dt, if self.quiet { 1e9 } else { dt });
-        if let Some(i) = (0..self.fronts.len()).rev().find(|&i| self.fronts[i].at + self.fronts[i].dur < wall || self.quiet) {
+        if let Some(i) = (0..self.fronts.len()).rev().find(|&i| self.fronts[i].at + self.fronts[i].dur < now || self.quiet) {
             let f = self.fronts.drain(..=i).next_back().expect("a finished sweep");
             let last = f.mark.clone();
             self.wear(f);
             if self.fronts.is_empty() {
                 self.mark = last;
+            }
+            if let Some(f) = self.next.take() {
+                self.start(Front { at: now, ..f }, now);
             }
         }
         let mut d = [0.0f64; BLOCK];
@@ -375,10 +400,10 @@ impl Cloth {
         let mut dyes = [self.base; 4];
         for i in 0..3 {
             let sweep = self.fronts.get(i).map(|f| {
-                let k = ((wall - f.at) / f.dur).clamp(0.0, 1.0);
+                let k = ((now - f.at) / f.dur).clamp(0.0, 1.0);
                 let swell = (k * PI).sin().max(0.0);
                 let lift = if k > 0.0 && k < 1.0 { SWEEP * swell.powf(0.35) * ease(swell / 0.2) } else { 0.0 };
-                phase[i] = f.phase + (wall - f.at) / 1000.0;
+                phase[i] = f.phase + (now - f.at) / 1000.0;
                 dyes[i + 1] = f.tones;
                 top = top.max(lift);
                 [0.0, f.way, path(k), lift]
@@ -442,11 +467,13 @@ mod tests {
     const STEP: f64 = FAST;
 
     fn cloth(quiet: bool) -> Cloth {
-        Cloth::new(&json!({ "kind": "mercury", "w": 1280, "h": 800, "quiet": quiet, "pace": 1, "tones": vec![0.2; 15], "calm": 0.1, "amp": 0.4, "lift": 0, "high": 0.3, "low": 0.1, "weave": 0, "mark": "one" }))
+        let mut c = Cloth::new(&json!({ "kind": "mercury", "w": 1280, "h": 800, "quiet": quiet, "pace": 1, "tones": vec![0.2; 15], "calm": 0.1, "amp": 0.4, "lift": 0, "high": 0.3, "low": 0.1, "weave": 0, "mark": "one" }));
+        c.meet(0.0, 0.0);
+        c
     }
 
     fn run(c: &mut Cloth, from: f64, frames: usize) -> Frame {
-        (0..frames).map(|i| c.frame(from + i as f64 * STEP, from + i as f64 * STEP)).last().unwrap()
+        (0..frames).map(|i| c.frame(from + i as f64 * STEP)).last().unwrap()
     }
 
     #[test]
@@ -483,7 +510,7 @@ mod tests {
         c.tell(&json!(["dye", vec![0.9; 15], 1, "two"]), 10.0 * STEP);
         c.tell(&json!(["view", { "calm": 0.5, "high": 0.9, "low": 0.6 }]), 10.0 * STEP);
         for i in 0..200 {
-            let now = c.frame((10 + i) as f64 * STEP, (10 + i) as f64 * STEP).block;
+            let now = c.frame((10 + i) as f64 * STEP).block;
             assert!((24..27).all(|k| (now[k] - last[k]).abs() < 0.03));
             assert!((130..134).all(|k| (now[k] - last[k]).abs() < 0.03));
             last = now;
@@ -491,17 +518,71 @@ mod tests {
         assert!((last[24] - 0.9).abs() < 0.01);
     }
 
+    fn seen(f: &Frame, x: f32) -> f32 {
+        (0..f.block[143] as usize).fold(f.block[24], |tone, i| {
+            let edge = f.block[i * 4 + 1] * x - f.block[i * 4 + 2];
+            let k = ((0.11 - edge) / 0.22).clamp(0.0, 1.0);
+            tone + (f.block[24 + (i + 1) * 20] - tone) * k * k * (3.0 - 2.0 * k)
+        })
+    }
+
     #[test]
-    fn many_songs_in_a_row_keep_three_waves() {
+    fn many_songs_in_a_row_never_cut_a_wave_short() {
         let mut c = cloth(false);
-        for i in 0..8 {
-            c.tell(&json!(["wave", vec![0.1 * i as f64; 15], 0, 1, i as f64 * 50.0, 1600.0, 0, format!("m{i}")]), i as f64 * 50.0);
-            run(&mut c, i as f64 * 50.0, 6);
+        let across = |f: Frame| [-0.9, 0.0, 0.9].map(|x| seen(&f, x));
+        let (mut at, mut last) = (0.0, across(run(&mut c, 0.0, 2)));
+        for i in 0..260 + 8 * 24 {
+            if i % 24 == 0 && i / 24 < 8 {
+                c.tell(&json!(["wave", vec![0.9 - 0.1 * (i / 24) as f64; 15], 0, 1, at, 1500.0, 0, format!("m{}", i / 24)]), at);
+            }
+            at += STEP;
+            let now = across(c.frame(at));
+            assert!((0..3).all(|k| (now[k] - last[k]).abs() < 0.25), "{i}: {last:?} to {now:?}");
             assert!(c.fronts.len() <= 3);
+            last = now;
         }
-        let last = run(&mut c, 400.0, 260);
-        assert_eq!(last.marks, ["m7", "m7"]);
-        assert!(last.block.iter().all(|v| v.is_finite()));
+        run(&mut c, at, 200);
+        assert_eq!(run(&mut c, at + 200.0 * STEP, 1).marks, ["m7", "m7"]);
+        assert!((c.base[0] - 0.2).abs() < 1e-6);
+    }
+
+    #[test]
+    fn a_wave_is_whole_whatever_the_page_clock_says() {
+        for behind in [0.0, 36e5, -36e5] {
+            let mut c = cloth(false);
+            c.clock = f64::INFINITY;
+            c.meet(5.0 - behind, 9.0);
+            c.meet(1000.0 - behind, 1001.0);
+            run(&mut c, 990.0, 1);
+            c.tell(&json!(["wave", vec![0.8; 15], 0, 1, 1020.0 - behind, 1500.0, 0, "two"]), 1002.0);
+            let half = run(&mut c, 1002.0, 90);
+            assert!(half.block[3] > 0.5, "{behind}");
+            assert_eq!(half.marks, ["one", "two"]);
+        }
+    }
+
+    #[test]
+    fn a_wave_that_arrives_late_still_starts_at_the_edge() {
+        let mut c = cloth(false);
+        run(&mut c, 0.0, 2);
+        c.tell(&json!(["wave", vec![0.8; 15], 0, 1, 20.0, 1500.0, 0, "two"]), 3000.0);
+        let first = c.frame(3000.0);
+        assert!((seen(&first, 0.0) - 0.2).abs() < 1e-6 && first.block[143] == 1.0);
+    }
+
+    #[test]
+    fn colors_that_come_late_do_not_cut_a_wave() {
+        let mut c = cloth(false);
+        run(&mut c, 0.0, 2);
+        c.tell(&json!(["wave", vec![0.5; 15], 0, 1, 0.0, 1500.0, 0, "two"]), 0.0);
+        let mut last = seen(&run(&mut c, 0.0, 90), 0.0);
+        c.tell(&json!(["dye", vec![0.9; 15], 0, "three"]), 90.0 * STEP);
+        for i in 90..400 {
+            let now = seen(&c.frame(i as f64 * STEP), 0.0);
+            assert!((now - last).abs() < 0.05, "{last} to {now}");
+            last = now;
+        }
+        assert!((last - 0.9).abs() < 0.01 && c.mark == "three");
     }
 
     #[test]
@@ -520,7 +601,7 @@ mod tests {
         c.time = DUSK - 5.0;
         let (mut last, mut far, mut back) = (run(&mut c, 0.0, 2).block[107], 0.0f32, false);
         for i in 0..6000 {
-            let now = c.frame((2 + i) as f64 * STEP, 0.0).block[107];
+            let now = c.frame((2 + i) as f64 * STEP).block[107];
             let step = now - last;
             assert!(step.abs() < 0.0089, "{step}");
             far = far.max(now);
@@ -537,7 +618,7 @@ mod tests {
     fn a_long_sleep_does_not_leap() {
         let mut c = cloth(false);
         let before = run(&mut c, 0.0, 20).block[107];
-        let after = c.frame(6e6, 6e6).block[107];
+        let after = c.frame(6e6).block[107];
         assert!(after - before < 0.07);
     }
 }

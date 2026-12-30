@@ -68,7 +68,8 @@ function cover(id, images) {
   if (COVERS[id] && !(COVERS[id].kept && images?.length)) return id;
   if (!images?.length) return 'none';
   const by = [...images].sort((a, b) => (a.width || 300) - (b.width || 300));
-  COVERS[id] = { src: (by.find(i => (i.width || 300) >= 300) || by.at(-1)).url, tiny: by[0].url, hd: by.at(-1).url, h: 80, c: .012, h2: 80, get job() { return this.did ||= colour(this); } }; return id;
+  const src = (by.find(i => (i.width || 300) >= 300) || by.at(-1)).url, tiny = by[0].url, hd = by.at(-1).url, was = COVERS[id]; if (was?.src === src) { Object.assign(was, { tiny, hd, kept: false }); return id; }
+  COVERS[id] = { src, tiny, hd, h: was?.h ?? 80, c: was?.c ?? .012, h2: was?.h2 ?? 80, get job() { return this.did ||= colour(this); } }; return id;
 }
 let blanks = 0;
 const blank = title => { const id = 'gone-' + blanks++; TRACKS[id] = { id, title, artist: 'Not available', album: '', sec: 0, cover: 'none', gone: true }; return id; };

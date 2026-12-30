@@ -27,6 +27,8 @@ pub struct Now {
     playing: bool,
     shared: bool,
     #[cfg(target_os = "macos")]
+    dress: bool,
+    #[cfg(target_os = "macos")]
     bar: Option<String>,
 }
 
@@ -429,6 +431,39 @@ mod media {
 
     thread_local! {
         static CONTROLS: RefCell<Option<(MediaControls, String)>> = const { RefCell::new(None) };
+        #[cfg(target_os = "macos")]
+        static BARE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    }
+
+    #[cfg(target_os = "macos")]
+    #[link(name = "MediaPlayer", kind = "framework")]
+    unsafe extern "C" {
+        static MPMediaItemPropertyTitle: &'static objc2_foundation::NSString;
+        static MPMediaItemPropertyArtist: &'static objc2_foundation::NSString;
+        static MPMediaItemPropertyPlaybackDuration: &'static objc2_foundation::NSString;
+        static MPMediaItemPropertyArtwork: &'static objc2_foundation::NSString;
+    }
+
+    #[cfg(target_os = "macos")]
+    fn renamed(now: &Now) -> bool {
+        use objc2::{class, msg_send, rc::Retained, runtime::AnyObject};
+        use objc2_foundation::{NSNumber, NSString};
+        unsafe {
+            let center: *mut AnyObject = msg_send![class!(MPNowPlayingInfoCenter), defaultCenter];
+            let was: Option<Retained<AnyObject>> = msg_send![center, nowPlayingInfo];
+            let Some(was) = was else { return false };
+            let art: *mut AnyObject = msg_send![&was, objectForKey: MPMediaItemPropertyArtwork];
+            if art.is_null() {
+                return false;
+            }
+            let info: Retained<AnyObject> = msg_send![class!(NSMutableDictionary), dictionary];
+            let _: () = msg_send![&info, setObject: art, forKey: MPMediaItemPropertyArtwork];
+            let _: () = msg_send![&info, setObject: &*NSString::from_str(&now.title), forKey: MPMediaItemPropertyTitle];
+            let _: () = msg_send![&info, setObject: &*NSString::from_str(&now.artist), forKey: MPMediaItemPropertyArtist];
+            let _: () = msg_send![&info, setObject: &*NSNumber::new_f64(now.seconds), forKey: MPMediaItemPropertyPlaybackDuration];
+            let _: () = msg_send![center, setNowPlayingInfo: &*info];
+        }
+        true
     }
 
     pub fn attach(app: &AppHandle) {
@@ -459,7 +494,18 @@ mod media {
         CONTROLS.with_borrow_mut(|c| {
             let Some((c, last)) = c else { return };
             let key = format!("{}\n{}", now.title, now.artist);
-            if *last != key {
+            let fresh = *last != key;
+            #[cfg(target_os = "macos")]
+            let fresh = {
+                let late = fresh && !now.dress && renamed(now);
+                let due = now.dress && BARE.get();
+                BARE.set(late || BARE.get() && !now.dress);
+                if late {
+                    last.clone_from(&key);
+                }
+                fresh && !late || due
+            };
+            if fresh {
                 let _ = c.set_metadata(MediaMetadata { title: Some(&now.title), artist: Some(&now.artist), album: None, cover_url: now.cover.as_deref(), duration: Some(secs(now.seconds)) });
                 *last = key;
             }

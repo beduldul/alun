@@ -26,7 +26,9 @@
     if (!away && (waves.length || filling || readying || performance.now() - touched < 5000)) { airing = setTimeout(air, 5200); return; }
     songs = 0; vent.remove(); setTimeout(() => document.head.append(vent), 1500);
   };
-  for (const ev of ['pointermove', 'pointerdown', 'scroll', 'keydown']) addEventListener(ev, () => { touched = performance.now(); }, { passive: true, capture: true });
+  for (const ev of ['pointermove', 'pointerdown', 'scroll', 'wheel', 'keydown']) addEventListener(ev, () => { touched = performance.now(); }, { passive: true, capture: true });
   document.addEventListener('visibilitychange', () => { if (document.hidden && songs) air(); });
+  const busy = since => performance.now() - touched < 900 || !document.hidden && (waves.length || filling || readying || performance.now() - since < 12000 && S.playing && S.stage && S.sing && L.lines[L.i + 1]?.go - now() < 1);
+  window.onLull = act => { const since = touched = performance.now(), due = setInterval(() => { if (busy(since)) return; clearInterval(due); act(); }, 120); return () => clearInterval(due); };
   window.aired = () => { if (!vent.isConnected) document.head.append(vent); songs++; touched = performance.now(); airing ||= setTimeout(air, 5200); };
 })();

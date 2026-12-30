@@ -24,7 +24,7 @@ use std::{
         atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering::{Relaxed, SeqCst}},
         mpsc::{Sender, channel},
     },
-    time::{Duration, SystemTime, UNIX_EPOCH},
+    time::Duration,
 };
 use tauri::{Manager, State, WebviewWindow};
 
@@ -65,10 +65,6 @@ fn ms(host: u64) -> f64 {
 
 fn now() -> f64 {
     ms(unsafe { mach_absolute_time() })
-}
-
-fn wall() -> f64 {
-    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0.0, |d| d.as_secs_f64() * 1000.0)
 }
 
 struct Link(*mut c_void);
@@ -198,7 +194,7 @@ impl Loom {
         }
         self.idle.store(0, Relaxed);
         *drawn = at;
-        let frame = cloth.frame(at, wall() + at - now());
+        let frame = cloth.frame(at);
         drop(cloth);
         if brush.draw(at, &frame.block, frame.woven, &frame.marks) {
             self.shown.fetch_add(1, Relaxed);
@@ -448,9 +444,10 @@ pub fn loom_open(window: WebviewWindow, looms: State<'_, Looms>, id: u32, over: 
 }
 
 #[tauri::command]
-pub fn loom_tell(window: WebviewWindow, looms: State<'_, Looms>, id: u32, notes: Vec<Value>) -> Vec<String> {
+pub fn loom_tell(window: WebviewWindow, looms: State<'_, Looms>, id: u32, clock: f64, notes: Vec<Value>) -> Vec<String> {
     let Some(loom) = looms.find(&window, id) else { return Vec::new() };
     let at = now();
+    loom.cloth.lock().unwrap().meet(clock, at);
     for m in &notes {
         if m[0] == "asleep" {
             loom.sleep(m[1] == true);

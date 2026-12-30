@@ -208,7 +208,7 @@ function flowUp(id, coat) {
 
 async function surge() {
   if (still()) { shade = theme(); return paintAll(); }
-  preparing = true; await paintEasy(); while (!nowCover().ok) await prep(nowCover()); shade = theme();
+  preparing = true; await paintEasy(); while (!nowCover().ok || waves.length > 2) await (nowCover().ok ? nextFrame() : prep(nowCover())); shade = theme();
   const root = document.documentElement, coat = coatOf(nowCover()), id = String(++gen % SLOTS), w = { id, way, dry: [], ready: new Set(), vars: Object.entries(root.coat) }; root.classList.add('turning'); await nextFrame();
   cloak($('.seas'), w, coat); const flow = silk.on ? silk.wave(nowCover(), isDay(), way) : flowUp(id, coat); w.front = flow.front; sea.dataset.mode = isDay() ? 'day' : 'night'; waves.push(w);
   for (const q of CARRIERS.slice(1)) { await nextFrame(); cloak($(q), w, coat); }

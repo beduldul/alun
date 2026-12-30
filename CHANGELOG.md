@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.7.11
+
+- Skipping a song on the Mac no longer holds up the screen for two seconds. With every new song, macOS turned over the cover in its own song box at the top of the screen, and that slowed down Alun, games and every other app. Alun now changes the song name there right away and lets the cover follow a moment later, when nothing in Alun is moving. macOS then swaps it in a fraction of the time, without the turn
+- New colors always sweep across the background, forward and back. After the computer had been asleep, they could change all at once instead
+- Skipping several songs in a row gives each one its own wave. The next wave waits for its turn instead of cutting off the one before
+- Paused music stays paused. Coming back to Alun from another app could start it by itself on the Mac
+- Alun is ready right away when you come back to it after a while. macOS used to put it to sleep behind other apps
+- The equalizer follows play and pause while Alun is hidden
+- Covers that load again keep their colors, so the background doesn't turn gray for a moment
+- On a busy Windows computer, a background that couldn't start tries again instead of switching to a slower way of drawing
+
 ## 0.7.10
 
 - Skipping songs no longer makes the background stutter or stop. On the Mac, the song name in the menu bar changed its width with every song, and macOS could hold up the whole screen while it moved the other icons around. The name now has a steady place, comes up a moment after the music starts, and stays through skips and short pauses

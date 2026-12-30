@@ -170,7 +170,16 @@ if (TA) {
 }
 
 const EMBED = 'https://open.spotify.com';
-const nameFrames = () => { const t = TRACKS[S.now], song = S.ad ? { title: 'Advertisement', artist: 'Spotify' } : { title: t.title, artist: t.artist, cover: COVERS[t.cover].hd || null }; document.querySelectorAll('iframe').forEach(f => f !== free.spare?.frame && f.contentWindow?.postMessage({ alun: song }, '*')); };
+let sleeve = null, resew = null, bareTill = 0;
+const sleeved = (next, again) => {
+  if (!window.onLull || !sleeve || sleeve === next) { resew?.(); resew = null; return sleeve = next; }
+  resew ||= onLull(() => { resew = sleeve = null; again(); }); return sleeve;
+};
+const nameFrames = () => {
+  const t = TRACKS[S.now], song = S.ad ? { title: 'Advertisement', artist: 'Spotify' } : { title: t.title, artist: t.artist, cover: COVERS[t.cover].hd || null };
+  song.bare = performance.now() < bareTill; song.cover = song.bare ? null : sleeved(song.cover || null, () => { bareTill = performance.now() + 60; setTimeout(nameFrames, 64); nameFrames(); });
+  document.querySelectorAll('iframe').forEach(f => f !== free.spare?.frame && f.contentWindow?.postMessage({ alun: song }, '*'));
+};
 let shared = false;
 const free = {
   box: null, frame: null, spare: null, uri: null, ready: false, last: 0, dur: 0, told: false, began: 0, over: 0,
@@ -274,7 +283,8 @@ if (TA) {
   window.told = () => {
     const f = face(), key = [f.id, f.artist, S.free, sdk.active, SND.active, S.remote, f.playing, f.mode, f.ad, woven(), f.vars.field, S.loff, SET.bar, !!clock.wait, Math.round(f.playing ? f.pos - performance.now() / 1000 : f.pos)].join(); if (key === lastNow) return; lastNow = key;
     const inside = S.free || sdk.active && !SND.active; shared = !inside && !!(shared || SND.active || (S.remote && S.playing)); if (inside) nameFrames();
-    if (!idle() && S.free) store.set('last-song', uriOf(S.now)); if (!idle()) invoke('now', { now: { shared, bar: !SET.bar ? null : S.ad ? 'Advertisement' : parts(f.title)[0], title: f.title, artist: f.artist, cover: f.src.startsWith('https:') ? f.src : null, seconds: f.sec, position: Math.max(0, f.pos), playing: f.playing } });
+    if (!idle() && S.free) store.set('last-song', uriOf(S.now)); const cover = f.src.startsWith('https:') ? f.src : null, dress = !shared || sleeved(cover, () => { lastNow = ''; window.told(); }) === cover;
+    if (!idle()) invoke('now', { now: { shared, dress, bar: !SET.bar ? null : S.ad ? 'Advertisement' : parts(f.title)[0], title: f.title, artist: f.artist, cover, seconds: f.sec, position: Math.max(0, f.pos), playing: f.playing } });
     window.worded(); window.shared0(); if (window.afloat) emitTo('mini', 'float-state', f); if (asked != null) emitTo('launcher', 'float-state', f); if (window.afloat || asked != null) setTimeout(drape, 90);
   };
   window.found = list;

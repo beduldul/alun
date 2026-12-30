@@ -43,7 +43,7 @@ function pin({ src, way }) {
 listen('float-cloth', ({ payload: c }) => {
   if (c.src) { bolt++; loom = worn = null; return pin(c); } if (!c.kind) return strip();
   if (!loom || worn.kind !== c.kind) return hang(c); if (worn.key === c.key) return; const next = worn.song !== c.song && !calmed(); worn = c; const { lift, ...rest } = c.view; loom.view(rest);
-  if (next) loom.wave(c.tones, lift, c.way, performance.timeOrigin + performance.now() + 20, LOOM.dur, Math.random() * 40, c.key); else loom.dye(c.tones, lift, c.key);
+  if (next) loom.wave(c.tones, lift, c.way, performance.now() + 20, LOOM.dur, Math.random() * 40, c.key); else loom.dye(c.tones, lift, c.key);
 });
 listen('float-state', ({ payload: n }) => loom?.view({ pace: n.playing ? 1 : .35 }));
 document.addEventListener('visibilitychange', () => loom?.asleep(document.hidden)); addEventListener('storage', () => loom?.quiet(calmed())); new ResizeObserver(trim).observe(card);

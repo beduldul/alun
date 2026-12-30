@@ -56,7 +56,7 @@ ${['Fr', 'Ring', 'Tone', 'Ph', 'Bed', 'Touch', 'Keys', 'Geo', 'Dim', 'Set', 'Cap
   async function pour(first, { over = false, place = null, gone } = {}) {
     const id = ++poured, plan = tape(first.kind), tags = new Map(), fit = Math.min(first.full || 1, first.dots); let notes = [], sent = 0, sized = 0, ended = false, side = [first.w, first.h], scale = 1, weighT = 0;
     const tag = k => { if (!tags.has(k)) tags.set(k, `m${tags.size}`); return tags.get(k); }, scene = (w, h) => plan.scene(...[w, h].map(v => Math.max(2, Math.round(v * fit * scale)))), again = () => { cancelAnimationFrame(sized); sized = requestAnimationFrame(() => !ended && core.invoke('loom_scene', { id, scene: scene(...side) }).catch(() => {})); };
-    const flush = () => { sent = 0; core.invoke('loom_tell', { id, notes: notes.splice(0) }).then(l => { for (const [k, t] of tags) if (l.includes(t)) gone?.(k); }, () => {}); };
+    const flush = () => { sent = 0; core.invoke('loom_tell', { id, clock: performance.now(), notes: notes.splice(0) }).then(l => { for (const [k, t] of tags) if (l.includes(t)) gone?.(k); }, () => {}); };
     const tell = (k, ...v) => {
       if (ended) return; if (k === 'weave') return void wrought('loom_weave', v[1], { id, key: tag(v[0]), fine: v[2] }).catch(() => gone?.(v[0]));
       if (k === 'dye') v[2] = tag(v[2]); if (k === 'wave') v[6] = tag(v[6]); if (k === 'size') { side = v.slice(0, 2); again(); }

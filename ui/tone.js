@@ -25,7 +25,7 @@ const tuning = (() => {
     due = 0; if (!TB) return; const s = sound(), playing = S.playing && here(), key = JSON.stringify([s, onMac && playing, TUNE.proven]); if (key === sent) return; sent = key;
     onMac ? TB.core.invoke('tone_set', { wish: { sound: s, playing, proven: TUNE.proven } }).catch(() => {}) : cast({ sound: s });
   }
-  const soon = () => { due ||= requestAnimationFrame(tell); clearTimeout(saving); saving = setTimeout(keep, 300); };
+  const soon = () => { due ||= setTimeout(tell, 8); clearTimeout(saving); saving = setTimeout(keep, 300); };
   const watch = (on, pulse) => { if (!TB) return; onMac ? TB.core.invoke('tone_watch', { on, pulse }).catch(() => {}) : cast({ watch: on }); };
 
   function says() {
@@ -179,7 +179,7 @@ const tuning = (() => {
   window.pulsing = () => tuneIn();
   window.tuned = () => {
     const el = view().v === 'eq' && $('.view .eqsea'); if (el && el !== box) build(el); else if (!el && box) { sizes2.disconnect(); box = null; stopDrawing(); } if (el) { el.classList.toggle('off', !TUNE.on); wakeUp(); if (!S.stage && !document.hidden) tuneIn(1); }
-    due ||= requestAnimationFrame(tell); tuneIn(); greet();
+    due ||= setTimeout(tell, 8); tuneIn(); greet();
   };
   document.addEventListener('visibilitychange', () => document.hidden ? tuneIn(0) : window.tuned());
   return { get on() { return TUNE.on; }, get name() { return sounds().find(([k]) => k === TUNE.pick)?.[1] || 'Your sound'; }, get state() { return state; }, set state(v) { learn(v); }, hears, TUNE, sound };

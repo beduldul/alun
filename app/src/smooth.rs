@@ -65,7 +65,12 @@ pub fn tune(builder: Builder<'_>) -> Builder<'_> {
         .additional_browser_args("--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required --enable-smooth-scrolling")
 }
 
-#[cfg(not(windows))]
+#[cfg(target_os = "macos")]
+pub fn tune(builder: Builder<'_>) -> Builder<'_> {
+    builder.background_throttling(tauri::utils::config::BackgroundThrottlingPolicy::Disabled)
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
 pub fn tune(builder: Builder<'_>) -> Builder<'_> {
     builder
 }
